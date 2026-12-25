@@ -1,0 +1,1269 @@
+{
+  "schemaVersion": 1,
+  "id": 7,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第七章",
+  "title": "数组",
+  "headline": "把一排数据，放进同一格抽屉。",
+  "intro": "分数、价格、名单……当数据开始排成一排，就该请数组出场了。这一关把声明、长度、默认值、越界和 Arrays 工具一次理清。",
+  "minutes": 35,
+  "xp": 150,
+  "difficulty": "入门",
+  "accent": "amber",
+  "objectives": [
+    {
+      "icon": "layout-grid",
+      "title": "掌握数组四步",
+      "text": "声明、分配、赋值、使用，四步一个都不混"
+    },
+    {
+      "icon": "target",
+      "title": "守住下标边界",
+      "text": "用 0 到 length - 1 访问元素，识别越界循环"
+    },
+    {
+      "icon": "box",
+      "title": "用对 Arrays 工具",
+      "text": "会 toString、sort，并知道基本类型数组不可直接降序"
+    },
+    {
+      "icon": "network",
+      "title": "理解引用与副本",
+      "text": "分清数组变量、别名、copyOf 与 ==/Arrays.equals"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 的“五个成绩”，为什么在第六次访问时崩了？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要统计五位会员的试饮评分。AI 没有写五个变量，而是用了数组，还说“循环从 0 到 `scores.length`，正好五个”："
+      },
+      {
+        "type": "code",
+        "filename": "ScoreBoard.java",
+        "language": "java",
+        "code": [
+          "public class ScoreBoard {",
+          "    public static void main(String[] args) {",
+          "        int[] scores = new int[5];",
+          "        scores[0] = 90;",
+          "        scores[1] = 85;",
+          "        scores[2] = 78;",
+          "        scores[3] = 92;",
+          "        scores[4] = 88;",
+          "        int total = 0;",
+          "        for (int i = 0; i <= scores.length; i++) {",
+          "            total += scores[i];",
+          "        }",
+          "        System.out.println(\"总分：\" + total);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 的说明是：“数组长度是 5，`i <= scores.length` 会把五个成绩都加起来。”"
+      },
+      {
+        "type": "paragraph",
+        "text": "你点下运行，屏幕没有显示总分，而是弹出一串 `ArrayIndexOutOfBoundsException`，其中的数字是 5。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "`<=` 把“长度”也当成了下标",
+        "text": "五个元素的合法下标是 0、1、2、3、4，长度 `scores.length` 是 5；条件写成 `i <= scores.length` 时，i 会取到 5，访问 `scores[5]` 就越界了。数组越界发生在**运行时**，`javac` 不会替你拦住，所以循环边界必须自己数清楚。把条件改成 `i < scores.length`，五个成绩才会全部参与累加。"
+      },
+      {
+        "type": "quote",
+        "text": "数组的长度是元素个数，不是最后一个下标；最后一个下标永远是 length - 1。",
+        "source": "—— 这一关最该背下来的一句话"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关会沿着下面的路线，把数组从“是什么”一直讲到“引用是怎么回事”："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住越界的成绩单"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "四要素、length 与工具"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型练手感"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "看穿初始化与降序的错"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "让数组程序安全上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "本关全部在 Java 8 下验证",
+        "badge": "补充 · 版本",
+        "text": "数组的声明、初始化器、`length`、`Arrays.toString`、`Arrays.sort`、`Arrays.equals`、`Arrays.copyOf`、`Arrays.fill` 在 Java 8 中都可使用。Java 10+ 的 `var` 类型推断不会作为考点，本关数组变量都会写出完整类型。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先记住一个画面：数组像一排编了号的抽屉，编号从 0 开始；`length` 是抽屉的总数，最后一个编号是 `length - 1`。下面从四要素开始，把这排抽屉彻底认清楚。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "数组：一排抽屉，四个要素",
+    "subtitle": "先想清楚它存什么、有多长、怎么编号，再写循环。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 数组是什么？先认四要素",
+        "anchor": "what"
+      },
+      {
+        "type": "paragraph",
+        "text": "数组是一组**相同类型、固定长度、按下标访问**的元素，放在同一个变量名下面。它把“一排数据”当成一个整体来管理：例如五名会员的成绩可以放在 `int[] scores` 里，而不是写五个互不相干的变量。"
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "**标识符**：数组的名字，例如 `scores`。",
+          "**元素**：数组里存的每一个数据，例如 `scores[0]` 里的 90。",
+          "**下标**：从 0 开始的编号，用来读写元素；最大下标 = 长度 - 1。",
+          "**元素类型**：所有元素共有的类型，例如 `int`；一个数组只能装同一类型的元素。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "笔记纠错：数组不是“按一定顺序排列的数组”",
+        "badge": "笔记纠错",
+        "text": "原文“相同变量类型按一定顺序排列的数组”是循环定义，而且把“元素类型相同”写成了“变量类型相同”。正确理解：数组是**相同类型、固定长度、按下标访问**的一组元素；数组名是变量名，元素类型才是每个元素共有的类型。长度在创建数组时确定，之后不可增加或缩短。"
+      },
+      {
+        "type": "flow",
+        "title": "使用数组的四步",
+        "steps": [
+          {
+            "icon": "file-text",
+            "title": "① 声明",
+            "subtitle": "int[] scores; 先给变量起名"
+          },
+          {
+            "icon": "package",
+            "title": "② 分配",
+            "subtitle": "scores = new int[5]; 真正申请 5 个位置"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "③ 赋值",
+            "subtitle": "scores[0] = 90; 按 0 起始的下标存数据"
+          },
+          {
+            "icon": "repeat",
+            "title": "④ 使用",
+            "subtitle": "读元素、遍历、计算或交给 Arrays 工具"
+          }
+        ],
+        "caption": "声明只给变量起名，new 才创建数组；赋值和使用都通过下标进行。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 声明、分配与初始化",
+        "anchor": "steps"
+      },
+      {
+        "type": "paragraph",
+        "text": "声明数组有两种写法：`int[] scores;` 与 `int scores[];`，推荐第一种，因为它清楚表明“scores 是 int 数组”。声明之后还没有数组对象，必须用 `new` 分配空间，或者在声明处用初始化器直接创建。"
+      },
+      {
+        "type": "code",
+        "filename": "ArraySteps.java",
+        "language": "java",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class ArraySteps {",
+          "    public static void main(String[] args) {",
+          "        int[] scores;",
+          "        scores = new int[5];",
+          "        scores[0] = 90;",
+          "        scores[1] = 85;",
+          "        scores[2] = 78;",
+          "        scores[3] = 92;",
+          "        scores[4] = 88;",
+          "        System.out.println(scores.length);",
+          "        System.out.println(scores[0] + \", \" + scores[4]);",
+          "        int[] prices = {8, 12, 6};",
+          "        System.out.println(Arrays.toString(prices));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ArraySteps 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "5",
+              "90, 88",
+              "[8, 12, 6]"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "初始化器有两种常见写法：`int[] prices = {8, 12, 6};` 和 `int[] prices = new int[]{8, 12, 6};`，它们都会创建一个长度为 3 的数组。数组的下标从 0 开始，所以给五个元素赋值时，最后一个下标是 4。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "初始化器的两个限制",
+        "text": "① 写成 `new int[]{8, 12, 6}` 时，方括号里**不可写长度**；`new int[3]{8, 12, 6}` 是编译错误。② 省略 `new` 的 `{8, 12, 6}` 只能出现在**声明处**；如果先声明、之后又想整体赋值，必须写 `prices = new int[]{8, 12, 6};`。"
+      },
+      {
+        "type": "heading",
+        "text": "3. length 与下标：从 0 数起，到 length - 1 为止",
+        "anchor": "length"
+      },
+      {
+        "type": "paragraph",
+        "text": "数组长度用 `scores.length` 读取，它是**字段**，后面没有小括号。`String` 的长度是方法 `word.length()`，取字符是 `word.charAt(i)`；两套写法千万别混。合法下标区间是 `0` 到 `length - 1`，长度本身不是下标。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对象",
+          "长度写法",
+          "按下标取元素",
+          "越界异常"
+        ],
+        "rows": [
+          [
+            "数组 `int[] scores`",
+            "`scores.length`（字段，无括号）",
+            "`scores[i]`",
+            "`ArrayIndexOutOfBoundsException`"
+          ],
+          [
+            "字符串 `String word`",
+            "`word.length()`（方法，有括号）",
+            "`word.charAt(i)`",
+            "`StringIndexOutOfBoundsException`"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "长度是 5 的数组，最大下标是 4。遍历时用 `i < scores.length`；写成 `i <= scores.length` 时，i 会取到 5，访问 `scores[5]` 就越界。`charAt` 也一样：`word.charAt(word.length())` 会抛异常，最后一个字符要用 `word.length() - 1`。"
+      },
+      {
+        "type": "code",
+        "filename": "LengthDemo.java",
+        "language": "java",
+        "code": [
+          "public class LengthDemo {",
+          "    public static void main(String[] args) {",
+          "        int[] scores = {90, 85, 78, 92, 88};",
+          "        System.out.println(\"长度=\" + scores.length);",
+          "        System.out.println(\"最大下标=\" + (scores.length - 1));",
+          "        System.out.println(\"首元素=\" + scores[0]);",
+          "        System.out.println(\"末元素=\" + scores[scores.length - 1]);",
+          "        String word = \"FRUIT\";",
+          "        System.out.println(\"字符串长度=\" + word.length());",
+          "        System.out.println(\"最后一个字符=\" + word.charAt(word.length() - 1));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "LengthDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "长度=5",
+              "最大下标=4",
+              "首元素=90",
+              "末元素=88",
+              "字符串长度=5",
+              "最后一个字符=T"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "为什么 length 不带括号？",
+        "badge": "补充",
+        "text": "数组的长度在创建时已经确定，`length` 是数组对象暴露的字段；String 的长度通过 `length()` 方法取得。背混时就想：**数组是 `length`，String 是 `length()`；数组取元素用 `[]`，String 取字符用 `charAt()`**。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 创建后没赋值的元素是什么？",
+        "anchor": "defaults"
+      },
+      {
+        "type": "paragraph",
+        "text": "用 `new` 创建的数组，每个元素都会自动获得**默认值**。基本类型各有不同，引用类型都是 `null`。局部变量本身没有默认值，必须先赋值才能读；但数组的**元素**是例外，`new` 时已经初始化好了。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "元素类型",
+          "默认值",
+          "例子"
+        ],
+        "rows": [
+          [
+            "`byte` / `short` / `int` / `long`",
+            "`0`",
+            "`new int[3]` 得到 `[0, 0, 0]`"
+          ],
+          [
+            "`float` / `double`",
+            "`0.0`",
+            "`new double[2]` 得到 `[0.0, 0.0]`"
+          ],
+          [
+            "`char`",
+            "`'\\u0000'`",
+            "不是 `'0'` 也不是空格；`(int) c[0]` 为 0"
+          ],
+          [
+            "`boolean`",
+            "`false`",
+            "`new boolean[2]` 得到 `[false, false]`"
+          ],
+          [
+            "引用类型（如 `String`）",
+            "`null`",
+            "`new String[2]` 得到 `[null, null]`，不是 `\"\"`"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "DefaultValues.java",
+        "language": "java",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class DefaultValues {",
+          "    public static void main(String[] args) {",
+          "        int[] ints = new int[3];",
+          "        double[] doubles = new double[2];",
+          "        boolean[] flags = new boolean[2];",
+          "        char[] chars = new char[2];",
+          "        String[] names = new String[2];",
+          "        System.out.println(Arrays.toString(ints));",
+          "        System.out.println(Arrays.toString(doubles));",
+          "        System.out.println(Arrays.toString(flags));",
+          "        System.out.println((int) chars[0]);",
+          "        System.out.println(Arrays.toString(names));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "DefaultValues 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "[0, 0, 0]",
+              "[0.0, 0.0]",
+              "[false, false]",
+              "0",
+              "[null, null]"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "默认值不是“都有 0”",
+        "text": "`String[] names = new String[2];` 之后 `names[0]` 是 `null`；直接调用 `names[0].length()` 或 `names[0].equals(\"x\")` 会抛 NullPointerException。若要存字符串，先给每个位置赋一个非 null 的字符串；空字符串是 `\"\"`，不是 `null`。`char` 的默认值是 `'\\u0000'`，不是空格 `' '`，也不是字符 `'0'`。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 遍历数组：下标 for 与增强 for",
+        "anchor": "traverse"
+      },
+      {
+        "type": "paragraph",
+        "text": "最常用的遍历是 `for (int i = 0; i < scores.length; i++)`：i 既当计数器又当下标，可以读也可以改。增强 for 更短，但没有提供下标；如果只需要逐个读元素，用增强 for；若要按位置修改或需要下标，用普通 for。"
+      },
+      {
+        "type": "code",
+        "filename": "ArrayTraversal.java",
+        "language": "java",
+        "code": [
+          "public class ArrayTraversal {",
+          "    public static void main(String[] args) {",
+          "        int[] scores = {90, 85, 78, 92};",
+          "        int total = 0;",
+          "        for (int i = 0; i < scores.length; i++) {",
+          "            total += scores[i];",
+          "        }",
+          "        System.out.println(\"总和：\" + total);",
+          "        System.out.println(\"平均分：\" + (total / 4.0));",
+          "        for (int score : scores) {",
+          "            if (score >= 90) {",
+          "                System.out.println(\"优秀：\" + score);",
+          "            }",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ArrayTraversal 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "总和：345",
+              "平均分：86.25",
+              "优秀：90",
+              "优秀：92"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "增强 for 改不了基本类型元素",
+        "badge": "补充",
+        "text": "`for (int score : scores) { score = 0; }` 只会改循环变量这个副本，不会把 `scores` 清零。要按位置清零，写 `for (int i = 0; i < scores.length; i++) { scores[i] = 0; }`。如果只需要读取和累加，增强 for 更简洁。"
+      },
+      {
+        "type": "heading",
+        "text": "6. Arrays 工具：排序、打印、比较与复制",
+        "anchor": "arrays"
+      },
+      {
+        "type": "paragraph",
+        "text": "`java.util.Arrays` 是数组的随身工具箱，使用前要写 `import java.util.Arrays;`。它不会替你“猜”下标，但能让常见操作短很多。特别记住：`Arrays.sort` 会**直接修改原数组**，不会返回一个排好序的新数组。"
+      },
+      {
+        "type": "code",
+        "filename": "ArraysTools.java",
+        "language": "java",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class ArraysTools {",
+          "    public static void main(String[] args) {",
+          "        int[] scores = {88, 72, 95, 60};",
+          "        System.out.println(\"原数组：\" + Arrays.toString(scores));",
+          "        Arrays.sort(scores);",
+          "        System.out.println(\"升序后：\" + Arrays.toString(scores));",
+          "        System.out.println(\"内容相等：\" + Arrays.equals(scores, new int[]{60, 72, 88, 95}));",
+          "        int[] copy = Arrays.copyOf(scores, 6);",
+          "        System.out.println(\"扩容副本：\" + Arrays.toString(copy));",
+          "        int[] filled = new int[4];",
+          "        Arrays.fill(filled, 7);",
+          "        System.out.println(\"填充后：\" + Arrays.toString(filled));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ArraysTools 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "原数组：[88, 72, 95, 60]",
+              "升序后：[60, 72, 88, 95]",
+              "内容相等：true",
+              "扩容副本：[60, 72, 88, 95, 0, 0]",
+              "填充后：[7, 7, 7, 7]"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "作用",
+          "要记住的细节"
+        ],
+        "rows": [
+          [
+            "`Arrays.toString(a)`",
+            "把数组内容变成 `[x, y, z]` 形式的字符串",
+            "直接打印 `int[]` 变量会得到类似 `[I@1b6d3586` 的引用信息，不是内容"
+          ],
+          [
+            "`Arrays.sort(a)`",
+            "升序排序",
+            "直接修改原数组；基本类型数组没有带 Comparator 的降序重载；对象数组要求元素可比较"
+          ],
+          [
+            "`Arrays.equals(a, b)`",
+            "逐项比较两个数组的内容是否相等",
+            "不是 `a == b`；后者比较引用是否指向同一个数组"
+          ],
+          [
+            "`Arrays.copyOf(a, newLength)`",
+            "复制成指定长度的新数组",
+            "新长度更大时用默认值补齐，更小时截断；不修改变原数组"
+          ],
+          [
+            "`Arrays.fill(a, value)`",
+            "把每个元素都填成同一个值",
+            "直接修改原数组"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：降序不是 Arrays.sort 的默认行为",
+        "badge": "笔记纠错",
+        "text": "原文说“先升序排序，再倒序输出”方向是对的，但要写清楚：`Arrays.sort` 对 `int[]` 只有升序。基本类型数组没有 `Arrays.sort(int[], Comparator)` 重载；如果需要降序，可以先升序再从后往前读（或交换两端），或者改用包装类数组 `Integer[]` 配合 `Arrays.sort(nums, Collections.reverseOrder())`（`Collections` 属于后续集合关的内容，这里先知道方向）。对象数组排序要求元素实现 `Comparable`，或传入 `Comparator`。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 数组变量是引用：别名与副本",
+        "anchor": "reference"
+      },
+      {
+        "type": "paragraph",
+        "text": "数组是对象，`int[] a = {1, 2, 3};` 里的 `a` 保存的是指向数组对象的引用。写 `int[] b = a;` 只是把**同一个引用**复制给 `b`，两个变量指向同一个数组，并没有复制元素。这一点原笔记没有展开，是本关的补充重点。"
+      },
+      {
+        "type": "code",
+        "filename": "AliasDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class AliasDemo {",
+          "    public static void main(String[] args) {",
+          "        int[] a = {1, 2, 3};",
+          "        int[] b = a;",
+          "        b[0] = 9;",
+          "        System.out.println(\"a=\" + Arrays.toString(a));",
+          "        int[] c = Arrays.copyOf(a, a.length);",
+          "        c[0] = 100;",
+          "        System.out.println(\"a=\" + Arrays.toString(a));",
+          "        System.out.println(\"c=\" + Arrays.toString(c));",
+          "        System.out.println(\"a==b: \" + (a == b));",
+          "        System.out.println(\"a==c: \" + (a == c));",
+          "        System.out.println(\"Arrays.equals(a, b): \" + Arrays.equals(a, b));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "AliasDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "a=[9, 2, 3]",
+              "a=[9, 2, 3]",
+              "c=[100, 2, 3]",
+              "a==b: true",
+              "a==c: false",
+              "Arrays.equals(a, b): true"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "想复制数组，别只复制引用",
+        "badge": "补充",
+        "text": "`int[] b = a;` 是别名；要独立副本，用 `Arrays.copyOf(a, a.length)`、`a.clone()`，或自己 `new int[a.length]` 后逐项复制。把数组传给方法时，传递的也是引用，方法里修改数组元素会影响调用者看到的数组；第 10 关讲值传递时会再展开。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充预告：对象数组与二维数组",
+        "badge": "补充",
+        "text": "`String[] names = new String[3];` 只创建了三个 `null` 位置，要使用还得逐个 `names[i] = ...` 赋字符串；数组里存对象时，每个元素都是引用。二维数组是“数组的数组”：`int[][] grid = new int[2][3];`，`grid[0][1]` 访问第一行第二列，`grid[0].length` 是这一行的列数；如果写成 `new int[2][]` 再逐行创建，各行长度还可以不同。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "target",
+            "title": "`i <= array.length` 越界",
+            "text": "长度 5 的数组最大下标是 4；条件写成 `i <= scores.length` 时，i=5 会访问 `scores[5]`，运行时抛 `ArrayIndexOutOfBoundsException`。",
+            "fix": "遍历条件固定写 `i < scores.length`，最后一个元素用 `scores[scores.length - 1]`。"
+          },
+          {
+            "icon": "file-code",
+            "title": "把 `length` 写成 `length()`",
+            "text": "`scores.length()` 会编译失败：数组的 `length` 是字段，没有小括号；String 才是 `word.length()`。",
+            "fix": "数组用 `scores.length`，字符串用 `word.length()`，取字符用 `word.charAt(i)`。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "`new int[3]{1, 2, 3}` 同时写长度和初始化器",
+            "text": "数组创建时，方括号里的长度和花括号里的初始化器不可同时出现，编译器会报数组创建语法错误。",
+            "fix": "要么写 `new int[3]` 再逐个赋值，要么写 `new int[]{1, 2, 3}`（或声明处的 `int[] a = {1, 2, 3};`）。"
+          },
+          {
+            "icon": "rotate-cw",
+            "title": "以为 `int[] b = a` 复制了数组",
+            "text": "`b` 和 `a` 指向同一个数组；改 `b[0]` 后 `a[0]` 也会变。需要独立副本要用 `Arrays.copyOf`、`clone()` 或手动逐项复制。",
+            "fix": "先想清楚要的是“同一个数组的两个名字”，还是“两份独立数据”。"
+          },
+          {
+            "icon": "list-checks",
+            "title": "直接打印 `int[]`，得到 `[I@...`",
+            "text": "`System.out.println(scores);`（`scores` 为 `int[]`）打印的是数组对象的类型和引用信息，不是元素列表。",
+            "fix": "用 `System.out.println(Arrays.toString(scores));`，并记得 `import java.util.Arrays;`。"
+          },
+          {
+            "icon": "box",
+            "title": "以为 `Arrays.sort` 返回新数组或能直接降序",
+            "text": "`Arrays.sort(scores)` 直接改原数组，且 `int[]` 只能用升序重载；`Arrays.sort(scores, Collections.reverseOrder())` 对 `int[]` 不成立。",
+            "fix": "先升序再按需从后往前读；要降序可改用 `Integer[]` 并配合 `Collections.reverseOrder()`（后续内容）。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "8. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "数组是相同类型、固定长度、按下标访问的一组元素；使用四步是声明、分配、赋值、使用，或在声明处用初始化器直接创建。",
+          "下标从 0 开始，合法范围是 0 到 length - 1；数组长度是 `a.length`（字段），String 长度是 `s.length()`（方法），越界分别抛 `ArrayIndexOutOfBoundsException` 和 `StringIndexOutOfBoundsException`。",
+          "`new` 创建的数组元素有默认值：数值为 0 / 0.0，boolean 为 false，char 为 `'\\u0000'`，引用类型为 null；赋值前不要假定 String 元素可用。",
+          "`Arrays.toString` 看内容，`Arrays.sort` 升序且原地修改，`Arrays.equals` 比内容；基本类型数组不可直接用 Comparator 降序。",
+          "数组变量存引用；`int[] b = a` 是别名，独立副本用 `Arrays.copyOf` 或 `clone`；`==` 比引用，`Arrays.equals` 比内容。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在去练习：先把下标边界看紧，再分清“同一个数组”和“两个一样的数组”。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把数组边界变成直觉",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l07-predict",
+        "type": "predict-output",
+        "title": "预测输出：排序、下标与别名",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出来（行末空格可忽略）。",
+        "filename": "ArrayOutput.java",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class ArrayOutput {",
+          "    public static void main(String[] args) {",
+          "        int[] nums = {4, 1, 3, 2};",
+          "        Arrays.sort(nums);",
+          "        System.out.println(Arrays.toString(nums));",
+          "        System.out.println(nums.length + \" / \" + nums[nums.length - 2]);",
+          "        int[] alias = nums;",
+          "        alias[0] = 9;",
+          "        System.out.println(Arrays.toString(nums));",
+          "        System.out.println(nums == alias);",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "[1, 2, 3, 4]",
+          "4 / 3",
+          "[9, 2, 3, 4]",
+          "true"
+        ],
+        "hint": "`Arrays.sort` 会直接把 `nums` 排成升序；`alias` 和 `nums` 是同一个数组的两个名字吗？",
+        "insight": "排序后 `nums` 是 `[1, 2, 3, 4]`，`Arrays.toString` 的输出带方括号和逗号空格。`nums.length` 是 4，`nums[nums.length - 2]` 是 `nums[2]`，值为 3。`int[] alias = nums;` 没有复制，改 `alias[0]` 就是改 `nums[0]`，所以再打印时首元素变成 9；`nums == alias` 比较引用，返回 true。",
+        "explanation": "`Arrays.sort(nums)` 原地升序排序，得到 `[1, 2, 3, 4]`。`nums.length` 为 4，倒数第二个元素的下标是 `length - 2 = 2`，值为 3，所以输出 `4 / 3`。`alias` 与 `nums` 指向同一个数组对象，`alias[0] = 9` 后两者看到的内容都是 `[9, 2, 3, 4]`。`nums == alias` 因为引用相同而为 true。"
+      },
+      {
+        "id": "l07-bug",
+        "type": "find-bug",
+        "title": "找 Bug：多走了一步的成绩循环",
+        "xp": 15,
+        "prompt": "文件已经命名为 `AverageBug.java`。程序运行后抛出 `ArrayIndexOutOfBoundsException`（下标 3），问题出在哪一行？",
+        "filename": "AverageBug.java",
+        "codeLines": [
+          "public class AverageBug {",
+          "    public static void main(String[] args) {",
+          "        int[] scores = {80, 90, 100};",
+          "        int total = 0;",
+          "        for (int i = 0; i <= scores.length; i++) {",
+          "            total += scores[i];",
+          "        }",
+          "        System.out.println(total / scores.length);",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          5
+        ],
+        "answer": "第 5 行：循环条件 `i <= scores.length` 多走了一步，应改为 `i < scores.length`。",
+        "hint": "数组长度是 3 时，合法下标只有 0、1、2；`<=` 会额外放进哪个 i？",
+        "insight": "`scores.length` 是 3，条件 `i <= 3` 会让 i 取到 0、1、2、3。i=3 时循环体执行 `scores[3]`，但合法下标只到 2，于是运行时抛 `ArrayIndexOutOfBoundsException: 3`。",
+        "explanation": "遍历数组的标准条件是 `i < scores.length`。当前第 5 行用了 `<=`，把“长度”当成了合法下标；编译器不会检查下标是否越界，只有运行时才抛异常。改成 `i < scores.length` 后，i 取 0、1、2，累加 80 + 90 + 100 = 270，再除以 3 输出 90。"
+      },
+      {
+        "id": "l07-fill",
+        "type": "fill-blank",
+        "title": "代码填空：价格数组的初始化与帮手",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。程序要创建价格数组 `{8, 12, 6}`，用循环累加并打印内容与合计；运行后应输出 `[8, 12, 6] 合计 26`。",
+        "filename": "ArrayFill.java",
+        "template": [
+          "import java.util.Arrays;",
+          "",
+          "public class ArrayFill {",
+          "    public static void main(String[] args) {",
+          "        int[] prices = { {{1}}, 12, 6 };",
+          "        int total = 0;",
+          "        for (int i = 0; i < prices.{{2}}; i++) {",
+          "            total += prices[i];",
+          "        }",
+          "        System.out.println(Arrays.{{3}}(prices) + \" 合计 \" + total);",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "8"
+          },
+          {
+            "id": "2",
+            "answer": "length"
+          },
+          {
+            "id": "3",
+            "answer": "toString"
+          }
+        ],
+        "bank": [
+          "8",
+          "length",
+          "toString",
+          "length()",
+          "size",
+          "sort"
+        ],
+        "answer": "`8`；`length`；`toString`。",
+        "hint": "数组长度是字段而不是方法；把数组内容变成字符串的方法叫 `toString`；第一个空要让合计等于 26。",
+        "insight": "价格数组已有 12 和 6，要得到合计 26，第一个空只能填 8。循环条件访问数组长度，写 `prices.length`，不可加括号。最后用 `Arrays.toString(prices)` 把数组内容显示成 `[8, 12, 6]`。",
+        "explanation": "`new` 或初始化器已经给数组分配了长度 3，`prices.length` 是 3；循环 i=0、1、2 时累加 8、12、6 得 26。`Arrays.toString(prices)` 输出 `[8, 12, 6]`，拼接后得到 `[8, 12, 6] 合计 26`。`length()` 是 String 的写法，`sort` 是排序而不是打印。"
+      },
+      {
+        "id": "l07-order",
+        "type": "order-lines",
+        "title": "代码排序：拼回成绩求和程序",
+        "xp": 15,
+        "prompt": "下面 10 行代码被打乱了。请按正确顺序点击，让 `ScoreBoard.java` 能通过编译并输出 `总分：251`。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class ScoreBoard {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "arr",
+            "text": "        int[] scores = {90, 84, 77};"
+          },
+          {
+            "id": "total",
+            "text": "        int total = 0;"
+          },
+          {
+            "id": "for",
+            "text": "        for (int i = 0; i < scores.length; i++) {"
+          },
+          {
+            "id": "add",
+            "text": "            total += scores[i];"
+          },
+          {
+            "id": "close-for",
+            "text": "        }"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(\"总分：\" + total);"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "arr",
+          "total",
+          "for",
+          "add",
+          "close-for",
+          "print",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class ScoreBoard {",
+          "    public static void main(String[] args) {",
+          "        int[] scores = {90, 84, 77};",
+          "        int total = 0;",
+          "        for (int i = 0; i < scores.length; i++) {",
+          "            total += scores[i];",
+          "        }",
+          "        System.out.println(\"总分：\" + total);",
+          "    }",
+          "}"
+        ],
+        "hint": "数组和 `total` 在 for 之前；循环体里只放累加；`for` 的右花括号之后再打印总分。",
+        "insight": "类里先写 `main`，再创建 `scores` 并初始化 `total`。`for` 用 `i < scores.length` 遍历三个下标，循环体执行 `total += scores[i];`，右花括号关闭 for。打印总分在循环之后、`main` 结束之前，最后关闭类。",
+        "explanation": "数组长度是 3，i 取 0、1、2，累加 90 + 84 + 77 = 251，循环结束后打印 `总分：251`。如果 for 条件误写成 `<=`，就会越界；如果 `total += scores[i];` 放到 for 外面，只能加到最后一个下标，结果不对。"
+      },
+      {
+        "id": "l07-why",
+        "type": "short-answer",
+        "title": "解释为什么：`int[] b = a` 不是复制",
+        "xp": 15,
+        "prompt": "AI 说：“`int[] b = a;` 已经复制了一份新数组，后面修改 `b[0]` 不会影响 `a[0]`。”请解释这段代码实际发生了什么，并给出获得独立副本的方法。",
+        "placeholder": "写成一段完整的“数组变量保存的是……所以……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "说明数组变量保存的是引用；`int[] b = a;` 只复制引用，a 和 b 指向同一个数组对象。",
+            "hint": "赋值号右边交出去的是整份数据，还是指向数据的一个引用？"
+          },
+          {
+            "id": "r2",
+            "label": "说明通过 `b[0]` 修改的是共用的数组，所以 `a[0]` 也会跟着变。",
+            "hint": "两个名字指向同一个数组时，改其中一个会怎样？"
+          },
+          {
+            "id": "r3",
+            "label": "给出至少一种获得独立副本的方法：`Arrays.copyOf(a, a.length)`、`a.clone()`，或 `new int[a.length]` 后逐项复制。",
+            "hint": "`Arrays` 工具里哪个方法可以复制数组？"
+          }
+        ],
+        "referenceAnswer": "`int[] b = a;` 并没有复制元素，只是把 `a` 里保存的引用复制给 `b`，所以 `a`、`b` 指向同一个数组。通过 `b[0]` 修改的是共用的那个数组，`a[0]` 也会跟着变。要获得独立副本，可以用 `Arrays.copyOf(a, a.length)` 或 `a.clone()`，也可以 `new int[a.length]` 后逐项复制；修改副本不会影响原数组。",
+        "answer": "`b = a` 只复制了引用，两个变量指向同一个数组；要独立副本请用 `Arrays.copyOf`、`clone()` 或手动逐项复制。",
+        "hint": "先分清“变量里存的是什么”，再想“通过两个变量看到的是不是同一块数据”。",
+        "insight": "数组是对象，变量 a 里存的是数组对象的内存地址（引用）。`int[] b = a;` 把地址复制给 b，所以 a 和 b 指向同一对象，不是两份数据。只有用 `new` 重新创建一块空间并逐项复制（或调用 `Arrays.copyOf`、`clone()`），才会得到独立副本。",
+        "explanation": "`int[] b = a;` 只复制了引用，两个变量指向同一个数组，所以通过 `b[0]` 改的是同一个元素，`a[0]` 当然会变。`Arrays.copyOf(a, a.length)` 会新建一个数组并复制元素；`a.clone()` 也会创建新数组；也可以 `new int[a.length]` 后循环复制。区分“同一个数组的两个名字”和“两份内容相同的独立数据”，是后面学对象、集合和方法传参的重要基础。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "“一行初始化 + 一行降序”，为什么编译不过？",
+    "intro": "AI 说 TopScores 已经完成：初始化、降序排序、打印，三行到位。请打开审查员模式，分别检查数组的创建语法和 `Arrays.sort` 的重载。",
+    "exercise": {
+      "id": "l07-ai",
+      "type": "multi-choice",
+      "title": "TopScores 事故调查",
+      "xp": 20,
+      "aiClaim": "我用 `new int[3]{95, 88, 76}` 初始化成绩，再用 `Arrays.sort(scores, Collections.reverseOrder())` 降序排列，已经可以上线。",
+      "filename": "TopScores.java",
+      "prompt": "AI 想把三个成绩按降序输出。下面程序存在哪些问题？选出所有正确项。",
+      "code": [
+        "import java.util.Arrays;",
+        "import java.util.Collections;",
+        "",
+        "public class TopScores {",
+        "    public static void main(String[] args) {",
+        "        int[] scores = new int[3]{95, 88, 76};",
+        "        Arrays.sort(scores, Collections.reverseOrder());",
+        "        System.out.println(Arrays.toString(scores));",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`new int[3]{95, 88, 76}` 同时写了长度和初始化器，是非法写法；应改成 `new int[]{95, 88, 76}`，或在声明处写 `int[] scores = {95, 88, 76};`。"
+        },
+        {
+          "id": "B",
+          "label": "基本类型数组 `int[]` 没有 `Arrays.sort(int[], Comparator)` 这个重载；`Collections.reverseOrder()` 要配合对象数组（如 `Integer[]`）使用。"
+        },
+        {
+          "id": "C",
+          "label": "只要把 `int[]` 改成 `Integer[]`，第 6 行的 `new Integer[3]{95, 88, 76}` 就可以保留长度 `3` 并顺利编译。"
+        },
+        {
+          "id": "D",
+          "label": "`Arrays.sort(scores)` 默认就是降序，所以不传比较器也能得到 95、88、76。"
+        },
+        {
+          "id": "E",
+          "label": "`Arrays.toString(scores)` 会输出 `[95, 88, 76]`，因为 `Arrays.sort` 只对副本排序，不会改变原数组。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。初始化器不可和长度同时写；`int[]` 没有 `Arrays.sort(int[], Comparator)` 的降序重载。",
+      "hint": "把第 6 行和第 7 行分开检查：一行是数组创建语法，一行是 `Arrays.sort` 的重载选择。",
+      "insight": "`new int[3]{...}` 同时给出了方括号长度和花括号初始化器，编译器不允许；即使换成 `Integer[]` 也一样。`Arrays.sort` 对基本类型数组只有 `sort(int[])` 等升序重载，带 `Comparator` 的版本要求对象数组。`Collections.reverseOrder()` 返回的是逆序比较器，需要配合 `Integer[]`、`String[]` 这类对象数组。",
+      "explanation": "A 正确：数组创建时长度和初始化器二选一；可以写 `new int[]{95, 88, 76}` 或在声明处写 `int[] scores = {95, 88, 76};`。B 正确：`int[]` 没有带 Comparator 的排序重载，`Collections.reverseOrder()` 需要对象数组。C 错误：无论是 `int[]` 还是 `Integer[]`，`new 类型[长度]{...}` 都不合法。D 错误：`Arrays.sort` 默认升序。E 错误：`Arrays.sort` 直接修改原数组，而且当前代码根本编译不过。想降序可以改用 `Integer[] scores = {95, 88, 76}; Arrays.sort(scores, Collections.reverseOrder());`。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把年度价格板送上线",
+    "intro": "果香小铺的年度价格板要上线。你是最后一道关卡：先追踪数组引用与排序，再拼回价格板程序，最后检查那些关于 length、默认值和 Arrays 的说法。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l07-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：追踪引用与排序",
+        "xp": 15,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class BossTrace {",
+          "    public static void main(String[] args) {",
+          "        int[] a = {3, 1, 2};",
+          "        int[] b = a;",
+          "        Arrays.sort(b);",
+          "        b[0] = b[0] + a[a.length - 1];",
+          "        System.out.println(Arrays.toString(a));",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`[1, 2, 3]`"
+          },
+          {
+            "id": "B",
+            "label": "`[4, 2, 3]`"
+          },
+          {
+            "id": "C",
+            "label": "`[3, 2, 1]`"
+          },
+          {
+            "id": "D",
+            "label": "`[1, 2, 4]`"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。输出 `[4, 2, 3]`。",
+        "hint": "`b` 和 `a` 是同一个数组吗？排序后 `a[2]` 是几？`b[0]` 最后被改成了多少？",
+        "insight": "`int[] b = a;` 只复制引用，排序 `b` 就是排序 `a`，两者都变成 `[1, 2, 3]`。`a[a.length - 1]` 是 `a[2]`，值为 3；`b[0] = b[0] + 3`，把第一个元素改成 4。因为它们指向同一个数组，打印 `a` 得到 `[4, 2, 3]`。",
+        "explanation": "`b` 是 `a` 的别名，不是副本。`Arrays.sort(b)` 原地排序后，`a` 和 `b` 都看到 `[1, 2, 3]`。接着 `b[0] = 1 + 3 = 4`，改的就是共用的数组，所以 `a` 也变成 `[4, 2, 3]`。如果误以为 `b = a` 是复制，就会错选 `[1, 2, 3]`；如果以为排序返回新数组，也会判断错。"
+      },
+      {
+        "id": "l07-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：排好价格板程序",
+        "xp": 15,
+        "prompt": "源文件已经命名为 `PriceBoard.java`。请按顺序点击，拼出一段可编译的程序：创建价格数组 `{18, 25, 12, 30}`，升序排序，依次输出 `最低：12`、`最高：30` 和 `[12, 18, 25, 30]`。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.util.Arrays;"
+          },
+          {
+            "id": "class",
+            "text": "public class PriceBoard {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "arr",
+            "text": "        int[] prices = {18, 25, 12, 30};"
+          },
+          {
+            "id": "sort",
+            "text": "        Arrays.sort(prices);"
+          },
+          {
+            "id": "min",
+            "text": "        System.out.println(\"最低：\" + prices[0]);"
+          },
+          {
+            "id": "max",
+            "text": "        System.out.println(\"最高：\" + prices[prices.length - 1]);"
+          },
+          {
+            "id": "all",
+            "text": "        System.out.println(Arrays.toString(prices));"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class",
+          "main",
+          "arr",
+          "sort",
+          "min",
+          "max",
+          "all",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "import java.util.Arrays;",
+          "public class PriceBoard {",
+          "    public static void main(String[] args) {",
+          "        int[] prices = {18, 25, 12, 30};",
+          "        Arrays.sort(prices);",
+          "        System.out.println(\"最低：\" + prices[0]);",
+          "        System.out.println(\"最高：\" + prices[prices.length - 1]);",
+          "        System.out.println(Arrays.toString(prices));",
+          "    }",
+          "}"
+        ],
+        "hint": "`import` 在最上面、类外面；先排序再取最低最高；最高元素的下标是 `prices.length - 1`，不是 `prices.length`。",
+        "insight": "先写 `import java.util.Arrays;`，再写类和 `main`。数组创建后立即 `Arrays.sort(prices)`，排成 `[12, 18, 25, 30]`。最低是 `prices[0]`，最高是 `prices[prices.length - 1]`，最后用 `Arrays.toString(prices)` 打印整体。",
+        "explanation": "`Arrays.sort(prices)` 直接修改 `prices`，所以之后打印的是排好序的内容。最大值下标 `prices.length - 1` 等于 3，对应 30；若写成 `prices.length` 会抛 `ArrayIndexOutOfBoundsException`。`Arrays.toString(prices)` 输出 `[12, 18, 25, 30]`。拼接 class 时注意 `import` 必须在 `public class` 之前。"
+      },
+      {
+        "id": "l07-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：数组的哪些说法正确？",
+        "xp": 10,
+        "prompt": "关于数组的长度、默认值、引用与 Arrays 工具，选出所有正确的说法。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`int[] a = new int[4];` 的合法下标是 0、1、2、3；访问 `a[4]` 会抛 `ArrayIndexOutOfBoundsException`。"
+          },
+          {
+            "id": "B",
+            "label": "`String[] names = new String[2];` 创建后 `names[0]` 是 `null`，不是空字符串 `\"\"`。"
+          },
+          {
+            "id": "C",
+            "label": "数组的 `length` 是方法，要写成 `scores.length()`；而 `String` 的 `length` 是字段，写成 `word.length`。"
+          },
+          {
+            "id": "D",
+            "label": "`int[] b = a;` 会复制一份新数组，修改 `b[0]` 不会影响 `a[0]`。"
+          },
+          {
+            "id": "E",
+            "label": "`Arrays.sort(nums)` 会返回一个排好序的新数组，原数组保持不变；如果想降序，直接调用 `Arrays.sort(nums, Collections.reverseOrder())`（`nums` 为 `int[]`）。"
+          },
+          {
+            "id": "F",
+            "label": "`Arrays.equals(a, b)` 比较两个数组的内容是否逐项相等，而 `a == b` 比较的是引用是否相同。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "F"
+        ],
+        "answer": "A、B、F。",
+        "hint": "逐项检查：长度是字段还是方法？默认值是什么？别名会不会相互影响？`Arrays.sort` 会不会改原数组？",
+        "insight": "A 对：长度 4 的数组最大下标是 3，`a[4]` 越界。B 对：引用类型数组元素默认是 null，空字符串要自己赋 `\"\"`。C 错：数组是 `length` 字段，String 是 `length()` 方法。D 错：`b = a` 只复制引用。E 错：`Arrays.sort` 原地修改原数组，且 `int[]` 不可传 `Collections.reverseOrder()`。F 对：`Arrays.equals` 比内容，`==` 比引用。",
+        "explanation": "A、B、F 正确。C 把 length 的字段/方法说反了；D 混淆了别名的引用语义；E 同时说错了两点：`Arrays.sort` 不返回新数组，且基本类型数组没有 `Comparator` 重载。记住：数组看内容用 `Arrays.toString` / `Arrays.equals`，看身份用 `==`，要副本用 `Arrays.copyOf`。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 数组",
+    "intro": "如果你已经掌握数组的声明、下标边界、默认值和 Arrays 工具，可以用 3 道题测试本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以重试或回到本关学习。",
+    "exercises": [
+      {
+        "id": "l07-place-1",
+        "type": "single-choice",
+        "title": "合法的数组初始化",
+        "xp": 0,
+        "prompt": "下列哪一行在 Java 8 中能通过编译，并创建一个长度为 3 的 `int` 数组？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`int[] a = new int[3]{1, 2, 3};`"
+          },
+          {
+            "id": "B",
+            "label": "`int[] a = new int[]{1, 2, 3};`"
+          },
+          {
+            "id": "C",
+            "label": "`int[] a = {1, 2, 3}[];`"
+          },
+          {
+            "id": "D",
+            "label": "`int a[] = new int[3]();`"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。`int[] a = new int[]{1, 2, 3};`",
+        "hint": "使用 `new` 时，长度和初始化器不可同时出现；省略 `new` 的初始化器只能放在声明处。",
+        "insight": "A 同时写了 `[3]` 和 `{...}`，非法；B 用 `new int[]{...}`，方括号为空、长度由初始化器决定，合法；C 多了一对 `[]`；D 的 `new int[3]()` 把数组创建写成了带括号的形式，非法。",
+        "explanation": "创建并初始化数组可以写 `new int[]{1, 2, 3}`，也可以写成声明处的 `int[] a = {1, 2, 3};`。只要出现花括号初始化器，`new` 的方括号里就不可再写长度；`new int[3]` 才是不带初始化器、只分配长度的写法。"
+      },
+      {
+        "id": "l07-place-2",
+        "type": "single-choice",
+        "title": "副本还是别名",
+        "xp": 0,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class PlaceTwo {",
+          "    public static void main(String[] args) {",
+          "        int[] a = {1, 2, 3};",
+          "        int[] b = Arrays.copyOf(a, a.length);",
+          "        b[0] = 9;",
+          "        System.out.println(a[0] + \",\" + b[0]);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`1,9`"
+          },
+          {
+            "id": "B",
+            "label": "`9,9`"
+          },
+          {
+            "id": "C",
+            "label": "`9,1`"
+          },
+          {
+            "id": "D",
+            "label": "`1,1`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `1,9`。",
+        "hint": "`Arrays.copyOf` 是创建一个新数组还是复制引用？修改 `b[0]` 会不会改到 `a`？",
+        "insight": "`Arrays.copyOf(a, a.length)` 创建新数组并复制元素，`a` 和 `b` 是两个独立的数组；`b[0] = 9` 只改 `b`，`a[0]` 仍是 1。所以输出 `1,9`。",
+        "explanation": "`Arrays.copyOf` 会创建独立副本，而不是让 `b` 指向 `a`。如果写成 `int[] b = a;`，两个变量才指向同一个数组，结果会是 `9,9`。因此 A 正确。"
+      },
+      {
+        "id": "l07-place-3",
+        "type": "single-choice",
+        "title": "默认值与 sort",
+        "xp": 0,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "import java.util.Arrays;",
+          "",
+          "public class PlaceThree {",
+          "    public static void main(String[] args) {",
+          "        int[] a = new int[4];",
+          "        a[2] = 7;",
+          "        Arrays.sort(a);",
+          "        System.out.println(Arrays.toString(a));",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`[0, 0, 7, 0]`"
+          },
+          {
+            "id": "B",
+            "label": "`[0, 0, 0, 7]`"
+          },
+          {
+            "id": "C",
+            "label": "`[7, 0, 0, 0]`"
+          },
+          {
+            "id": "D",
+            "label": "`[7, 7, 0, 0]`"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。输出 `[0, 0, 0, 7]`。",
+        "hint": "`new int[4]` 的每个元素默认是多少？把 7 放到下标 2 后排序，0 和 7 谁在前？",
+        "insight": "`new int[4]` 得到 `[0, 0, 0, 0]`；`a[2] = 7` 后是 `[0, 0, 7, 0]`；`Arrays.sort(a)` 升序排序后是 `[0, 0, 0, 7]`，`Arrays.toString` 输出带方括号和逗号空格的形式。",
+        "explanation": "整型数组的元素默认值为 0，所以只赋值 `a[2]` 后其余三个位置仍是 0。`Arrays.sort(a)` 原地升序排序，把 7 放到最后，得到 `[0, 0, 0, 7]`。注意 `Arrays.toString` 不会改变数组，它只是生成字符串。"
+      }
+    ]
+  }
+}

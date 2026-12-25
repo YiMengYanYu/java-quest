@@ -1,0 +1,1410 @@
+{
+  "schemaVersion": 1,
+  "id": 3,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第三章",
+  "title": "选择结构（一）",
+  "headline": "让程序学会“看情况”，也学会守住边界。",
+  "intro": "同一个条件，换个顺序就是另一种结果。这一关把 if、逻辑运算、短路和随机数放在一起，练成一套经得起测试的分支。",
+  "minutes": 30,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "amber",
+  "objectives": [
+    {
+      "icon": "git-branch",
+      "title": "写出三种 if",
+      "text": "基本 if、if-else、多重 else-if 与嵌套 if 的结构和执行路线"
+    },
+    {
+      "icon": "shield-check",
+      "title": "用布尔与短路思考",
+      "text": "&&、||、! 的真值、优先级，以及“护栏放在左边”"
+    },
+    {
+      "icon": "target",
+      "title": "用边界值测试分支",
+      "text": "刚好等于、刚少 1、刚大 1，再加无效值"
+    },
+    {
+      "icon": "bot",
+      "title": "审查 AI 的条件",
+      "text": "一眼看出条件顺序、|| 与 &&、短路导致的真实 Bug"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“members 为 0 也没问题”，程序却当场停了",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺想给会员日加一条规则：会员人数达到 3 人打 8 折，没人时就按原价。AI 交来这份程序，说已经测过边界："
+      },
+      {
+        "type": "code",
+        "filename": "MemberPrice.java",
+        "language": "java",
+        "code": [
+          "public class MemberPrice {",
+          "    public static void main(String[] args) {",
+          "        int members = 0;",
+          "        double price = 20.0;",
+          "        if (10 / members > 0 && members >= 3) {",
+          "            price = price * 0.8;",
+          "        }",
+          "        System.out.println(\"应付：\" + price + \" 元\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 补了一句：“members 为 0 时也不用担心，第一个条件会自动拦住，最后输出 `应付：20.0 元`。”"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "这次不是拼写错误，而是顺序",
+        "text": "代码能编译，但 `members` 为 0 时，`10 / members` 会在 `&&` 的**左边**先被计算。程序还没走到“人数是否达到 3 人”的判断，就已经抛异常了。学完这一关，你会知道为什么“短路”必须配合正确的顺序，也会用边界值把每一段分支试一遍。"
+      },
+      {
+        "type": "quote",
+        "text": "条件从左到右读，风险要放在能被保护的那一边。",
+        "source": "—— 果香小铺会员日事故记录"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关，我们先把 if 的几种形状搞清楚，再补上短路与边界测试："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的分支"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "if、逻辑与边界"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓住 || 与 && 的错位"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "让折扣规则经得起测试"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都按 **Java 8** 编译运行验证。`Math.random()` 在 Java 8 返回 `[0.0, 1.0)` 的 double，我们只依赖这个区间，不依赖具体数字序列。switch 是下一关的内容；Java 14+ 的 switch 表达式标版本后作补充，不进入本关必答。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么先学 if？",
+        "badge": "补充",
+        "text": "if 能表达范围、组合条件和各种类型；下一关的 switch 只擅长“一个值对上若干常量”的等值判断。先把 if 学扎实，再学 switch 的取舍，选型时才不会写反。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先从一个最简单的 if 开始，看看条件为 true 和 false 时分别走到哪里。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "if、逻辑运算与边界",
+    "subtitle": "条件只有 true 和 false；风险要放在能被保护的那一边。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. if：条件为 true，才执行代码块",
+        "anchor": "if"
+      },
+      {
+        "type": "paragraph",
+        "text": "if 选择结构根据条件判断之后再决定做不做某件事。条件是 **boolean 表达式**：为 `true` 就进入花括号里的代码块，为 `false` 就跳过，程序继续执行 if 结构后面的语句。Java 不会像 C 语言那样把 `1` 或 `0` 当作条件。"
+      },
+      {
+        "type": "code",
+        "filename": "IfBasics.java",
+        "language": "java",
+        "code": [
+          "public class IfBasics {",
+          "    public static void main(String[] args) {",
+          "        int stock = 0;",
+          "        boolean fresh = true;",
+          "",
+          "        if (stock > 0) {",
+          "            System.out.println(\"有货，可以下单\");",
+          "        }",
+          "        if (stock == 0) {",
+          "            System.out.println(\"缺货，记得补货\");",
+          "        }",
+          "        if (fresh && stock == 0) {",
+          "            System.out.println(\"到货后优先上架\");",
+          "        }",
+          "        if (stock > 0) {",
+          "            System.out.println(\"这行不会执行\");",
+          "        } else {",
+          "            System.out.println(\"今天的推荐：预售\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "四个 if 依次判断：第一个条件为 false，跳过；第二个为 true，打印“缺货，记得补货”；第三个两者都成立，打印“到货后优先上架”；第四个条件为 false，改走 else，打印“今天的推荐：预售”。程序从上到下逐条执行，互不干扰。"
+      },
+      {
+        "type": "flow",
+        "title": "if 的执行路线",
+        "steps": [
+          {
+            "icon": "eye",
+            "title": "计算条件",
+            "subtitle": "得到一个 boolean 值"
+          },
+          {
+            "icon": "git-branch",
+            "title": "true 还是 false？",
+            "subtitle": "true 进入代码块，false 直接跳过"
+          },
+          {
+            "icon": "play",
+            "title": "执行花括号里的语句",
+            "subtitle": "条件为 false 时一块都不执行"
+          },
+          {
+            "icon": "rotate-cw",
+            "title": "继续后面的语句",
+            "subtitle": "if 结束后，程序照常往下走"
+          }
+        ],
+        "caption": "没有 else 时，条件为 false 就什么也不做；程序不会停在这里。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：原笔记里的 if 笔误",
+        "badge": "笔记纠错",
+        "text": "原笔记把 `if` 写成过 `If`、用了全角括号 `（判断条件）`，还把注释写成 `\\\\代码块`——Java 的注释是 `//` 或 `/* */`，`\\\\` 开头的那一行编译不过。另外，`if (score)` 在 Java 里不成立：int 不可当 boolean 条件，要写 `if (score > 0)`。"
+      },
+      {
+        "type": "heading",
+        "text": "2. if-else 与多重 else-if：只会进入第一个为 true 的分支",
+        "anchor": "elseif"
+      },
+      {
+        "type": "paragraph",
+        "text": "`if-else` 在两个分支里二选一。多重 `else-if` 可以写很多个条件，`else` 可有可无。关键规则：**一旦某个分支为 true，后面的条件不再判断**；执行完该分支后，直接跳到整个结构之后。"
+      },
+      {
+        "type": "code",
+        "filename": "GradeDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.Scanner;",
+          "",
+          "public class GradeDemo {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        System.out.println(\"请输入 0~100 的分数：\");",
+          "        int score = input.nextInt();",
+          "",
+          "        if (score < 0 || score > 100) {",
+          "            System.out.println(\"分数无效\");",
+          "        } else if (score >= 90) {",
+          "            System.out.println(\"A\");",
+          "        } else if (score >= 80) {",
+          "            System.out.println(\"B\");",
+          "        } else if (score >= 70) {",
+          "            System.out.println(\"C\");",
+          "        } else if (score >= 60) {",
+          "            System.out.println(\"D\");",
+          "        } else {",
+          "            System.out.println(\"E\");",
+          "        }",
+          "        input.close();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · 用边界值试跑 GradeDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 GradeDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java GradeDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "请输入 0~100 的分数：",
+              "89",
+              "B"
+            ]
+          },
+          {
+            "kind": "comment",
+            "text": "把 89 换成 90 得到 A；换成 60 得 D、59 得 E；输入 -1 或 101 得到「分数无效」。"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "输入分数",
+          "最先命中的条件",
+          "输出"
+        ],
+        "rows": [
+          [
+            "101",
+            "`score < 0 || score > 100`",
+            "分数无效"
+          ],
+          [
+            "-1",
+            "`score < 0 || score > 100`",
+            "分数无效"
+          ],
+          [
+            "100",
+            "`score >= 90`",
+            "A"
+          ],
+          [
+            "90",
+            "`score >= 90`",
+            "A"
+          ],
+          [
+            "89",
+            "`score >= 80`",
+            "B"
+          ],
+          [
+            "60",
+            "`score >= 60`",
+            "D"
+          ],
+          [
+            "59",
+            "以上都不满足，进入 `else`",
+            "E"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：不是“条件之间不得互相包含”",
+        "badge": "笔记纠错",
+        "text": "原笔记说多重 else-if 的条件“不可互相包含”。更准确的说法是：**只会进入第一个为 true 的分支**，前面的条件如果已经覆盖了某种情况，后面再写就永远不会命中。`score >= 90` 与 `score >= 80` 在字面上有重叠，但按从高到低的顺序排列时完全正确；把 `score >= 60` 放最前面才会让 90 分被提前截走。组织条件时按“先排除无效值，再按由强到弱（或由窄到宽）”的顺序，并用边界值测试。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "条件宽窄的两种常见顺序",
+        "text": "成绩、票价这类分段规则，用 else-if 时把最强的条件放前面，后面的条件自动隐含“前面不满足”。例如先写 `score >= 90`，再写 `score >= 80`，进入第二个分支时其实已经保证了 `score < 90`。如果把 `score >= 60` 放最前面，90 分也会被它先截走。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 嵌套 if：大条件里再问小问题",
+        "anchor": "nested"
+      },
+      {
+        "type": "paragraph",
+        "text": "嵌套 if 是“先判断 A，只有 A 为 true 时才继续判断 B”。它适合有层级关系的规则：先看年龄区间，再看是否会员。层级多时，先写外层，再写内层，每层都加花括号。"
+      },
+      {
+        "type": "code",
+        "filename": "TicketDemo.java",
+        "language": "java",
+        "code": [
+          "public class TicketDemo {",
+          "    public static void main(String[] args) {",
+          "        int age = 68;",
+          "        boolean member = true;",
+          "        double price = 30.0;",
+          "",
+          "        if (age >= 60) {",
+          "            if (member) {",
+          "                price = 15.0;",
+          "            } else {",
+          "                price = 20.0;",
+          "            }",
+          "        } else {",
+          "            if (age < 6) {",
+          "                price = 0.0;",
+          "            } else {",
+          "                price = 30.0;",
+          "            }",
+          "        }",
+          "",
+          "        System.out.println(\"票价：\" + price + \" 元\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "补充：else 的就近配对规则",
+        "badge": "补充",
+        "text": "当 if 后面只有一条 if 语句、没加花括号时，`else` 会和**最近的、尚未配对的 if** 配对，缩进不可改变这个规则。下面这段代码的 `else` 实际属于内层 if，所以 stock 为 0 时不会打印“缺货：补货”："
+      },
+      {
+        "type": "code",
+        "filename": "DanglingElseDemo.java",
+        "language": "java",
+        "code": [
+          "public class DanglingElseDemo {",
+          "    public static void main(String[] args) {",
+          "        int stock = 0;",
+          "        boolean fresh = true;",
+          "        System.out.println(\"开始检查库存\");",
+          "        if (stock > 0)",
+          "            if (fresh)",
+          "                System.out.println(\"有货且新鲜：上架\");",
+          "        else",
+          "            System.out.println(\"缺货：补货\");",
+          "        System.out.println(\"检查结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "运行结果只有两行“开始检查库存”“检查结束”。想让它按缩进的意思工作，就要给外层 if 补上花括号，让 `else` 属于外层。所以课程里的每个分支都建议写花括号，哪怕只有一句。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "嵌套太深时，换个写法",
+        "badge": "补充",
+        "text": "如果嵌套超过两三层，可以先处理不满足的情况（提前返回或跳过），或者把条件提取成有名字的 boolean 变量。比如把 `stock > 0 && fresh` 先存成 `boolean canSell`，再写 `if (canSell)`，读起来会清楚得多。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 逻辑运算：&&、||、! 与短路",
+        "anchor": "logic"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "a",
+          "b",
+          "a && b",
+          "a || b",
+          "!a"
+        ],
+        "rows": [
+          [
+            "true",
+            "true",
+            "true",
+            "true",
+            "false"
+          ],
+          [
+            "true",
+            "false",
+            "false",
+            "true",
+            "false"
+          ],
+          [
+            "false",
+            "true",
+            "false",
+            "true",
+            "true"
+          ],
+          [
+            "false",
+            "false",
+            "false",
+            "false",
+            "true"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`&&`（与）两边都为 true 才为 true；`||`（或）有一边为 true 就为 true；`!`（非）把 true 变 false、false 变 true。优先级从高到低是：`!` → 算术 → 比较（含相等）→ `&&` → `||`。更完整的层级（位运算、三元、赋值）可以回看上一关的表，不需要死记。"
+      },
+      {
+        "type": "paragraph",
+        "text": "更重要的是**短路**（补充）：`条件1 && 条件2` 里，如果条件1 为 false，条件2 根本不会计算；`条件1 || 条件2` 里，如果条件1 为 true，条件2 也不会计算。这既省计算，也能用前面的条件保护后面的操作，比如先确认除数不是 0，再做除法。"
+      },
+      {
+        "type": "code",
+        "filename": "ShortCircuitDemo.java",
+        "language": "java",
+        "code": [
+          "public class ShortCircuitDemo {",
+          "    public static void main(String[] args) {",
+          "        int members = 0;",
+          "        String name = null;",
+          "",
+          "        boolean hasMembers = members >= 3 && 10 / members > 1;",
+          "        boolean emptyName = name != null && name.length() > 0;",
+          "        boolean freeDay = members == 0 || 10 / members > 1;",
+          "        System.out.println(\"hasMembers=\" + hasMembers);",
+          "        System.out.println(\"emptyName=\" + emptyName);",
+          "        System.out.println(\"freeDay=\" + freeDay);",
+          "",
+          "        int calls = 0;",
+          "        boolean r = false && (++calls > 0);",
+          "        System.out.println(\"calls=\" + calls + \", r=\" + r);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "把“护栏”放在左边",
+        "badge": "补充",
+        "text": "`members >= 3 && 10 / members > 1`：members 为 0 时左边为 false，右边不会算，安全。把两个条件对调成 `10 / members > 1 && members >= 3`，左边先算 `10 / 0`，直接抛 `ArithmeticException: / by zero`。`name != null && name.length() > 0` 同理：可能为 null 的对象，判空一定放左边。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充：& 和 | 对 boolean 也有效，但不短路",
+        "badge": "补充",
+        "text": "Java 里 `&` 和 `|` 也能作用在 boolean 上，但它们**两边都会计算**。把上面的 `&&` 换成 `&`，members 为 0 时仍会计算 `10 / members`，程序照样崩。日常条件判断优先用 `&&` 和 `||`；只有确实需要两边都执行时才用 `&`、`|`。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充：短路与副作用",
+        "badge": "补充",
+        "text": "如果右侧带了自增、赋值或方法调用，短路会让它**不执行**。例如 `boolean r = false && (++calls > 0);` 之后 calls 仍是 0。读代码时看到条件里有 `++` 或赋值，要多问一句：“它一定会执行吗？”"
+      },
+      {
+        "type": "code",
+        "filename": "ReadableConditionDemo.java",
+        "language": "java",
+        "code": [
+          "public class ReadableConditionDemo {",
+          "    public static void main(String[] args) {",
+          "        int stock = 4;",
+          "        int soldToday = 38;",
+          "        boolean inStock = stock > 0;",
+          "        boolean goodSales = soldToday >= 30;",
+          "        boolean memberDay = true;",
+          "",
+          "        if (inStock && (goodSales || memberDay)) {",
+          "            System.out.println(\"今晚加推：鲜果拼盘\");",
+          "        } else {",
+          "            System.out.println(\"今晚不加推\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "caption": "补充：把长条件拆成有名字的 boolean 变量，是提高可读性的常用手法。"
+      },
+      {
+        "type": "paragraph",
+        "text": "当条件变长时，把它拆成几个有名字的 boolean 变量：`inStock`、`goodSales`、`memberDay`。命名让条件自己解释自己，也更容易单独测试每一个部分。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 条件顺序与边界：用数字把分支试遍",
+        "anchor": "boundary"
+      },
+      {
+        "type": "paragraph",
+        "text": "分支写错，最常见的原因不是语法，而是**顺序**和**边界**。每条边界都试三个点：刚好等于、刚小 1、刚大 1；范围还要额外试两端之外的值。例如 GradeDemo 要试 -1、0、59、60、89、90、100、101。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "要测什么",
+          "输入",
+          "预期输出",
+          "为什么"
+        ],
+        "rows": [
+          [
+            "下界之外",
+            "-1",
+            "分数无效",
+            "`score < 0` 先命中"
+          ],
+          [
+            "下界",
+            "0",
+            "E",
+            "有效，但不满足 >= 60"
+          ],
+          [
+            "及格线两侧",
+            "59 与 60",
+            "E 与 D",
+            "看清 `>=` 是否把 60 算进去"
+          ],
+          [
+            "良好线两侧",
+            "79 与 80",
+            "C 与 B",
+            "每个阈值都要单独试"
+          ],
+          [
+            "优秀线两侧",
+            "89 与 90",
+            "B 与 A",
+            "第一个 `>= 90` 是否先命中"
+          ],
+          [
+            "上界及之外",
+            "100 与 101",
+            "A 与 分数无效",
+            "`score > 100` 是否拦住 101"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "检查条件的三个问题",
+        "text": "① 有没有把“宽条件”写在“窄条件”前面？② 端点要不要包含（`>` 还是 `>=`）？③ 无效输入（负数、超出范围、null）是否被最先拦住？每次改完条件，挑表中的边界值重跑一遍。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充：把条件反过来写，先拦住无效值",
+        "badge": "补充",
+        "text": "把 `if (score < 0 || score > 100)` 放在最前面，就是“护栏式”写法。它让后面的分支都可以放心地假定分数在 0~100 内。这种“先处理异常、再处理正常”的顺序，审查 AI 代码时尤其值得看一眼。"
+      },
+      {
+        "type": "heading",
+        "text": "6. Math.random()：把随机数装进指定区间",
+        "anchor": "random"
+      },
+      {
+        "type": "paragraph",
+        "text": "`Math.random()` 返回 `[0.0, 1.0)` 之间的 double：能取到 0.0，但永远取不到 1.0。想得到整数，需要乘一个范围再强转。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "目标",
+          "写法",
+          "说明"
+        ],
+        "rows": [
+          [
+            "0.0 ~ 0.999…",
+            "`Math.random()`",
+            "double，包含 0.0，不包含 1.0"
+          ],
+          [
+            "0 ~ n-1",
+            "`(int) (Math.random() * n)`",
+            "n 为正整数时，结果是 0 到 n-1，共 n 个值"
+          ],
+          [
+            "1 ~ n",
+            "`1 + (int) (Math.random() * n)`",
+            "先得到 0~n-1，再整体加 1"
+          ],
+          [
+            "min ~ max（含两端）",
+            "`min + (int) (Math.random() * (max - min + 1))`",
+            "先算出一共有多少个数，再乘随机数、取整、平移"
+          ],
+          [
+            "错误示范",
+            "`(int) (Math.random() * n + 1)` 想拿 0~n-1",
+            "它得到的是 1~n；加 1 写在强转里面或外面都一样"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "RandomRange.java",
+        "language": "java",
+        "code": [
+          "public class RandomRange {",
+          "    public static void main(String[] args) {",
+          "        int dice = 1 + (int) (Math.random() * 6);",
+          "        int index = (int) (Math.random() * 5);",
+          "        int price = 10 + (int) (Math.random() * (15 - 10 + 1));",
+          "",
+          "        System.out.println(\"骰子：\" + dice + \"，在 1~6：\" + (dice >= 1 && dice <= 6));",
+          "        System.out.println(\"下标：\" + index + \"，在 0~4：\" + (index >= 0 && index <= 4));",
+          "        System.out.println(\"价格：\" + price + \"，在 10~15：\" + (price >= 10 && price <= 15));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：0~n-1 不是 1~n，公式别少加 1",
+        "badge": "笔记纠错",
+        "text": "`(int) (Math.random() * 6)` 得到 0~5，不是 1~6；要 1~6 就加 1。要得到 `[min, max]` 的整数，用 `min + (int) (Math.random() * (max - min + 1))`：先算出一共有多少个数（max - min + 1），乘随机数取整，再平移到 min。若写成 `* (max - min)`，最大值永远取不到。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充 · 版本：Math.random 不适合安全场景",
+        "badge": "补充 · 版本",
+        "text": "`Math.random()` 适合练习和小游戏里的随机数，但它是伪随机，不应拿来生成密码、令牌或抽奖防作弊。`java.util.Random` 在后面的实用类一关会讲，它也有类似限制；安全场景要用 `SecureRandom`。另外，不要依赖 `Math.random()` 的具体数字序列——本关只考区间公式。"
+      },
+      {
+        "type": "paragraph",
+        "text": "（补充）还有一个细节：`max - min + 1` 是按 int 计算的。如果 max 接近 int 上限、min 为负数，这个差值可能溢出，需要先转成 long 再处理。本关的练习都使用较小的范围。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 新手高频翻车点",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "title": "这些条件，看着像对的，结果不对",
+        "items": [
+          {
+            "icon": "bug",
+            "title": "用 = 比较，或把 int 当条件",
+            "text": "`if (score = 90)` 在 Java 里不是比较：`=` 是赋值，而且 int 不可当 boolean 条件，编译失败。`if (score)` 同样失败。",
+            "fix": "比较写 `==`；条件必须是 boolean 表达式，例如 `if (score == 90)`、`if (score > 0)`。"
+          },
+          {
+            "icon": "list-checks",
+            "title": "宽条件写前面，后面的分支永远轮不到",
+            "text": "`if (score >= 60)` 写在最前面，90 分也会先命中它，后面的 `>= 90` 永远到不了。",
+            "fix": "按由强到弱、由窄到宽的顺序写；或者把区间写完整（`score >= 60 && score < 80`）。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "&& 与 || 混用不加括号",
+            "text": "`age < 6 || age >= 60 && member` 按优先级是 `age < 6 || (age >= 60 && member)`，和很多人的直觉不同。",
+            "fix": "`&&` 优先于 `||`；拿不准就加括号，把意图写清楚。"
+          },
+          {
+            "icon": "refresh",
+            "title": "在条件里靠 ++ 或赋值“顺便干活”",
+            "text": "`if (count++ > 0)` 能编译，但会改变状态，而且可能因为短路被跳过；`if (flag = true)` 也要看类型，绝不是比较。",
+            "fix": "条件只做判断；需要修改状态时，单独写一条语句。"
+          },
+          {
+            "icon": "target",
+            "title": "只测“正常值”，不测边界",
+            "text": "`score >= 60` 写成 `score > 60`，平时用 70、80 测试都看不出来，60 分就错了。",
+            "fix": "每条边界测“等于、刚少 1、刚大 1”，无效值也要试。"
+          },
+          {
+            "icon": "keyboard",
+            "title": "if 的语法笔误",
+            "text": "`If (...)`、全角括号会直接编译失败；条件后面多写分号 `if (score > 0);` 则让分支体变成空语句，大括号里的代码每次都会执行。",
+            "fix": "关键字小写 `if`、括号英文半角；`if` 的条件后面不要多写分号。"
+          },
+          {
+            "icon": "circle-help",
+            "title": "范围判断用 || 写成“恒真”",
+            "text": "`score >= 0 || score <= 100` 对所有整数都是 true；这不是“在 0~100 之间”。",
+            "fix": "“在两者之间”用 `&&`：`score >= 0 && score <= 100`。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "8. 带走这 7 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "`if` 的条件必须是 boolean；花括号建议总是写。",
+          "多重 else-if 只进入第一个为 true 的分支；宽条件放前面会让后面的分支永远不命中。",
+          "`&&`、`||` 会短路：左边已经决定结果时，右边不求值；`&`、`|` 不短路。",
+          "把可能为 null 或可能为 0 的检查放左边，保护右边的 `length()`、除法等操作。",
+          "边界测试三件套：刚好等于、刚少 1、刚大 1；无效值放最前面拦。",
+          "`Math.random()` 返回 `[0.0, 1.0)`；`min + (int)(Math.random() * (max - min + 1))` 得到含两端的 `[min, max]` 整数。",
+          "`else` 与最近的未配对 `if` 配对；缩进不算数，花括号才作数。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "接下来，用五种题型把这些规则跑一遍，再去审查一份“会员折扣”代码。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把分支练成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l03-predict",
+        "type": "predict-output",
+        "title": "预测输出：短路让自增“少发生”了一次",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会逐行输出什么？请按行写出来（行末空格可忽略）。",
+        "filename": "DiscountPredict.java",
+        "code": [
+          "public class DiscountPredict {",
+          "    public static void main(String[] args) {",
+          "        int stock = 5;",
+          "        int sold = 0;",
+          "        boolean member = false;",
+          "        int bonus = 0;",
+          "",
+          "        if (stock > 0 && ++bonus > 0) {",
+          "            System.out.println(\"A\");",
+          "        }",
+          "        if (sold == 0 || ++bonus > 0) {",
+          "            System.out.println(\"B\");",
+          "        }",
+          "        if (!member && stock >= 5) {",
+          "            System.out.println(\"C\");",
+          "        }",
+          "        if (sold > 0 || member) {",
+          "            System.out.println(\"D\");",
+          "        } else {",
+          "            System.out.println(\"E\");",
+          "        }",
+          "        System.out.println(\"bonus=\" + bonus);",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "A",
+          "B",
+          "C",
+          "E",
+          "bonus=1"
+        ],
+        "hint": "逐个看 `&&` 和 `||` 的左边：它已经决定结果了吗？如果已经决定，右边就不会执行，`++bonus` 也就不会发生。",
+        "insight": "第一个 if：`stock > 0` 为 true，右边 `++bonus > 0` 执行，bonus 变成 1 并打印 A。第二个 if：`sold == 0` 为 true，`||` 短路，`++bonus` 不再执行，打印 B，bonus 仍是 1。第三个条件 `!member && stock >= 5` 为 true，打印 C。第四个条件 `sold > 0 || member` 为 false，走 else 打印 E。最后输出 bonus=1。",
+        "explanation": "输出依次为 A、B、C、E、bonus=1。关键在于第二句：`sold == 0 || ++bonus > 0` 的左边为 true，短路让右边的自增没有发生，所以 bonus 只加过一次。若把 `||` 换成 `|`，两边都算，bonus 就会变成 2。"
+      },
+      {
+        "id": "l03-bug",
+        "type": "find-bug",
+        "title": "找 Bug：95 分为什么只拿到“及格”？",
+        "xp": 15,
+        "prompt": "文件已正确命名为 `GradeBug.java`。程序想按“90 分及以上优秀、80 分及以上良好、60 分及以上及格、其余不及格”输出，但输入 95 时却打印了“及格”。下面有一行是根因，请点出来。",
+        "filename": "GradeBug.java",
+        "codeLines": [
+          "import java.util.Scanner;",
+          "public class GradeBug {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        int score = input.nextInt();",
+          "        if (score >= 60) {",
+          "            System.out.println(\"及格\");",
+          "        } else if (score >= 80) {",
+          "            System.out.println(\"良好\");",
+          "        } else if (score >= 90) {",
+          "            System.out.println(\"优秀\");",
+          "        } else {",
+          "            System.out.println(\"不及格\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          6
+        ],
+        "answer": "第 6 行：`if (score >= 60)` 应改为 `if (score >= 90)`，并按从高到低的顺序重排后续条件。",
+        "hint": "从第一个 `if` 往下读：95 最先满足哪个条件？后面的 `else if` 还有机会执行吗？",
+        "insight": "第一个条件 `score >= 60` 把 60 分以上的所有分数都先截走了，95 也会在这里进入“及格”，后面的 `score >= 80`、`score >= 90` 永远轮不到。把最强、最窄的条件放前面，或者把每个区间写完整。",
+        "explanation": "第 6 行应改为从高到低判断：先 `score >= 90`，再 `>= 80`、`>= 60`，最后 `else`。原代码编译没有问题，但逻辑上让后两个分支变成不可达；这类“能跑但结果错”的 Bug 尤其要靠边界值测试发现（例如分别输入 59、60、80、90）。"
+      },
+      {
+        "id": "l03-fill",
+        "type": "fill-blank",
+        "title": "代码填空：把短路和逻辑运算补全",
+        "xp": 15,
+        "prompt": "从词库中选出正确的词填进空位。填好后 `SafeCheck.java` 在 members=0、stock=0、fresh=true 时应输出 `普通单` 和 `暂停上架` 两行，第一段不可因为除以 0 而崩溃，第二段和第三段要使用短路的逻辑运算符。",
+        "filename": "SafeCheck.java",
+        "template": [
+          "public class SafeCheck {",
+          "    public static void main(String[] args) {",
+          "        int members = 0;",
+          "        int stock = 0;",
+          "        boolean fresh = true;",
+          "        if ({{1}} >= 3 && 10 / members > 1) {",
+          "            System.out.println(\"团体单\");",
+          "        } else {",
+          "            System.out.println(\"普通单\");",
+          "        }",
+          "        if (stock > 0 {{2}} fresh) {",
+          "            System.out.println(\"可以上架\");",
+          "        }",
+          "        if (stock == 0 {{3}} !fresh) {",
+          "            System.out.println(\"暂停上架\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "members"
+          },
+          {
+            "id": "2",
+            "answer": "&&"
+          },
+          {
+            "id": "3",
+            "answer": "||"
+          }
+        ],
+        "bank": [
+          "members",
+          "&&",
+          "||",
+          "&",
+          "|",
+          "member"
+        ],
+        "answer": "依次填 `members`、`&&`、`||`。",
+        "hint": "第一个空要填一个变量，才能在 `&&` 左边保护 `10 / members`；stock 为 0 时“可以上架”应为 false，“暂停上架”应为 true。",
+        "insight": "第一段：`members >= 3` 为 false，短路让 `10 / members` 不执行，走 else 打印“普通单”。第二段：`stock > 0` 为 false，用 `&&` 时右边不算，不打印“可以上架”。第三段：`stock == 0` 为 true，要用 `||` 才能让整个条件为 true，打印“暂停上架”。",
+        "explanation": "填好后：第一段因 `members >= 3` 为 false 短路并进入 else；第二段 `stock > 0 && fresh` 为 false，不输出；第三段 `stock == 0 || !fresh` 为 true，输出“暂停上架”。若第二空填 `&`，虽然也能编译，但两边都算（此处不算错，仍为 false）；若第三空填 `&&`，`true && false` 为 false，会少打印“暂停上架”。第一空必须是已声明的 `members`，填 `member` 会因变量未定义而编译失败。"
+      },
+      {
+        "id": "l03-order",
+        "type": "order-lines",
+        "title": "代码排序：把果径分级排回正序",
+        "xp": 15,
+        "prompt": "下面 14 行代码被打乱了。请按顺序点击，让 `FruitGrade.java` 能编译运行，并在重量为 260 时输出 `一级`。规则：重量 ≥ 300 特级，≥ 200 一级，≥ 100 二级，其余等外。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class FruitGrade {"
+          },
+          {
+            "id": "out-other",
+            "text": "            System.out.println(\"等外\");"
+          },
+          {
+            "id": "elseif-100",
+            "text": "        } else if (weight >= 100) {"
+          },
+          {
+            "id": "weight",
+            "text": "        int weight = 260;"
+          },
+          {
+            "id": "out-300",
+            "text": "            System.out.println(\"特级\");"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          },
+          {
+            "id": "elseif-200",
+            "text": "        } else if (weight >= 200) {"
+          },
+          {
+            "id": "out-100",
+            "text": "            System.out.println(\"二级\");"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "if-300",
+            "text": "        if (weight >= 300) {"
+          },
+          {
+            "id": "close-if",
+            "text": "        }"
+          },
+          {
+            "id": "else",
+            "text": "        } else {"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "out-200",
+            "text": "            System.out.println(\"一级\");"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "weight",
+          "if-300",
+          "out-300",
+          "elseif-200",
+          "out-200",
+          "elseif-100",
+          "out-100",
+          "else",
+          "out-other",
+          "close-if",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class FruitGrade {",
+          "    public static void main(String[] args) {",
+          "        int weight = 260;",
+          "        if (weight >= 300) {",
+          "            System.out.println(\"特级\");",
+          "        } else if (weight >= 200) {",
+          "            System.out.println(\"一级\");",
+          "        } else if (weight >= 100) {",
+          "            System.out.println(\"二级\");",
+          "        } else {",
+          "            System.out.println(\"等外\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "hint": "类包住 main，main 里先定义 weight；分级必须先判断最大的阈值，再依次往下走，最后才是 else。",
+        "insight": "else-if 只会进入第一个为 true 的分支。要按规则分级，阈值必须从高到低：300 → 200 → 100 → else。260 不满足 ≥300，满足 ≥200，所以打印“一级”，后面的分支不再判断。",
+        "explanation": "正确顺序：类 → main → 定义 weight → `if (weight >= 300)` 及其输出 → `else if (weight >= 200)` 及其输出 → `else if (weight >= 100)` 及其输出 → else 及“等外” → 依次闭合。若把 ≥200 写在 ≥300 前面，重量 350 会错误地得到“一级”；这就是条件顺序的重要性。"
+      },
+      {
+        "id": "l03-why",
+        "type": "short-answer",
+        "title": "解释为什么：短路为什么救不了“顺序写反”的条件？",
+        "xp": 15,
+        "prompt": "`if (members >= 3 && 10 / members > 1)` 在 members 为 0 时不会崩，而把两个条件对调成 `if (10 / members > 1 && members >= 3)` 就会崩。请解释短路求值，并说明 `&` 与 `&&` 的区别。",
+        "placeholder": "试着写成一句完整的“因为……所以……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "说明 `&&` 从左到右求值：左边为 false 时，右边的条件不再计算",
+            "hint": "`members >= 3` 为 false 时，`10 / members` 会不会被执行？"
+          },
+          {
+            "id": "r2",
+            "label": "说明对调后先算 `10 / members`，整数除以 0 抛 `ArithmeticException`，所以护栏必须放左边",
+            "hint": "Java 的整数除法遇到除数为 0 会发生什么？"
+          },
+          {
+            "id": "r3",
+            "label": "说明 `&` 对 boolean 不短路、两边都会计算，所以这里应使用 `&&`",
+            "hint": "把 `&&` 改成 `&` 后，members 为 0 时还会崩吗？"
+          }
+        ],
+        "referenceAnswer": "因为 `&&` 从左到右求值，左边为 false 时右边不再计算，所以 `members >= 3 && 10 / members > 1` 在 members 为 0 时会跳过除法、安全得到 false；对调后先算 `10 / members`，整数除以 0 会抛 `ArithmeticException`，因此可能出错的检查要放左边。`&` 对 boolean 不短路，两边都会计算，这里应使用 `&&`。",
+        "answer": "`&&` 左边为 false 就不算右边，所以 `members >= 3` 放左边能保护 `10 / members`；对调后先除以 0 会抛 `ArithmeticException`。`&` 不短路，两边都算，不可用它来替代这里的 `&&`。",
+        "hint": "用“左边先算、结果已定就停下”来解释短路；再想想 `&` 会不会停下来。",
+        "insight": "`&&` 是短路与：只有左边为 true 才需要看右边。`members >= 3` 为 false 时，整个表达式已经是 false，右边不执行。对调后左边是除法，members 为 0 时先抛异常，右边的 `members >= 3` 根本没机会当“护栏”。`&` 不是短路运算符，两个操作数都会求值，因此同样会崩。",
+        "explanation": "短路让“先判断、再计算”成为可能，但保护条件必须写在左边。`members >= 3 && 10 / members > 1`：members=0 时左边为 false，右边不求值，结果 false；`10 / members > 1 && members >= 3`：先算 `10 / 0`，抛 `ArithmeticException`。`&` 与 `&&` 的真值表一样，区别在于 `&` 总会计算两边，所以不可用 `&` 来达到短路保护的目的。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "果香小铺的会员折扣程序只有两段 if，AI 却说“已经跑过，输出 24.0 元”。请把审查员模式打开：先检查短路，再对照规则读条件。",
+    "exercise": {
+      "id": "l03-ai",
+      "type": "multi-choice",
+      "title": "会员折扣事故调查",
+      "xp": 20,
+      "aiClaim": "我已经在 Java 8 上跑过：orders 为 0 时第一段会安全跳过，最后输出「应付：24.0 元」，可以直接上线。",
+      "filename": "MemberReview.java",
+      "prompt": "活动规则是：① 有过订单的顾客打 9 折；② 60 岁以上的会员打 8 折。AI 说 orders=0、age=70、member=true 时会输出「应付：24.0 元」。下面哪些判断指出了真实问题？选出所有正确项。",
+      "code": [
+        "public class MemberReview {",
+        "    public static void main(String[] args) {",
+        "        int orders = 0;",
+        "        int age = 70;",
+        "        boolean member = true;",
+        "        double price = 30.0;",
+        "",
+        "        if (orders >= 1 || 10 / orders > 0) {",
+        "            price = price * 0.9;",
+        "        }",
+        "",
+        "        if (age >= 60 || member) {",
+        "            price = price * 0.8;",
+        "        }",
+        "",
+        "        System.out.println(\"应付：\" + price + \" 元\");",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`orders >= 1 || 10 / orders > 0` 在 orders 为 0 时左边为 false，右边仍会求值，`10 / 0` 抛出 `ArithmeticException`，程序根本走不到输出。"
+        },
+        {
+          "id": "B",
+          "label": "第二个 if 写成 `age >= 60 || member`，会让任何会员都享受 8 折，不符合“60 岁以上的会员”这一规则；应改成 `&&`。"
+        },
+        {
+          "id": "C",
+          "label": "`10 / orders > 0` 当 orders 为 0 时结果是 0，不会报错，AI 的“安全跳过”是对的。"
+        },
+        {
+          "id": "D",
+          "label": "`&&` 和 `||` 的优先级相同，所以第二个 if 会先算 `member`，再算年龄。"
+        },
+        {
+          "id": "E",
+          "label": "因为 `price` 是 double，`price * 0.9` 会自动四舍五入保留两位小数。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。",
+      "hint": "先算第一个 if 的左边：orders 为 0 时，`orders >= 1` 是 false，`||` 的右边还要不要算？再对照规则读第二个条件。",
+      "insight": "A：`||` 左边为 false 时不可短路，右边 `10 / orders` 会执行，整数除以 0 抛 `ArithmeticException`，所以“安全跳过”不成立。B：`age >= 60 || member` 对任何会员都为 true，30 岁的会员也会打 8 折，应该用 `&&`。C 把整数除以 0 的结果说成 0；D 错在 `&&` 的优先级高于 `||`；E 错在 double 运算不会自动做十进制四舍五入。",
+      "explanation": "A、B 是真实问题：A 让程序在 orders 为 0 时抛 `ArithmeticException: / by zero`；B 会让所有会员都打 8 折。把 A 改成 `orders >= 1 && 10 / orders > 0`（或者直接写 `orders >= 1`），把 B 改成 `age >= 60 && member` 后，orders=0、age=70、member=true 时第一段跳过、第二段命中，30 × 0.8 = 24.0，才与 AI 的承诺一致。C 错在 `10 / 0` 不会得到 0；D 错在 `&&` 优先于 `||`；E 错在 double 只是近似表示，不会替你做四舍五入。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "让折扣规则经得起测试",
+    "intro": "果香小铺的收银台要上线：短路、条件顺序、边界测试，一个都不可少。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l03-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：短路连算",
+        "xp": 15,
+        "prompt": "下面程序运行后输出什么？",
+        "filename": "BossOne.java",
+        "code": [
+          "public class BossOne {",
+          "    public static void main(String[] args) {",
+          "        int a = 3;",
+          "        boolean r = a > 5 && ++a > 3;",
+          "        boolean s = a < 5 || ++a > 3;",
+          "        boolean t = !(a == 2) && a / 2 == 1;",
+          "        System.out.println(r + \" \" + s + \" \" + t + \" \" + a);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`false true true 3`"
+          },
+          {
+            "id": "B",
+            "label": "`false true true 4`"
+          },
+          {
+            "id": "C",
+            "label": "`true true true 4`"
+          },
+          {
+            "id": "D",
+            "label": "`false false true 3`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `false true true 3`。",
+        "hint": "逐句看 `&&` 和 `||` 的左边：`a > 5` 为 false 时，`++a` 执行吗？`a < 5` 为 true 时呢？`!(a == 2)` 又是多少？",
+        "insight": "a 初始为 3。`a > 5` 为 false，`&&` 短路，`++a` 不执行，r=false，a 仍是 3。`a < 5` 为 true，`||` 短路，`++a` 不执行，s=true，a 仍是 3。`!(3 == 2)` 为 true，`3 / 2 == 1` 也是 true，所以 t=true。最后输出 `false true true 3`。",
+        "explanation": "答案是 A。两次短路分别让 `++a` 没有执行，所以 a 始终是 3；`!(a == 2)` 为 true，整数除法 `3 / 2` 得 1，`1 == 1` 为 true。若误以为右边总会执行，就会算出 a=4，选到 B 或 C。"
+      },
+      {
+        "id": "l03-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把运费规则排成能跑的类",
+        "xp": 15,
+        "prompt": "下面 14 行被打乱了。请按顺序点击，让 `ShippingBoss.java` 能编译运行，并在重量为 8 时输出 `运费：8 元`。规则：重量 ≤ 0 时输出“重量无效”；0 < 重量 ≤ 5 运费 5 元；5 < 重量 ≤ 10 运费 8 元；其余 12 元。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class ShippingBoss {"
+          },
+          {
+            "id": "out-10",
+            "text": "            System.out.println(\"运费：8 元\");"
+          },
+          {
+            "id": "elseif-5",
+            "text": "        } else if (weight <= 5) {"
+          },
+          {
+            "id": "weight",
+            "text": "        int weight = 8;"
+          },
+          {
+            "id": "elseif-10",
+            "text": "        } else if (weight <= 10) {"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          },
+          {
+            "id": "if-0",
+            "text": "        if (weight <= 0) {"
+          },
+          {
+            "id": "out-other",
+            "text": "            System.out.println(\"运费：12 元\");"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "out-0",
+            "text": "            System.out.println(\"重量无效\");"
+          },
+          {
+            "id": "else",
+            "text": "        } else {"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "out-5",
+            "text": "            System.out.println(\"运费：5 元\");"
+          },
+          {
+            "id": "close-if",
+            "text": "        }"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "weight",
+          "if-0",
+          "out-0",
+          "elseif-5",
+          "out-5",
+          "elseif-10",
+          "out-10",
+          "else",
+          "out-other",
+          "close-if",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class ShippingBoss {",
+          "    public static void main(String[] args) {",
+          "        int weight = 8;",
+          "        if (weight <= 0) {",
+          "            System.out.println(\"重量无效\");",
+          "        } else if (weight <= 5) {",
+          "            System.out.println(\"运费：5 元\");",
+          "        } else if (weight <= 10) {",
+          "            System.out.println(\"运费：8 元\");",
+          "        } else {",
+          "            System.out.println(\"运费：12 元\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "hint": "先拦住无效的重量（≤0），再从小到大判断 5、10，最后 else 兜底；每打开一个花括号，后面要用对应的 `} else if` 接上。",
+        "insight": "这是一个从窄到宽的分段规则：先 `weight <= 0`，再 `weight <= 5`，再 `weight <= 10`，剩下的进 else。重量为 8 时不满足前两条，满足 `<= 10`，打印“运费：8 元”，后面的 else 不再执行。",
+        "explanation": "顺序必须是：类 → main → weight → `if (weight <= 0)` → `else if (weight <= 5)` → `else if (weight <= 10)` → `else` → 依次闭合。这样 8 会走到 `weight <= 10` 的分支，输出“运费：8 元”；负数或 0 会先被“重量无效”拦住，不会误算运费。"
+      },
+      {
+        "id": "l03-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法站得住？",
+        "xp": 10,
+        "prompt": "下面哪些说法是正确的？选出所有正确项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`score >= 0 && score <= 100` 能正确判断分数在 0~100 之间（含两端）。"
+          },
+          {
+            "id": "B",
+            "label": "`age < 6 || age >= 60` 表示“6 岁以下，或者 60 岁以上（含 60）”。"
+          },
+          {
+            "id": "C",
+            "label": "`if (a = 1)` 在 Java 中可以判断 `a` 是否等于 1。"
+          },
+          {
+            "id": "D",
+            "label": "`Math.random()` 的结果范围是 `[0.0, 1.0)`；`(int) (Math.random() * 6)` 得到 0~5。"
+          },
+          {
+            "id": "E",
+            "label": "`if (x > 0);` 后面换行再写大括号，只是写法不同，执行逻辑不变。"
+          },
+          {
+            "id": "F",
+            "label": "`!a > 0` 与 `!(a > 0)` 等价，因为 `!` 的优先级最高。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "D"
+        ],
+        "answer": "A、B、D。",
+        "hint": "逐条验证：范围判断要不要用 `&&`？`=` 和 `==` 有什么区别？随机数乘 6 取整得到哪几个整数？`if` 后面多一个分号会发生什么？",
+        "insight": "A 对：两个条件都要满足，用 `&&` 含两端；B 对：`< 6` 与 `>= 60` 用 `||` 连接，范围没有重叠但覆盖了两类人；C 错：`=` 是赋值，`if (a = 1)` 里 int 不可当 boolean 条件，`==` 才是比较；D 对：`Math.random()` 属于 `[0,1)`，乘 6 后取整是 0~5；E 错：`if (x > 0);` 的分号让 if 分支变成空语句，后面的大括号块总会执行；F 错：`!a` 先算，对 int 根本不合法，想取反要写 `!(a > 0)`。",
+        "explanation": "正确答案 A、B、D。C 把赋值当成了比较；E 的陷阱是“if 后面多一个分号”，它会提前结束 if 语句；F 则是优先级与类型问题：`!` 只作用于 `a`，数字不可用 `!`，必须给比较结果加括号。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 选择结构（一）",
+    "intro": "如果你已经学过 Java 基础，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 3 关学习。",
+    "exercises": [
+      {
+        "id": "l03-place-1",
+        "type": "single-choice",
+        "title": "条件怎么写",
+        "xp": 0,
+        "prompt": "要表示“年龄满 60 岁、并且是会员”，下面哪个条件正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`age >= 60 && member`"
+          },
+          {
+            "id": "B",
+            "label": "`age >= 60 || member`"
+          },
+          {
+            "id": "C",
+            "label": "`age > 60 & member`"
+          },
+          {
+            "id": "D",
+            "label": "`age >= 60 = member`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`age >= 60 && member`。",
+        "hint": "“并且”用哪个逻辑运算符？满 60 岁要不要包含 60？",
+        "insight": "两个条件都必须成立，用 `&&`；`age >= 60` 包含 60 岁，所以 A 正确。B 是“或”，只要其中一项成立就为 true；C 用 `age > 60` 漏掉了 60 岁，而且 `&` 不短路；D 是语法错误，`=` 是赋值。",
+        "explanation": "答案是 A。“满 60 岁”写作 `age >= 60`，“并且是会员”写作 `&& member`。B 把“并且”写成了“或者”；C 把边界写成了 `>`，漏掉 60；D 不可编译。"
+      },
+      {
+        "id": "l03-place-2",
+        "type": "single-choice",
+        "title": "短路的副作用",
+        "xp": 0,
+        "prompt": "下面程序运行后的输出是什么？",
+        "filename": "ShortCircuitQuiz.java",
+        "code": [
+          "public class ShortCircuitQuiz {",
+          "    public static void main(String[] args) {",
+          "        int x = 1;",
+          "        boolean a = x > 0 || ++x > 0;",
+          "        boolean b = x < 0 && ++x > 0;",
+          "        System.out.println(x + \" \" + a + \" \" + b);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`1 true false`"
+          },
+          {
+            "id": "B",
+            "label": "`2 true false`"
+          },
+          {
+            "id": "C",
+            "label": "`1 true true`"
+          },
+          {
+            "id": "D",
+            "label": "`2 false false`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `1 true false`。",
+        "hint": "`x > 0` 为 true 时，`||` 右边算吗？`x < 0` 为 false 时，`&&` 右边算吗？",
+        "insight": "第一句：`x > 0` 为 true，`||` 短路，`++x` 不执行，a=true，x 仍是 1。第二句：`x < 0` 为 false，`&&` 短路，`++x` 不执行，b=false，x 仍是 1。输出 `1 true false`。",
+        "explanation": "答案是 A。两个自增都被短路跳过，x 从头到尾都是 1；a 由左边决定为 true，b 由左边决定为 false。"
+      },
+      {
+        "id": "l03-place-3",
+        "type": "single-choice",
+        "title": "随机整数的区间",
+        "xp": 0,
+        "prompt": "要得到 10~20（含两端）的随机整数，下面哪个写法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`10 + (int) (Math.random() * 11)`"
+          },
+          {
+            "id": "B",
+            "label": "`10 + (int) (Math.random() * 10)`"
+          },
+          {
+            "id": "C",
+            "label": "`(int) (Math.random() * 20) + 10`"
+          },
+          {
+            "id": "D",
+            "label": "`(int) (Math.random() * 10 + 11)`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`10 + (int) (Math.random() * 11)`。",
+        "hint": "10~20 一共有多少个数？`Math.random()` 取不到 1.0，所以乘“个数”后取整刚好覆盖 0 到“个数-1”。",
+        "insight": "10~20 共 11 个数，乘 11 后取整得到 0~10，再加 10 得到 10~20。B 只有 10 个：10~19；C 乘 20 得到 0~19，加 10 后是 10~29；D 得到 11~20，漏掉了 10。",
+        "explanation": "答案是 A。通用公式是 `min + (int) (Math.random() * (max - min + 1))`，这里 min=10、max=20，所以乘 11。B 乘少了 1，C 的范围过宽，D 的平移量写错。"
+      }
+    ]
+  }
+}

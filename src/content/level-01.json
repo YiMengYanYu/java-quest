@@ -1,0 +1,1127 @@
+{
+  "schemaVersion": 1,
+  "id": 1,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第一章",
+  "title": "初识 Java",
+  "headline": "让第一行代码，真正跑起来。",
+  "intro": "不急着背概念。先把一段程序从你的指尖送进 JVM，再回头看清路上每一道关卡。",
+  "minutes": 25,
+  "xp": 150,
+  "difficulty": "入门",
+  "accent": "violet",
+  "objectives": [
+    {
+      "icon": "terminal",
+      "title": "说清程序流程",
+      "text": "用一条线讲清 .java → javac → .class → JVM"
+    },
+    {
+      "icon": "file-code",
+      "title": "写对标准入口",
+      "text": "认全 HelloWorld 与 main 签名的每个零件"
+    },
+    {
+      "icon": "shield",
+      "title": "避开新手陷阱",
+      "text": "文件名、全角标点、方法名拼写与编码问题"
+    },
+    {
+      "icon": "bot",
+      "title": "开始审查 AI",
+      "text": "不只判断对错，还能指出原因与修法"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“肯定能跑”，你敢直接运行吗？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺开张第一天，你想让屏幕报出欢迎语。AI 很快给了一份“已经检查过”的交付："
+      },
+      {
+        "type": "code",
+        "filename": "HelloShop.java",
+        "language": "java",
+        "code": [
+          "public class HelloShop {",
+          "    public static void main(String[] args) {",
+          "        System.out.printLine(\"欢迎来到果香小铺！\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 在聊天框里补了一句：“文件名已经按类名存好了，语法肯定没问题。”"
+      },
+      {
+        "type": "paragraph",
+        "text": "你盯着 `printLine` 看了两秒——多出来的 `Line`，好像有点不对劲。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别点运行，先当一次审查员",
+        "text": "这份“看起来能跑”的交付藏着一个字母陷阱。学完这一关，你会一眼认出来，还能顺手修好它。"
+      },
+      {
+        "type": "quote",
+        "text": "AI 可以帮你写代码；读懂代码，才能决定它值不值得信。",
+        "source": "—— 这个学习网站想陪你练的事"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关不长，但每一步都算数。你会走完下面这条路线："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的交付"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "拆开 HelloWorld"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出隐蔽问题"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "送程序上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "这一版不运行 Java 代码",
+        "badge": "版本",
+        "text": "第 1 关样板用“预测、找错、填空、排序、解释”来代替在线编译器，所有代码都在 **Java 8** 下验证。代码块可以一键复制，方便你在本地 JDK 8 里亲手试跑。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么先学这些？",
+        "badge": "补充",
+        "text": "后面每一关都会反复用到“文件名—类—入口—编译—运行”这条主线。先把它走通，再学变量、循环和面向对象时，遇到报错才知道该往哪里找。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先把 AI 那句“肯定没问题”放一边，我们从 Java 程序的一生开始拆。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "拆开第一段 Java 程序",
+    "subtitle": "读短段、看代码、走一遍流程。先理解，再记忆。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. Java 程序的一生：源码 → 字节码 → JVM",
+        "anchor": "life"
+      },
+      {
+        "type": "paragraph",
+        "text": "计算机程序，是为了让计算机完成某些任务而编写的一系列**有序指令**。Java 源代码是写给人看的；真正运行时，还要经过翻译。常规流程是先编译、后运行："
+      },
+      {
+        "type": "flow",
+        "title": "从 .java 到屏幕上的字",
+        "steps": [
+          {
+            "icon": "file-code",
+            "title": "HelloWorld.java",
+            "subtitle": "你写的源代码"
+          },
+          {
+            "icon": "cog",
+            "title": "javac",
+            "subtitle": "检查语法，编译成字节码"
+          },
+          {
+            "icon": "package",
+            "title": "HelloWorld.class",
+            "subtitle": "平台中立的字节码"
+          },
+          {
+            "icon": "play",
+            "title": "java + JVM",
+            "subtitle": "加载类，执行 main"
+          },
+          {
+            "icon": "monitor",
+            "title": "屏幕输出",
+            "subtitle": "欢迎来到 Java 闯关！"
+          }
+        ],
+        "caption": "javac 负责“翻译”，java 负责“启动”。两条命令，各管一段路。"
+      },
+      {
+        "type": "paragraph",
+        "text": "编译阶段检查语法并生成 `.class` 字节码；运行阶段，JVM 把字节码交给当前操作系统执行。所以同一份 `.class` 可以运行在不同平台上——前提是那里有兼容的 JVM。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "JDK、JRE、JVM，别混成一件事",
+        "badge": "补充",
+        "text": "**JDK** = 开发工具（包含 `javac`）+ JRE；**JRE** = JVM + 标准类库；**JVM** 负责执行字节码。学习阶段安装 JDK 就够了；只装 JRE，会有 `java` 命令但没有 `javac`。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本课程按 Java 8 验证全部示例。Java 11+ 支持直接运行单个源码文件（`java HelloWorld.java`），但那不是 Java 8 的写法；本关的必答题只考标准的两步流程。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 第一段代码：HelloWorld 的五个零件",
+        "anchor": "hello"
+      },
+      {
+        "type": "paragraph",
+        "text": "新建一个名为 `HelloWorld.java` 的文本文件，把下面 5 行敲进去。注意：花括号、引号、分号都要用**英文半角**。"
+      },
+      {
+        "type": "code",
+        "filename": "HelloWorld.java",
+        "language": "java",
+        "code": [
+          "public class HelloWorld {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"欢迎来到 Java 闯关！\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "anatomy",
+        "title": "逐块认领：每一块在干什么？",
+        "items": [
+          {
+            "token": "public",
+            "label": "公开访问",
+            "desc": "让 JVM 能从外部访问这个入口类。访问控制会在后续关卡展开。"
+          },
+          {
+            "token": "class HelloWorld",
+            "label": "声明一个类",
+            "desc": "类名要与源文件名完全一致：HelloWorld.java。大小写也要对。"
+          },
+          {
+            "token": "public static void main(String[] args)",
+            "label": "标准入口",
+            "desc": "JVM 从这个方法开始执行。public、static、void、main、参数列表，先记住分工。"
+          },
+          {
+            "token": "System.out.println(\"...\");",
+            "label": "把文字送到控制台",
+            "desc": "调用系统输出对象的方法，输出字符串并换行。末尾分号表示语句结束。"
+          },
+          {
+            "token": "{ ... }",
+            "label": "代码块",
+            "desc": "花括号圈定类与方法的作用范围，必须成对出现。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "先记下这条硬规则：`public` 顶层类的类名必须和源文件名**完全一致**，大小写也一致；一个 `.java` 文件至多有一个 `public` 顶层类。`HelloWorld` 放进 `helloworld.java`，编译器会直接报错。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "`println` 还是 `printLine`？",
+        "text": "标准方法名是 **`println`**，它来自 print + line 的缩写。Java 里没有 `printLine` 这个全拼方法，`javac` 会提示“找不到符号”。别靠字体去猜字母：记住正确拼写，并让编译器和 IDE 帮你验证。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 编译与运行：两条命令，缺一不可",
+        "anchor": "commands"
+      },
+      {
+        "type": "paragraph",
+        "text": "打开终端，进入 `HelloWorld.java` 所在目录。先编译，再运行，顺序不可颠倒（除非只是在学习报错长什么样）。"
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · JDK 8",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 HelloWorld.java"
+          },
+          {
+            "kind": "comment",
+            "text": "编译成功时通常没有任何输出；此时目录里多了 HelloWorld.class"
+          },
+          {
+            "kind": "command",
+            "text": "java HelloWorld"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "欢迎来到 Java 闯关！"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`javac` 生成与类同名的 `HelloWorld.class`；`java` 后面跟的是**类名**，不要加 `.class`，也不要加 `.java`。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "命令",
+          "它在做什么",
+          "常见翻车点"
+        ],
+        "rows": [
+          [
+            "`javac HelloWorld.java`",
+            "把源码编译成 `HelloWorld.class` 字节码",
+            "类名与文件名不一致；全角标点；方法名拼错"
+          ],
+          [
+            "`java HelloWorld`",
+            "启动 JVM，加载类并执行 `main`",
+            "写成 `java HelloWorld.java`（Java 8 不支持源码模式）"
+          ],
+          [
+            "`javac -version` / `java -version`",
+            "确认 JDK / JRE 已安装且版本正确",
+            "只装了 JRE 时没有 `javac`"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "中文乱码，先看编码",
+        "text": "把源文件保存为 **UTF-8**，并在编译时显式写 `javac -encoding UTF-8 HelloWorld.java`。Java 8 的默认字符集会随操作系统变化，显式指定最稳。如果源码是 GBK，编译时却按 UTF-8 读，中文就会变成“天书”。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "带包名怎么办？",
+        "badge": "补充",
+        "text": "以后把类放进包后，源文件开头要写 `package` 声明，运行时写全限定类名，例如 `java com.fruit.HelloWorld`。本关先掌握无包名的单文件流程，不给自己加戏。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 打印、换行与转义字符",
+        "anchor": "print"
+      },
+      {
+        "type": "paragraph",
+        "text": "`System.out` 是 Java 提前准备好的“控制台出口”。最常用的两个方法是 `println` 和 `print`："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "是否自动换行",
+          "典型用途"
+        ],
+        "rows": [
+          [
+            "`System.out.println(\"Hello\");`",
+            "是，输出后换行",
+            "一行一条结果"
+          ],
+          [
+            "`System.out.print(\"Hello\");`",
+            "否，光标留在末尾",
+            "拼接同一行，或手动控制排版"
+          ],
+          [
+            "`System.out.println();`",
+            "只输出一个换行",
+            "空一行"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "PrintDemo.java",
+        "language": "java",
+        "code": [
+          "public class PrintDemo {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"第一行\");",
+          "        System.out.print(\"第二行\");",
+          "        System.out.print(\"，还在同一行。\\n\");",
+          "        System.out.println(\"他说：\\\"Java 闯关，开始！\\\"\");",
+          "        System.out.println(\"路径：D:\\\\code\\\\HelloWorld.java\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "上一段代码的输出",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "第一行",
+              "第二行，还在同一行。",
+              "他说：\"Java 闯关，开始！\"",
+              "路径：D:\\code\\HelloWorld.java"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "转义写法",
+          "含义",
+          "输出效果"
+        ],
+        "rows": [
+          [
+            "`\\n`",
+            "换行（newline）",
+            "光标移到下一行开头"
+          ],
+          [
+            "`\\t`",
+            "制表符（tab）",
+            "移动到下一个制表位，显示宽度随环境而变"
+          ],
+          [
+            "`\\\\`",
+            "一个反斜杠",
+            "源码 `\"D:\\\\code\"` 输出 `D:\\code`"
+          ],
+          [
+            "`\\\"`",
+            "一个双引号",
+            "字符串里的双引号需要转义"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "一个常见误会",
+        "text": "`print` 并不会自动换行；`print(\"...\\n\")` 之所以换行，是因为字符串里有 `\\n`。无参数的 `println()` 只输出一个换行，常用来补空行。"
+      },
+      {
+        "type": "paragraph",
+        "text": "转义只用反斜杠 `\\`。在笔记或 Markdown 里看到双反斜杠，往往是因为还套着一层字符串转义；在 Java 源码里，换行写 `\\n`，而想在输出里看到一个反斜杠，就要写成 `\\\\`。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 注释与命名：先让代码跑起来，再让它好读",
+        "anchor": "naming"
+      },
+      {
+        "type": "paragraph",
+        "text": "注释是写给人类看的说明，编译器会忽略它。Java 有三种注释："
+      },
+      {
+        "type": "code",
+        "filename": "Notes.java",
+        "language": "java",
+        "code": [
+          "/**",
+          " * 3. 文档注释：可用 javadoc 工具生成 API 文档",
+          " * @author 果香小铺技术组",
+          " */",
+          "public class Notes {",
+          "    public static void main(String[] args) {",
+          "        // 1. 单行注释：解释下面这一行",
+          "        int score = 95;",
+          "",
+          "        /*",
+          "         * 2. 多行注释：可以横跨多行",
+          "         *    注意：多行注释内部不可再嵌套多行注释",
+          "         */",
+          "        System.out.println(score);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对象",
+          "约定",
+          "好例子",
+          "尽量避开"
+        ],
+        "rows": [
+          [
+            "类名",
+            "大驼峰 PascalCase：每个单词首字母大写",
+            "`HelloWorld`、`ScoreBoard`",
+            "`helloworld`、`hello_world`"
+          ],
+          [
+            "变量、方法名",
+            "小驼峰 camelCase：首单词小写，其后单词首字母大写",
+            "`todayScore`、`printReport()`",
+            "`TodayScore`、`print_report()`"
+          ],
+          [
+            "常量（后续关卡）",
+            "全大写下划线：UPPER_SNAKE_CASE",
+            "`MAX_SCORE`",
+            "`maxScore`"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "命名的三个底线",
+        "text": "首字符不可为数字；避开 `class`、`public` 这样的关键字；同一个作用域内不要重名。中文标识符技术上可行，但不建议在课程代码里使用。名字要能说明用途：`score` 比 `s1` 好，`totalPrice` 比 `tp` 好。"
+      },
+      {
+        "type": "paragraph",
+        "text": "注释也是同样的道理：解释**为什么这样做**、有什么约束，而不是把每一行代码翻译成中文。好代码自己会说话，注释负责补充背景。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 新手高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "paragraph",
+        "text": "下面这些错误，在人工代码和 AI 生成的代码里都很常见。它们大多不影响“看起来像 Java”，却会让 `javac` 或 JVM 当场翻脸。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "file-code",
+            "title": "类名与文件名大小写不一致",
+            "text": "`public class HelloWorld` 被存成 `helloworld.java`。在区分大小写的文件系统上，编译器找不到对应的公开类。",
+            "fix": "文件名改成 `HelloWorld.java`，包括大小写。"
+          },
+          {
+            "icon": "keyboard",
+            "title": "全角标点混进代码",
+            "text": "中文分号 `；`、全角括号 `（）`、中文引号 `“”` 出现在语法位置时，编译器会把它们当成非法字符。",
+            "fix": "写代码时切换到英文输入法；只有字符串内容里的中文标点才可以保留。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "把 println 写成 printLine",
+            "text": "`println` 的标准拼写里没有完整的 Line：它是 print + line 的缩写，而不是把两个单词原样拼在一起。",
+            "fix": "记住固定拼写 `println`；在 IDE 里看到方法补全或编译器提示，不要只凭记忆硬写。"
+          },
+          {
+            "icon": "languages",
+            "title": "编码不统一，中文变乱码",
+            "text": "文件是 UTF-8，编译或运行时却按 GBK 解码；或者设置了 `-encoding UTF-8`，文件其实是 GBK。",
+            "fix": "源文件统一保存为 UTF-8；编译时显式写 `-encoding UTF-8`。"
+          },
+          {
+            "icon": "square-code",
+            "title": "main 签名少了零件",
+            "text": "把入口写成 `public void main(String[] args)`，少了 `static`。这段代码可能通过编译，但用 `java` 启动时会提示找不到合适的主方法。",
+            "fix": "使用标准签名：`public static void main(String[] args)`。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "审查 AI 代码，可以先问三个问题："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "文件名和 `public` 类名对得上吗？大小写一致吗？",
+          "关键字、类名、标准方法名有没有拼写或大小写错误？",
+          "代码里的标点是英文半角吗？源文件编码和编译参数一致吗？"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "7. Java 家族与你的工具箱",
+        "anchor": "family"
+      },
+      {
+        "type": "paragraph",
+        "text": "你可能会在旧教材里看到 Java SE、Java EE、Java ME 三个名字。今天更准确的叫法是："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "名字",
+          "它是什么",
+          "一句话记忆"
+        ],
+        "rows": [
+          [
+            "Java SE",
+            "标准版：基础类库、桌面应用与核心语言能力。本课程的 Java 8 属于这一支。",
+            "学 Java 的主干"
+          ],
+          [
+            "Jakarta EE",
+            "企业级应用平台，原名 Java EE，现由 Eclipse 基金会维护。",
+            "做服务器端与大型系统"
+          ],
+          [
+            "Java ME",
+            "面向嵌入式与移动设备的旧平台。",
+            "了解即可，现代手机开发已另有主流方案"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "JDK 8 安装清单",
+        "badge": "补充",
+        "text": "安装 JDK 8（不是只装 JRE）；终端里 `javac -version` 与 `java -version` 应显示 `1.8.0_xxx`。IDE 可选 IntelliJ IDEA Community 或 VS Code + Java 扩展；MyEclipse 属于上一代工具，不用再照着旧教程配置。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么不是“最新版本”？",
+        "badge": "补充 · 版本",
+        "text": "你选择了 Java 8 作为本课程的验证基线。它覆盖大量教材与存量系统的写法；Java 8 之后才出现的能力，会在后续关卡明确标注版本，例如 `var` 是 Java 10+、switch 表达式是 Java 14+，不会混进本关的必答题。"
+      },
+      {
+        "type": "heading",
+        "text": "8. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "`.java` 先经 `javac` 编译成 `.class`，再由 `java` 启动 JVM 执行；两步缺一不可。",
+          "`public class` 的类名必须与源文件名完全一致；标准入口是 `public static void main(String[] args)`。",
+          "`println` 自动换行，`print` 不换行；`\\n`、`\\t`、`\\\\`、`\\\"` 用来表示特殊字符。",
+          "全角符号、大小写、方法名拼写和编码，是新手最常踩的四个坑。",
+          "先让代码可运行，再让它可阅读：用清晰的命名和恰当的注释，别把代码翻译成中文。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，去小练习里试试：只看一眼，发现 AI 代码里的那声“咔哒”。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把知识变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "practice-1",
+        "type": "predict-output",
+        "title": "预测输出：换行与不换行的接力赛",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出来（行末空格可忽略）。",
+        "filename": "OutputQuiz.java",
+        "code": [
+          "public class OutputQuiz {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"Java\");",
+          "        System.out.print(\"闯关\");",
+          "        System.out.println();",
+          "        System.out.print(\"第 1 关\");",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "Java",
+          "闯关",
+          "第 1 关"
+        ],
+        "hint": "`println` 换行，`print` 不换行；无参数的 `println()` 只输出一个换行。",
+        "insight": "把每条语句的输出写在纸上：先输出 Java 并换行；接着输出“闯关”但光标留在末尾；空 `println()` 补一个换行；最后输出“第 1 关”，不再换行。",
+        "explanation": "`println(\"Java\")` 输出 Java 并换行；`print(\"闯关\")` 接着输出但停在行尾；`println()` 只补一个换行；最后的 `print(\"第 1 关\")` 不追加换行。因此恰好三行：Java、闯关、第 1 关。"
+      },
+      {
+        "id": "practice-2",
+        "type": "find-bug",
+        "title": "找 Bug：这位“新同学”哪里写错了？",
+        "xp": 15,
+        "prompt": "文件已经正确命名为 `Hello.java`。下面代码里有一行会让编译失败，请点出那一行。",
+        "filename": "Hello.java",
+        "codeLines": [
+          "public class Hello {",
+          "    public static void main(String[] args) {",
+          "        System.out.printLine(\"你好，Java\");",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          3
+        ],
+        "answer": "第 3 行：`System.out.printLine` 应为 `System.out.println`。",
+        "hint": "第 3 行的方法名是 `println`，不是 `printLine`；对照标准方法，它多拼了什么？",
+        "insight": "Java 的标准输出方法是 `println`（print + line 的缩写）；`printLine` 多了完整单词 Line，不是 Java 的方法名，编译器会提示找不到符号。",
+        "explanation": "第 3 行的 `printLine` 不是 Java 的标准方法，`javac` 会报“找不到符号”。改为 `System.out.println(\"你好，Java\");` 即可。其余行：类名与文件名一致，main 签名和花括号配对都正确。"
+      },
+      {
+        "id": "practice-3",
+        "type": "fill-blank",
+        "title": "代码填空：拼回一个能跑的类",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。把文件保存为 `HelloJava.java`。",
+        "filename": "HelloJava.java",
+        "template": [
+          "public {{1}} HelloJava {",
+          "    public static void main(String[] {{2}}) {",
+          "        System.out.{{3}}(\"Hello, Java\");",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "class"
+          },
+          {
+            "id": "2",
+            "answer": "args"
+          },
+          {
+            "id": "3",
+            "answer": "println"
+          }
+        ],
+        "bank": [
+          "class",
+          "args",
+          "println",
+          "interface",
+          "printLine",
+          "String"
+        ],
+        "answer": "`public class HelloJava`；`String[] args`；`System.out.println(\"Hello, Java\");`",
+        "hint": "声明类用 `class`；入口参数常用 `args`；输出并换行的方法叫 `println`。",
+        "insight": "先看 `public ___ HelloJava`：这里在声明类，填 `class`；`String[] ___` 是入口参数；`System.out.___` 后面紧跟字符串，是打印并换行的方法。",
+        "explanation": "类的声明关键字是 `class`；标准入口的参数名虽然可以自己取，但约定俗成用 `args`；`System.out.println` 输出字符串并换行。`interface` 不用于声明类，`printLine` 不是标准输出方法。"
+      },
+      {
+        "id": "practice-4",
+        "type": "order-lines",
+        "title": "代码排序：把 Journey 拼回原样",
+        "xp": 15,
+        "prompt": "下面 6 行代码被打乱了。请按正确顺序点击，让 `Journey.java` 能通过编译并输出 `Java 8` 和 `出发！` 两行。",
+        "lines": [
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "print-go",
+            "text": "        System.out.println(\"出发！\");"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "class",
+            "text": "public class Journey {"
+          },
+          {
+            "id": "print-version",
+            "text": "        System.out.println(\"Java 8\");"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "print-version",
+          "print-go",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class Journey {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"Java 8\");",
+          "        System.out.println(\"出发！\");",
+          "    }",
+          "}"
+        ],
+        "hint": "`public class` 在最小层；`main` 在类里面；两条输出语句在 `main` 里面；先关 `main`，再关类。",
+        "insight": "用缩进和花括号当路标：类包住 main，main 包住两条打印语句。关闭括号的顺序与打开的顺序相反。",
+        "explanation": "先声明类，再声明入口方法；两条 `println` 在 `main` 中依次执行；最后依次闭合 `main` 和类。注意 `public class Journey` 必须放在 `Journey.java` 中。"
+      },
+      {
+        "id": "practice-5",
+        "type": "short-answer",
+        "title": "解释为什么：文件名与 public 类的约定",
+        "xp": 15,
+        "prompt": "同学把文件命名为 `hello.java`，里面却写 `public class Hello {}`。为什么 `javac hello.java` 会失败？请用一句话说明原因。",
+        "placeholder": "试着写成一句完整的“因为……所以……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 `public` 顶层类的类名必须与源文件名一致",
+            "hint": "谁和谁必须对应？"
+          },
+          {
+            "id": "r2",
+            "label": "说明这种一致包含大小写",
+            "hint": "`Hello` 和 `hello` 在文件名匹配时算不算同一个名字？"
+          },
+          {
+            "id": "r3",
+            "label": "给出正确文件名：`Hello.java`",
+            "hint": "按这个规则，文件应该叫什么？"
+          }
+        ],
+        "referenceAnswer": "因为 `public` 顶层类的类名必须与源文件名完全一致，而且区分大小写；`Hello` 必须放在 `Hello.java` 中。",
+        "answer": "`public` 顶层类的类名必须与源文件名完全一致（区分大小写），所以 `public class Hello` 要放在 `Hello.java` 中。",
+        "hint": "把 `public class` 后面的名字，和磁盘上的文件名并排读一遍。",
+        "insight": "编译器按照公开类的名字去对应源文件。`Hello` 与 `hello` 不只是拼写不同，大小写也不同，所以这个对应关系对不上。",
+        "explanation": "Java 要求 `public` 顶层类的名字与源文件名完全一致，且区分大小写。`public class Hello` 的源文件必须命名为 `Hello.java`；命名为 `hello.java` 时，`javac` 会报类名与文件名不匹配。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次，AI 交来一段“营业额播报”程序，还信心满满地保证能跑。请把审查员模式打开：先看文件名，再逐字母读代码。",
+    "exercise": {
+      "id": "ai-review-1",
+      "type": "multi-choice",
+      "title": "营业额播报事故调查",
+      "xp": 20,
+      "aiClaim": "我用最新模型生成并检查过了，语法没问题，直接运行就行。",
+      "filename": "Scorereport.java",
+      "prompt": "AI 说文件名已经按类名存好了（见上方文件名）。这份交付里，**哪些问题会让它在 Java 8 下跑不起来**？选出所有问题。",
+      "code": [
+        "public class ScoreReport {",
+        "    public static void main(String[] args) {",
+        "        System.out.printLine(\"今日营业额：128 元\");",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "文件名 `Scorereport.java` 与 `public class ScoreReport` 大小写不一致，编译会失败。"
+        },
+        {
+          "id": "B",
+          "label": "`System.out.printLine` 不是标准方法，`println` 才是；第 3 行会编译失败。"
+        },
+        {
+          "id": "C",
+          "label": "`main` 方法少了 `static`，JVM 启动时找不到入口。"
+        },
+        {
+          "id": "D",
+          "label": "字符串里出现了中文、空格和中文冒号，Java 字符串不允许包含中文标点。"
+        },
+        {
+          "id": "E",
+          "label": "`String[] args` 没有在代码里手动赋值，程序启动时检测到空数组会报错。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。文件名大小写不一致；`printLine` 应为 `println`。",
+      "hint": "先做两件事：把文件名和 `public class` 后面的名字逐个字符对比；再把第 4 行的方法名一个字母一个字母读出来。",
+      "insight": "`ScoreReport` 与 `Scorereport` 的 `R` 大小写不同；`printLine` 多了完整的 line，Java 的标准方法是 `println`。检查其余选项：main 有 `static`；字符串里的中文字符与全角标点完全合法；`args` 由 JVM 传入，不需要手动初始化。",
+      "explanation": "真正阻断编译的是两处：`Scorereport.java` 与 `public class ScoreReport` 大小写不一致；`System.out.printLine` 不是 Java 的标准方法，应改为 `println`。中文字符串、`args` 参数名以及含 `static` 的 main 签名都没有问题。审查时别被“看起来很可疑”的字符串和参数名带偏，要盯住真正会让编译器报错的位置。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把第一份交付送上线",
+    "intro": "果香小铺的欢迎页必须今天上线。你是最后一道关卡：把 AI 留下的交付交给 `javac` 和 `java`，让它在 Java 8 下成功打印欢迎语。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "boss-1",
+        "type": "single-choice",
+        "title": "第一道门：让 javac 点头",
+        "xp": 15,
+        "prompt": "目录里放着一个 `welcome.java`，内容如下。想保留类名 `Welcome` 和 `public` 修饰符，让 `javac` 通过，最稳妥的做法是？",
+        "code": [
+          "public class Welcome {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"欢迎来到果香小铺！\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "把文件重命名为 `Welcome.java`。"
+          },
+          {
+            "id": "B",
+            "label": "把文件重命名为 `Welcome.java.class`。"
+          },
+          {
+            "id": "C",
+            "label": "把代码里的类名改成小写的 `welcome`。"
+          },
+          {
+            "id": "D",
+            "label": "在 `main` 方法前再写一个 `public`。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。把文件重命名为 `Welcome.java`。",
+        "hint": "`public class Welcome` 的源文件应该叫什么名字？对照 `HelloWorld.java` 的规则。",
+        "insight": "`public` 顶层类的源文件名必须与类名完全一致，扩展名是 `.java`。类名是 `Welcome`，所以文件名必须是 `Welcome.java`，大小写一致。",
+        "explanation": "`public` 顶层类必须放在同名 `.java` 文件中。选项 C 既违反题目“保留类名 Welcome”的前提，也忽略了类名规范；B 的 `.class` 是编译产物；D 重复 public 会直接报错。"
+      },
+      {
+        "id": "boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把上线流程排对",
+        "xp": 15,
+        "prompt": "源文件已经正确命名为 `Welcome.java`。请按顺序点击，把从源码到运行成功的动作排成正确顺序。",
+        "lines": [
+          {
+            "id": "save",
+            "text": "源文件 `Welcome.java` 准备就绪"
+          },
+          {
+            "id": "run",
+            "text": "运行 `java Welcome`"
+          },
+          {
+            "id": "output",
+            "text": "终端打印“欢迎来到果香小铺！”"
+          },
+          {
+            "id": "class",
+            "text": "得到 `Welcome.class` 字节码"
+          },
+          {
+            "id": "javac",
+            "text": "运行 `javac Welcome.java`"
+          }
+        ],
+        "correctOrder": [
+          "save",
+          "javac",
+          "class",
+          "run",
+          "output"
+        ],
+        "answer": [
+          "源文件 Welcome.java 就绪",
+          "运行 javac Welcome.java",
+          "得到 Welcome.class 字节码",
+          "运行 java Welcome",
+          "终端打印欢迎语"
+        ],
+        "hint": "先有源码，才有编译；先有 `.class`，`java` 才能加载它。",
+        "insight": "两步走：`javac Welcome.java` 把源码变成 `Welcome.class`；随后 `java Welcome` 启动 JVM、加载类并执行 `main`，最后才看到屏幕输出。",
+        "explanation": "标准流程是：准备源文件 → `javac` 编译成字节码 → `java` 启动 JVM → 输出结果。`java` 后面跟类名，别加 `.class` 或 `.java`。"
+      },
+      {
+        "id": "boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些改动会弄坏它？",
+        "xp": 10,
+        "prompt": "现在 `Welcome.java` 可以正常编译和运行。下面哪些改动会让程序**编译失败，或者启动时找不到合法入口**？选出所有会出问题的改动。",
+        "code": [
+          "public class Welcome {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"欢迎来到果香小铺！\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "把 `println` 改成 `printLine`。"
+          },
+          {
+            "id": "B",
+            "label": "把 `public static void main(String[] args)` 改成 `public static void main(String args)`。"
+          },
+          {
+            "id": "C",
+            "label": "把文件名改成 `welcome.java`，代码保持不变。"
+          },
+          {
+            "id": "D",
+            "label": "把字符串两侧的英文双引号改成中文引号 `“欢迎来到果香小铺！”`。"
+          },
+          {
+            "id": "E",
+            "label": "在 `main` 方法里再加一条 `System.out.println(\"准备就绪\");`。"
+          },
+          {
+            "id": "F",
+            "label": "把参数写成 `String... args`，也就是 `public static void main(String... args)`。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "answer": "A、B、C、D。",
+        "hint": "逐个选项过“三关”：还能编译吗？还能找到 main 吗？文件名和 public 类名还对得上吗？注意 `String... args` 是合法的可变参数写法。",
+        "insight": "A 方法名拼错，编译失败；B 的参数不是 `String[]`，可能编译通过，但 `java Welcome` 会找不到合法入口；C 文件名与 public 类名大小写不一致，编译失败；D 中文引号不可当作字符串定界符；E 只是多一条正常语句；F 的可变参数在编译后就是 `String[]`，仍是合法的 Java 8 入口签名。",
+        "explanation": "A、B、C、D 分别破坏了标准方法名、入口参数、文件名与类名一致、字符串字面量语法。E 只是增加一条输出，F 的 `String... args` 在字节码层等价于 `String[] args`，都是合法入口；可别把“看起来陌生”误判成错误。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 初识 Java",
+    "intro": "如果你已经学过 Java 基础，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 1 关学习。",
+    "exercises": [
+      {
+        "id": "place-1",
+        "type": "single-choice",
+        "title": "入口与文件",
+        "xp": 0,
+        "prompt": "下面哪一组搭配能在 Java 8 下正常编译并启动？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`public class HelloJava {}` 存为 `HelloJava.java`，并包含 `public static void main(String[] args)`。"
+          },
+          {
+            "id": "B",
+            "label": "`public class HelloJava {}` 存为 `Hello.java`，并包含 `public static void main(String[] args)`。"
+          },
+          {
+            "id": "C",
+            "label": "`public class HelloJava {}` 存为 `HelloJava.java`，main 只有 `public void main(String[] args)`。"
+          },
+          {
+            "id": "D",
+            "label": "`public class HelloJava {}` 存为 `HelloJava.java`，但用 `System.out.printLine(\"Hi\");` 输出。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "同时检查三件事：文件名与 public 类名、main 签名、输出方法名。",
+        "insight": "B 的文件名与类名不一致；C 的 main 缺少 `static`，能编译但启动时找不到合法入口；D 的 `printLine` 不是标准方法。只有 A 三点全对。",
+        "explanation": "`public class HelloJava` 必须在 `HelloJava.java` 中，入口必须是 `public static void main(String[] args)`，输出用 `println`。因此 A 正确。"
+      },
+      {
+        "id": "place-2",
+        "type": "single-choice",
+        "title": "print 与 println",
+        "xp": 0,
+        "prompt": "下面程序运行后的输出是什么？",
+        "filename": "Ticket.java",
+        "code": [
+          "public class Ticket {",
+          "    public static void main(String[] args) {",
+          "        System.out.print(\"A\");",
+          "        System.out.print(\"B\");",
+          "        System.out.println();",
+          "        System.out.print(\"C\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "两行：第一行 `AB`，第二行 `C`。"
+          },
+          {
+            "id": "B",
+            "label": "三行：`A`、`B`、`C`。"
+          },
+          {
+            "id": "C",
+            "label": "一行：`ABC`。"
+          },
+          {
+            "id": "D",
+            "label": "两行：第一行 `A`，第二行 `BC`。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。第一行是 `AB`，第二行是 `C`。",
+        "hint": "前两个 `print` 不换行；`println()` 没有参数时只输出一个换行。",
+        "insight": "先连续输出 A 和 B，光标停在 B 后面；`println()` 补一个换行；再输出 C，光标停在 C 后面。所以是 `AB` 换行 `C`。",
+        "explanation": "`print(\"A\")` + `print(\"B\")` 得到同一行 `AB`；无参 `println()` 换行；最后 `print(\"C\")` 输出 C 但不追加换行。因此输出两行：`AB` 和 `C`。"
+      },
+      {
+        "id": "place-3",
+        "type": "single-choice",
+        "title": "编译与运行",
+        "xp": 0,
+        "prompt": "关于 `javac Welcome.java` 和 `java Welcome`，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`javac` 把源码编译成 `Welcome.class`，`java` 启动 JVM 并执行其中的 `main`。"
+          },
+          {
+            "id": "B",
+            "label": "`javac` 直接运行程序，`java` 只负责把结果打印出来。"
+          },
+          {
+            "id": "C",
+            "label": "Java 8 的标准方式是 `java Welcome.java`，`javac` 可以省略。"
+          },
+          {
+            "id": "D",
+            "label": "`java Welcome` 会一边编译源码，一边覆盖 `Welcome.java`。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "回想流程图：哪条命令生成 `.class`？哪条命令启动 JVM？哪个版本支持直接运行源码？",
+        "insight": "`javac` 是编译器，生成字节码 `.class`；`java` 启动 JVM 加载类并执行 main。Java 8 没有“单文件源码直接运行”的方式，那是 Java 11+ 的能力。",
+        "explanation": "Java 8 的标准流程是先用 `javac` 编译、再用 `java` 启动，因此 A 正确。B、D 把两个命令的职责说反了；C 是 Java 11+ 的源码文件模式，不属于 Java 8。"
+      }
+    ]
+  }
+}

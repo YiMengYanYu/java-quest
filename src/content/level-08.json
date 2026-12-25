@@ -1,0 +1,1325 @@
+{
+  "schemaVersion": 1,
+  "id": 8,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第八章",
+  "title": "类与对象",
+  "headline": "先画一张图纸，再让果香小铺的伙伴逐个登场。",
+  "intro": "从只会打印一句话，到亲手创建对象：这一关把属性、行为、引用和默认值一次讲透，也把“属性一样就是同一个对象”的误会拆开。",
+  "minutes": 35,
+  "xp": 150,
+  "difficulty": "基础",
+  "accent": "mint",
+  "objectives": [
+    {
+      "icon": "boxes",
+      "title": "分清类与对象",
+      "text": "用图纸与成品的关系，说清模板和实例"
+    },
+    {
+      "icon": "package",
+      "title": "创建并使用对象",
+      "text": "掌握 new、点运算符与成员访问"
+    },
+    {
+      "icon": "layers",
+      "title": "守住引用与默认值",
+      "text": "看懂 null、别名、字段默认值和对象身份"
+    },
+    {
+      "icon": "bot",
+      "title": "审查 AI 的“学生模块”",
+      "text": "不被“字段都有值”的保证带偏"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说，s2 是第二位同学",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要给新来的学生伙伴建一份简单档案。AI 交来下面这段程序，还保证说：`s2` 是第二位同学“小梨”，不会动到 `s1`。"
+      },
+      {
+        "type": "code",
+        "filename": "StudentStory.java",
+        "language": "java",
+        "code": [
+          "public class StudentStory {",
+          "    public static void main(String[] args) {",
+          "        Student s1 = new Student();",
+          "        s1.name = \"小桃\";",
+          "        s1.score = 92;",
+          "",
+          "        Student s2 = s1;",
+          "        s2.name = \"小梨\";",
+          "",
+          "        System.out.println(s1.name);",
+          "        System.out.println(s1 == s2);",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "    int score;",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 的解释听起来很自然：一次 `new` 对应一个学生，名字改成“小梨”的应该是第二个同学。"
+      },
+      {
+        "type": "paragraph",
+        "text": "但程序实际先输出“小梨”，又输出 `true`。名字明明改成了小梨，为什么 `s1` 也跟着变了？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别信“看起来像两个”",
+        "text": "代码里写了两次 `Student`，不代表内存里有两个对象。跑完不如画一画：谁指向谁，哪一次赋值复制的只是引用？"
+      },
+      {
+        "type": "quote",
+        "text": "类写一次，对象可以有无数个；变量名多一个，对象不一定多一个。",
+        "source": "—— 这一关最想送给你的一句话"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关，我们就把图纸、成品和“找对象的线索”彻底分开。先看路线："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的“两个学生”"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "图纸、对象与引用"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出身份误会"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "送学生模块上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都在 **Java 8** 下编译验证。构造方法、封装的 `private` 访问和 `static` 的完整用法在后续关卡展开；本关只用到最基础的 `new` 和编译器提供的无参默认构造。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么先学引用？",
+        "badge": "补充",
+        "text": "第 7 关已经知道数组变量保存的是引用。对象也一样：变量里存的是“找到对象”的线索。把这条主线抓住，下一关的方法传参、再下一关的对象数组都会轻松很多。"
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，先别急着改代码。我们从头拆开：一张图纸（类），怎样变成一个具体对象？"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "图纸、对象，与“找对象的线索”",
+    "subtitle": "读短段、看代码、画引用图。先理解，再记忆。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 类与对象：图纸和成品",
+        "anchor": "blueprint"
+      },
+      {
+        "type": "paragraph",
+        "text": "类是对一类对象共同属性和行为的抽象描述，是创建对象的模板；对象是类的实例。“学生”这个概念规定了姓名与成绩，但每一名具体学生才是对象。类定义了一种引用类型，`new` 才真正创建实例。"
+      },
+      {
+        "type": "code",
+        "filename": "StudentDemo.java",
+        "language": "java",
+        "code": [
+          "public class StudentDemo {",
+          "    public static void main(String[] args) {",
+          "        Student s1 = new Student();",
+          "        s1.name = \"小桃\";",
+          "        s1.score = 92;",
+          "",
+          "        Student s2 = new Student();",
+          "        s2.name = \"小梨\";",
+          "        s2.score = 88;",
+          "",
+          "        System.out.println(s1.name + \"：\" + s1.score);",
+          "        System.out.println(s2.name + \"：\" + s2.score);",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "    int score;",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · JDK 8",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 StudentDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java StudentDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "小桃：92",
+              "小梨：88"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "从图纸到可用的对象",
+        "steps": [
+          {
+            "icon": "file-code",
+            "title": "写下类 Student",
+            "subtitle": "规定字段 name、score"
+          },
+          {
+            "icon": "package",
+            "title": "new Student()",
+            "subtitle": "创建一个新对象，字段先取默认值"
+          },
+          {
+            "icon": "boxes",
+            "title": "把引用交给变量",
+            "subtitle": "存进 Student s1"
+          },
+          {
+            "icon": "cog",
+            "title": "点号访问",
+            "subtitle": "s1.name = ...；s1.score = ..."
+          },
+          {
+            "icon": "monitor",
+            "title": "得到具体档案",
+            "subtitle": "小桃：92"
+          }
+        ],
+        "caption": "类只有一份定义，可以 new 出任意多个彼此独立的对象。"
+      },
+      {
+        "type": "anatomy",
+        "title": "逐块认领：Student s1 = new Student();",
+        "items": [
+          {
+            "token": "Student",
+            "label": "类型",
+            "desc": "s1 是 Student 类型的引用，不是对象本身。"
+          },
+          {
+            "token": "s1",
+            "label": "引用变量",
+            "desc": "里面保存能找到某个 Student 对象的引用。"
+          },
+          {
+            "token": "new Student()",
+            "label": "创建实例",
+            "desc": "创建一个新对象；实例字段先取默认值，再按需赋值。"
+          },
+          {
+            "token": "s1.name",
+            "label": "点运算符",
+            "desc": "通过引用访问这个对象的实例字段。"
+          },
+          {
+            "token": "s1.score = 92;",
+            "label": "给字段赋值",
+            "desc": "只改 s1 指向的那个对象，不碰 s2。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "类不是“只有 new 之后才能用”",
+        "badge": "笔记纠错",
+        "text": "原笔记说“类只有通过对象才可以使用”，这不准确。实例字段和实例方法需要对象；`static` 成员属于类本身，可以直接用类名访问，例如 `Math.max(3, 5)`，不需要 `new Math()`。`static` 的完整规则在第 12 关展开，本关先别把实例规则套到所有成员上。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "方法的四种基本形态",
+        "badge": "补充",
+        "text": "按“有没有参数 × 有没有返回值”可以分成四种：无参无返回、有参无返回、无参有返回、有参有返回。本关先看到 `Student.info()` 这样的无参有返回方法，以及 `StudentBiz.levelOf(int)` 这样的有参有返回方法；第 9 关系统学方法，第 10 关学有参方法与返回值。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 字段默认值：没赋值也有初值",
+        "anchor": "defaults"
+      },
+      {
+        "type": "paragraph",
+        "text": "创建对象时，如果没给字段赋值，Java 会先给默认值。请把“字段有默认值”和“局部变量没有默认值”分开：只有类的字段（实例字段、静态字段）和数组元素会自动初始化，方法里声明的局部变量必须先赋值再使用。"
+      },
+      {
+        "type": "code",
+        "filename": "DefaultValues.java",
+        "language": "java",
+        "code": [
+          "public class DefaultValues {",
+          "    byte tiny;",
+          "    short small;",
+          "    int count;",
+          "    long total;",
+          "    float ratio;",
+          "    double price;",
+          "    char grade;",
+          "    boolean open;",
+          "    String name;",
+          "    DefaultValues partner;",
+          "",
+          "    public static void main(String[] args) {",
+          "        DefaultValues d = new DefaultValues();",
+          "        System.out.println(d.tiny);",
+          "        System.out.println(d.small);",
+          "        System.out.println(d.count);",
+          "        System.out.println(d.total);",
+          "        System.out.println(d.ratio);",
+          "        System.out.println(d.price);",
+          "        System.out.println(d.grade == '\\u0000');",
+          "        System.out.println(d.open);",
+          "        System.out.println(d.name);",
+          "        System.out.println(d.partner == null);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "局部变量不会自动补零",
+        "text": "在方法里写 `int total; System.out.println(total);`，`javac` 会报“可能尚未初始化”。字段有默认值；局部变量没有，使用前必须先赋一个值。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "类型",
+          "默认值",
+          "备注"
+        ],
+        "rows": [
+          [
+            "`byte`、`short`、`int`、`long`",
+            "`0`",
+            "整数类型字段默认都是 0"
+          ],
+          [
+            "`float`、`double`",
+            "`0.0`",
+            "浮点类型字段默认都是 0.0"
+          ],
+          [
+            "`char`",
+            "`'\\u0000'`",
+            "空字符，不是空格"
+          ],
+          [
+            "`boolean`",
+            "`false`",
+            "不是 true"
+          ],
+          [
+            "引用类型（`String`、数组、其他类）",
+            "`null`",
+            "还没有指向任何对象"
+          ],
+          [
+            "方法里的局部变量",
+            "没有默认值",
+            "使用前必须赋值"
+          ]
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "3. 引用、null 与对象身份",
+        "anchor": "reference"
+      },
+      {
+        "type": "paragraph",
+        "text": "（补充）对象变量保存的是引用。`new` 每次都会创建一个新实例；把一个变量赋给另一个变量，只是复制引用，不会复制对象。理解这一点，才能看懂 `s2 = s1`、方法传参和后面的对象数组。"
+      },
+      {
+        "type": "code",
+        "filename": "ReferenceDemo.java",
+        "language": "java",
+        "code": [
+          "public class ReferenceDemo {",
+          "    public static void main(String[] args) {",
+          "        Student a = new Student();",
+          "        a.name = \"小桃\";",
+          "        Student b = new Student();",
+          "        b.name = \"小桃\";",
+          "        Student c = a;",
+          "",
+          "        c.score = 95;",
+          "",
+          "        System.out.println(a == b);",
+          "        System.out.println(a == c);",
+          "        System.out.println(a.score);",
+          "        System.out.println(a.name.equals(b.name));",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "    int score;",
+          "}"
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "三段引用关系，一次看清",
+        "steps": [
+          {
+            "icon": "package",
+            "title": "new Student() 两次",
+            "subtitle": "a 指向对象 A，b 指向对象 B"
+          },
+          {
+            "icon": "shuffle",
+            "title": "c = a",
+            "subtitle": "c 复制 A 的引用，没有新建对象"
+          },
+          {
+            "icon": "cog",
+            "title": "c.score = 95",
+            "subtitle": "改的是对象 A，所以 a.score 也变 95"
+          },
+          {
+            "icon": "eye",
+            "title": "比较 a == b 与 a == c",
+            "subtitle": "false / true：== 比是否指向同一实例"
+          }
+        ],
+        "caption": "同一份字段内容，不代表同一身份；同一个对象，可以有多个引用。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "它在比什么",
+          "本例结果"
+        ],
+        "rows": [
+          [
+            "`a == b`",
+            "两个引用是否指向同一个对象（身份）",
+            "`false`：两次 new 得到两个实例"
+          ],
+          [
+            "`a == c`",
+            "两个引用是否指向同一个对象",
+            "`true`：c = a 复制的是引用"
+          ],
+          [
+            "`a.name.equals(b.name)`",
+            "字符串内容是否相同",
+            "`true`：两个 String 都是“小桃”"
+          ],
+          [
+            "`a.score = 95` 后读 `a.score`",
+            "通过 c 修改共享对象",
+            "`95`：a 和 c 看到同一个对象"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "注意：`==` 对引用类型比较身份；`equals` 比较“内容是否相等”，而且它是可以被重写的方法。普通自定义类没有重写 `equals` 时，继承自 `Object` 的版本仍然按身份比较；只有重写了，才可能按字段比较。`String` 已经重写了 `equals`，所以上面的 `a.name.equals(b.name)` 为 `true`。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "null 引用不可点",
+        "text": "`Student s = null;` 表示 s 还没指向任何对象。此时调用 `s.name` 或 `s.info()` 会抛 `NullPointerException`。`new Student()` 之后对象才存在；引用字段（如 `String name`、另一个 Student 字段）默认仍可能是 null，使用前要先实例化或判空。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "给同一个对象起个别名",
+        "badge": "补充",
+        "text": "`Student c = a;` 后，a 与 c 指向同一个对象，改 c 的字段就是改 a 看到的对象。这不是复制，只是多了一个找到同一个对象的名字。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 字段、方法与分层：搭一个能跑的学生模块",
+        "anchor": "layers"
+      },
+      {
+        "type": "paragraph",
+        "text": "类里的字段描述“有什么”，方法描述“能做什么”。实例字段和实例方法都属于对象，需要通过对象访问；`static` 成员属于类本身，用类名访问。把数据、规则、验证分开放，就有了常见的 entity / biz / test 三层骨架。"
+      },
+      {
+        "type": "code",
+        "filename": "StudentTest.java",
+        "language": "java",
+        "code": [
+          "public class StudentTest {",
+          "    public static void main(String[] args) {",
+          "        Student student = new Student();",
+          "        student.name = \"小桃\";",
+          "        student.score = 92;",
+          "",
+          "        StudentBiz biz = new StudentBiz();",
+          "        System.out.println(biz.levelOf(student.score));",
+          "        System.out.println(student.info());",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "    int score;",
+          "",
+          "    String info() {",
+          "        return name + \"：\" + score + \" 分\";",
+          "    }",
+          "}",
+          "",
+          "class StudentBiz {",
+          "    String levelOf(int score) {",
+          "        if (score >= 90) {",
+          "            return \"优秀\";",
+          "        }",
+          "        if (score >= 60) {",
+          "            return \"及格\";",
+          "        }",
+          "        return \"待提升\";",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · 运行学生模块",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 StudentTest.java"
+          },
+          {
+            "kind": "command",
+            "text": "java StudentTest"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "优秀",
+              "小桃：92 分"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "层",
+          "例子",
+          "职责",
+          "本关看到什么"
+        ],
+        "rows": [
+          [
+            "entity 实体",
+            "`Student`",
+            "保存一名学生的数据（name、score），并可提供描述自身的方法。",
+            "一个对象一份数据"
+          ],
+          [
+            "biz 业务",
+            "`StudentBiz`",
+            "放业务规则，例如把分数换算成等级；不负责界面。",
+            "用方法返回结果"
+          ],
+          [
+            "test 测试",
+            "`StudentTest`",
+            "创建对象、调用方法、核对输出；你运行它。",
+            "new、赋值与打印"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "原笔记的“方法有 4 种”",
+        "badge": "笔记纠错",
+        "text": "原笔记提到方法有 4 种形态，却只演示了“无参无返回”一种。按“有无参数 × 有无返回值”组合，四种是：无参无返回、有参无返回、无参有返回、有参有返回。`Student.info()` 是无参有返回，`StudentBiz.levelOf(int)` 是有参有返回；第 9、10 关会分别拆开讲。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "static 与实例，先分清使用门槛",
+        "badge": "补充",
+        "text": "实例字段、实例方法：先有对象，再通过引用访问，如 `student.info()`。静态成员：属于类，用类名访问，如 `Math.max(3, 5)`，不必先创建对象。第 12 关会系统讲 `static`；现在只要别把两者混成一句“类必须 new 才能用”。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "类可以没有 main，但不可直接启动",
+        "badge": "笔记纠错",
+        "text": "原笔记把 `public class Student {}` 当成可以直接运行的例子，不准确。没有 main 的类可以正常编译，也可以被其他类 new 和使用，只是不可用 `java Student` 当作程序入口启动。本关的 Student 是实体类，程序入口放在 StudentTest 的 main 里。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 新手高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "package",
+            "title": "只声明引用，没有 new",
+            "text": "`Student s; s.name = \"小桃\";` 编译报错：局部变量可能尚未初始化。",
+            "fix": "先 `Student s = new Student();`，再访问字段。"
+          },
+          {
+            "icon": "boxes",
+            "title": "以为字段相同的两个对象是同一个",
+            "text": "两次 `new Student()` 是两个独立实例；即使字段内容完全一样，`a == b` 也是 `false`。",
+            "fix": "用 `==` 判断是否同一对象；内容是否相等要依赖重写后的 `equals`，别用 `==` 代替。"
+          },
+          {
+            "icon": "keyboard",
+            "title": "给引用赋值，以为复制了对象",
+            "text": "`Student b = a;` 只复制引用；改 b 的字段会影响 a 看到的结果。",
+            "fix": "要独立副本就再 `new` 一个对象并逐个字段复制；是否共享实例要写清楚。"
+          },
+          {
+            "icon": "circle-help",
+            "title": "把引用字段当成已经有对象",
+            "text": "`student.score` 若是另一个类类型的字段，默认值是 `null`；直接访问其成员会抛 `NullPointerException`。",
+            "fix": "先为这个字段创建对象，或访问前判空；对象数组的逐个实例化会在第 10 关展开。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "局部变量也等默认值",
+            "text": "字段有默认值，但方法里的局部变量没有；`int total; System.out.println(total);` 编译失败。",
+            "fix": "局部变量使用前先赋值。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "审查 AI 代码时，先问三个问题："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "这个变量是引用吗？它真的用 `new` 指向了一个对象吗？",
+          "两个变量是同一对象还是两个独立对象？改一个会不会影响另一个？",
+          "读的是字段还是局部变量？它此刻有没有值？"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "6. 从“做一件事”到“造一个世界”",
+        "anchor": "thinking"
+      },
+      {
+        "type": "paragraph",
+        "text": "面向对象不只是把重复的打印语句塞进方法里。方法抽取是过程抽象；面向对象还关心：用类描述数据与行为、用对象组织状态、用封装保护数据、用继承与多态扩展能力。本关是第一步：先会用类和对象描述一个具体事物，后面的关卡再逐步加上封装、构造方法、static 和继承。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "原笔记的 OOP 表述",
+        "badge": "笔记纠错",
+        "text": "原笔记把 OOP 几乎等同于“把重复代码提取为方法”，这把过程抽象当成了完整定义。提取方法确实能复用代码，但 OOP 的核心是围绕对象组织程序：类与对象、封装、继承、多态；方法只是类中行为的基本单位。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "类是对一类对象共同属性和行为的抽象描述，是创建对象的模板；对象是类的实例。",
+          "`new Student()` 创建对象；`类类型 变量 = new 类();` 后用点运算符访问字段。实例成员需要对象，static 成员属于类。",
+          "实例字段有默认值：数值为 0/0.0、boolean 为 false、char 为 `'\\u0000'`、引用类型为 null；局部变量没有默认值。",
+          "引用赋值只复制引用：`c = a` 后两个引用指向同一对象。`==` 比较对象身份；字段相同不代表同一个对象。",
+          "普通类未重写 equals 时，equals 与 == 一样按身份比较；String 等内容类已经重写了 equals。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，去小练习里试一试：看一段代码，判断有几个对象、几个引用，再决定输出是什么。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把类与对象变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l08-predict",
+        "type": "predict-output",
+        "title": "预测输出：默认值、身份与别名",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出结果（行末空格可忽略）。",
+        "filename": "OrchardQuiz.java",
+        "code": [
+          "public class OrchardQuiz {",
+          "    int baskets;",
+          "    boolean open;",
+          "    String keeper;",
+          "",
+          "    public static void main(String[] args) {",
+          "        OrchardQuiz a = new OrchardQuiz();",
+          "        System.out.println(a.baskets);",
+          "        System.out.println(a.open);",
+          "        System.out.println(a.keeper == null);",
+          "        OrchardQuiz b = new OrchardQuiz();",
+          "        System.out.println(a == b);",
+          "        b = a;",
+          "        b.keeper = \"小梨\";",
+          "        System.out.println(a.keeper);",
+          "        System.out.println(a == b);",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "0",
+          "false",
+          "true",
+          "false",
+          "小梨",
+          "true"
+        ],
+        "hint": "先看哪些字段还没赋值；再看 `b = a;` 复制的是对象还是引用。",
+        "insight": "a 的字段保持默认值：int 是 0，boolean 是 false，String 是 null。第一次 new 出 b 时得到第二个对象；`b = a;` 以后两个变量指向同一对象，赋给 b.keeper 的名字 a 也看得到；`a == b` 比较的是它们是否指向同一实例。",
+        "explanation": "a.baskets 默认 0，a.open 默认 false，a.keeper 默认 null（所以 `== null` 为 true）。a 与 b 各自 new 一次，身份不同，`a == b` 为 false。`b = a` 只复制引用，两个变量指向同一对象；`b.keeper = \"小梨\"` 后 a.keeper 也是小梨；最后 `a == b` 为 true。共六行。"
+      },
+      {
+        "id": "l08-bug",
+        "type": "find-bug",
+        "title": "找 Bug：只画了图纸，没有造出对象",
+        "xp": 15,
+        "prompt": "文件已经正确命名为 `BoxBug.java`。下面代码会编译失败，请点出导致失败的那一行。",
+        "filename": "BoxBug.java",
+        "codeLines": [
+          "public class BoxBug {",
+          "    public static void main(String[] args) {",
+          "        FruitBox box;",
+          "        box.label = \"晨露苹果\";",
+          "        System.out.println(box.label);",
+          "    }",
+          "}",
+          "",
+          "class FruitBox {",
+          "    String label;",
+          "}"
+        ],
+        "correctLines": [
+          4
+        ],
+        "answer": "第 4 行：`box` 只声明、没有实例化；应先改成 `FruitBox box = new FruitBox();` 再访问字段。",
+        "hint": "`FruitBox box;` 只是声明了一个引用变量，有没有真正创建对象？",
+        "insight": "第 3 行只是声明引用，没有用 `new` 创建对象。局部变量没有默认值，编译器在第 4 行访问 `box.label` 时就会报“可能尚未初始化”；用 `FruitBox box = new FruitBox();` 才会创建对象。",
+        "explanation": "第 4 行 `box.label = ...` 访问的是尚未初始化的局部引用，javac 会报“变量 box 可能尚未初始化”。应把第 3 行改为 `FruitBox box = new FruitBox();`。同一文件里再写一个非 public 的 FruitBox 类合法，其余行语法正确。"
+      },
+      {
+        "id": "l08-fill",
+        "type": "fill-blank",
+        "title": "代码填空：让果篮对象有默认值，也有新对象",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。填完后程序输出 `0`、`true`、`小桃` 三行。",
+        "filename": "OrchardFill.java",
+        "template": [
+          "public class OrchardFill {",
+          "    int apples;",
+          "    OrchardFill {{1}};",
+          "    String name;",
+          "",
+          "    public static void main(String[] args) {",
+          "        OrchardFill a = {{2}} OrchardFill();",
+          "        System.out.println(a.apples);",
+          "        System.out.println(a.name == {{3}});",
+          "        a.{{4}} = \"小桃\";",
+          "        System.out.println(a.name);",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "partner"
+          },
+          {
+            "id": "2",
+            "answer": "new"
+          },
+          {
+            "id": "3",
+            "answer": "null"
+          },
+          {
+            "id": "4",
+            "answer": "name"
+          }
+        ],
+        "bank": [
+          "partner",
+          "new",
+          "null",
+          "name",
+          "String",
+          "false",
+          "0"
+        ],
+        "answer": "`OrchardFill partner;`；`new OrchardFill()`；`a.name == null`；`a.name = \"小桃\";`",
+        "hint": "引用字段未赋值时是 `null`；创建对象要用 `new`；空位 1 是一个同类型的引用字段名，空位 4 是前面声明过的 String 字段。",
+        "insight": "第一处补一个同类型的引用字段 `partner`；第二处用 `new` 与类名、括号组成创建对象的表达式；第三处问 a.name 还没赋值时是不是 `null`；第四处给 name 字段赋“小桃”。",
+        "explanation": "填好的字段 `partner` 默认 null，`apples` 默认 0，`name` 默认 null。`new OrchardFill()` 创建对象；`a.name == null` 为 true；`a.name = \"小桃\"` 后打印小桃。`String` 是类型，不是空位所需的词；`false`、`0` 比较结果不符合。"
+      },
+      {
+        "id": "l08-order",
+        "type": "order-lines",
+        "title": "代码排序：两个档案，两个对象",
+        "xp": 15,
+        "prompt": "下面 11 行被打乱了。请按正确顺序点击，让 `OrchardPair.java` 编译通过，并输出 `false` 和 `苹果` 两行。",
+        "lines": [
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "second",
+            "text": "        OrchardPair second = new OrchardPair();"
+          },
+          {
+            "id": "print-label",
+            "text": "        System.out.println(second.label);"
+          },
+          {
+            "id": "class",
+            "text": "public class OrchardPair {"
+          },
+          {
+            "id": "label-value",
+            "text": "        first.label = \"苹果\";"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "print-same",
+            "text": "        System.out.println(first == second);"
+          },
+          {
+            "id": "first",
+            "text": "        OrchardPair first = new OrchardPair();"
+          },
+          {
+            "id": "copy-label",
+            "text": "        second.label = first.label;"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          },
+          {
+            "id": "field",
+            "text": "    String label;"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "field",
+          "main",
+          "first",
+          "second",
+          "label-value",
+          "copy-label",
+          "print-same",
+          "print-label",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class OrchardPair {",
+          "    String label;",
+          "    public static void main(String[] args) {",
+          "        OrchardPair first = new OrchardPair();",
+          "        OrchardPair second = new OrchardPair();",
+          "        first.label = \"苹果\";",
+          "        second.label = first.label;",
+          "        System.out.println(first == second);",
+          "        System.out.println(second.label);",
+          "    }",
+          "}"
+        ],
+        "hint": "类先包住字段和 main；两个对象都 new 之后再给 first.label 赋值。`second.label = first.label` 复制的是字符串引用，不会让两个 OrchardPair 变成同一个对象。",
+        "insight": "`public class OrchardPair` 下面先声明字段 `label`，再写 main。main 里先创建 first、second 两个对象，然后给 first.label 赋值、复制给 second.label；最后先打印身份比较结果 false，再打印 second.label 苹果。",
+        "explanation": "按顺序拼好的程序会创建两个独立的 OrchardPair 对象，`first == second` 为 false。`second.label = first.label` 只是让两个字段引用同一个字符串“苹果”，并不修改变两个对象各自的引用身份。`first.label` 没赋值时是 null，所以必须在打印前先赋值。"
+      },
+      {
+        "id": "l08-why",
+        "type": "short-answer",
+        "title": "解释为什么：属性相同，就是同一个对象吗？",
+        "xp": 15,
+        "prompt": "AI 说：“`Student a = new Student(); Student b = new Student(); a.name = \"小桃\"; b.name = \"小桃\";` 此时 `a == b` 为 `true`，因为两个对象内容一样。” 请判断这句话并解释原因，再说明怎样用一行赋值让 a 和 b 指向同一个对象。",
+        "placeholder": "试着用“身份 / 引用 / 新实例”这些词说清楚……",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "判断 AI 错误：`a == b` 的结果是 `false`，`==` 对引用类型比较是否指向同一个对象。",
+            "hint": "两个 new 各自创建了对象，还是共用了一个？`==` 在比字段还是比身份？"
+          },
+          {
+            "id": "r2",
+            "label": "说明 `new` 每次都创建独立实例，字段内容相同不等于对象身份相同；普通自定义类未重写 `equals` 时，`equals` 也按身份比较。",
+            "hint": "内容相等由哪个方法负责？没有重写时它从哪里来？"
+          },
+          {
+            "id": "r3",
+            "label": "给出让 a、b 指向同一对象的写法，例如 `b = a;`（不是再 new 一个，也不是只复制 name 字段）。",
+            "hint": "只改一个赋值语句，让两个引用变量保存同一个引用。"
+          }
+        ],
+        "referenceAnswer": "AI 说错了。a 与 b 由两次 `new` 得到两个不同实例，`a == b` 为 `false`；`==` 对引用类型比较的是是否指向同一个对象。字段内容都为“小桃”只说明数据相同，不修改变身份；普通类未重写 `equals` 时，`equals` 也与 `==` 一样按身份比较。写成 `b = a;` 后，两个变量指向同一个对象。",
+        "answer": "AI 说错了：两次 `new` 是两个独立对象，`a == b` 为 `false`；字段内容相同不代表身份相同。写 `b = a;` 才能让两者指向同一对象。",
+        "hint": "先问自己：代码里出现了几次 `new`？`==` 在比较两个引用时，问的是“是不是同一个对象”。",
+        "insight": "`new Student()` 每次都会创建一个新对象；a 与 b 分别持有两个不同对象的引用，所以 `a == b` 为 false。名字都为“小桃”只是字段内容一致。普通自定义类没有重写 equals 时，equals 继承自 Object，仍然按引用身份比较；只有重写后才会按字段比较。要让两个引用指向同一个对象，把其中一个引用赋给另一个：`b = a;`。",
+        "explanation": "引用类型的 `==` 比较对象身份，不是字段内容。两次 new 创建两个独立对象，字段内容一致不会让 `a == b` 变 true。若希望两个变量指向同一对象，需要写 `b = a;`，这是复制引用而不是复制对象；此后改 b 的字段，a 也会看到。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次，AI 交来一段“学生档案”程序，还附上了自己的解释。请把审查员模式打开：先看代码里出现了几次 new，再逐句核对 AI 的说法。",
+    "exercise": {
+      "id": "l08-ai",
+      "type": "multi-choice",
+      "title": "学生档案事故调查：两份“小桃”",
+      "xp": 20,
+      "aiClaim": "s1 和 s2 的 name 都叫“小桃”，所以它们是同一个对象；另外我用 s3 存了一份“独立副本”，改 s3 不会影响 s1。",
+      "filename": "StudentReview.java",
+      "prompt": "AI 对下面程序的解释有两处关键错误。以下哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "public class StudentReview {",
+        "    public static void main(String[] args) {",
+        "        Student s1 = new Student();",
+        "        s1.name = \"小桃\";",
+        "        Student s2 = new Student();",
+        "        s2.name = \"小桃\";",
+        "",
+        "        Student s3 = s1;",
+        "        s3.score = 95;",
+        "",
+        "        System.out.println(s1 == s2);",
+        "        System.out.println(s1.score);",
+        "        System.out.println(s1.name);",
+        "    }",
+        "}",
+        "",
+        "class Student {",
+        "    String name;",
+        "    int score;",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`s1 == s2` 比较的是引用身份；两次 `new` 创建了两个独立对象，即使 name 内容相同，结果也是 `false`。"
+        },
+        {
+          "id": "B",
+          "label": "`s3 = s1` 只复制引用，s1 与 s3 指向同一对象；`s3.score = 95` 之后，`s1.score` 也变成 95。"
+        },
+        {
+          "id": "C",
+          "label": "两个 name 都是同一个字符串字面量“小桃”，所以 `s1 == s2` 会输出 `true`。"
+        },
+        {
+          "id": "D",
+          "label": "`s2.score` 没有赋值，读取它时会因为字段未初始化而编译失败。"
+        },
+        {
+          "id": "E",
+          "label": "`Student` 没有手写构造方法，因此这段代码难以通过编译。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。字段相同不等于同一对象；复制引用后改字段会互相影响。",
+      "hint": "先数 `new Student()` 出现几次，再判断 `s3 = s1` 有没有创建对象；字段与局部变量的默认值规则也别混。",
+      "insight": "s1 与 s2 各自 new 一次，身份不同，`==` 为 false；name 都是“小桃”只是 String 内容相同。`s3 = s1` 复制引用，两个变量指向同一对象，所以通过 s3 改 score 后 s1.score 为 95。s2.score 是 int 字段，默认 0；Student 没有声明构造方法时，编译器会提供无参默认构造方法，`new Student()` 合法。",
+      "explanation": "A、B 正确：`==` 比身份，两次 new 是两个实例；`s3 = s1` 是引用赋值，`s3.score = 95` 改的是 s1 指向的同一个对象。C 混淆了 String 内容与对象身份；D 把字段当成没有默认值的局部变量；E 忽略了编译器自动提供的默认无参构造方法（第 12 关会正式讲构造方法）。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把学生模块送上线",
+    "intro": "果香小铺的学生档案要今天上线。你是最后一道关卡：先看穿共享对象，再亲手搭出能编译的学生类，最后判断哪些说法站得住。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l08-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：看清共享对象",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台输出什么？",
+        "code": [
+          "public class BossShare {",
+          "    public static void main(String[] args) {",
+          "        FruitBox a = new FruitBox();",
+          "        a.count = 2;",
+          "        FruitBox b = a;",
+          "        b.count = 8;",
+          "        System.out.println(a.count);",
+          "    }",
+          "}",
+          "",
+          "class FruitBox {",
+          "    int count;",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`8`"
+          },
+          {
+            "id": "B",
+            "label": "`2`"
+          },
+          {
+            "id": "C",
+            "label": "`0`"
+          },
+          {
+            "id": "D",
+            "label": "编译失败，因为 `b = a` 不可把对象赋给引用"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `8`。",
+        "hint": "`b = a;` 之后，a 和 b 各指向哪个对象？",
+        "insight": "a 指向一个 FruitBox，字段 count 先设为 2；`b = a` 复制引用，b 与 a 指向同一对象；`b.count = 8` 修改该对象的字段；打印 a.count 得到 8。",
+        "explanation": "这不是两个对象，也没有编译错误。`b = a` 只是新增一个引用；共享对象被修改后，通过任一引用都看到 8。"
+      },
+      {
+        "id": "l08-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：搭出学生档案并观察默认值",
+        "xp": 15,
+        "prompt": "下面代码行被打乱。请按正确顺序点击，让 `BossStudent.java` 编译通过，并输出 `小桃：0` 和 `92` 两行。",
+        "lines": [
+          {
+            "id": "field-name",
+            "text": "    String name;"
+          },
+          {
+            "id": "copy",
+            "text": "        BossStudent copy = student;"
+          },
+          {
+            "id": "print-zero",
+            "text": "        System.out.println(student.name + \"：\" + student.score);"
+          },
+          {
+            "id": "class",
+            "text": "public class BossStudent {"
+          },
+          {
+            "id": "create",
+            "text": "        BossStudent student = new BossStudent();"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "assign-name",
+            "text": "        student.name = \"小桃\";"
+          },
+          {
+            "id": "print-score",
+            "text": "        System.out.println(student.score);"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "field-score",
+            "text": "    int score;"
+          },
+          {
+            "id": "copy-score",
+            "text": "        copy.score = 92;"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "field-name",
+          "field-score",
+          "main",
+          "create",
+          "assign-name",
+          "print-zero",
+          "copy",
+          "copy-score",
+          "print-score",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class BossStudent {",
+          "    String name;",
+          "    int score;",
+          "    public static void main(String[] args) {",
+          "        BossStudent student = new BossStudent();",
+          "        student.name = \"小桃\";",
+          "        System.out.println(student.name + \"：\" + student.score);",
+          "        BossStudent copy = student;",
+          "        copy.score = 92;",
+          "        System.out.println(student.score);",
+          "    }",
+          "}"
+        ],
+        "hint": "字段声明在类里；main 里先 new 学生，再赋 name 并打印（此时 score 还是默认 0），之后 `copy = student`，让 copy 与 student 共享对象。",
+        "insight": "两个字段在类体里，main 内先创建对象；name 赋值为小桃后，score 还没有赋值所以打印 0；copy 复制引用，`copy.score = 92` 会改到同一个对象，最后打印 92。",
+        "explanation": "字段默认值让 student.score 初始为 0；`copy = student` 只是引用赋值，`copy.score = 92` 改的就是 student 指向的对象。所以输出 `小桃：0` 与 `92`。"
+      },
+      {
+        "id": "l08-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法正确？",
+        "xp": 10,
+        "prompt": "阅读程序，选出所有正确的说法。",
+        "code": [
+          "public class MemberCheck {",
+          "    int count;",
+          "    String name;",
+          "",
+          "    public static void main(String[] args) {",
+          "        MemberCheck m = new MemberCheck();",
+          "        MemberCheck n = m;",
+          "        n.count = 3;",
+          "        System.out.println(m.count + \" \" + m.name);",
+          "        System.out.println(m == n);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "第一行输出 `3 null`：name 是字段，默认值为 null；字符串拼接会把 null 显示成 `null`。"
+          },
+          {
+            "id": "B",
+            "label": "第二行输出 `true`，因为 `n = m` 让两个变量指向同一个对象。"
+          },
+          {
+            "id": "C",
+            "label": "name 为 null，所以在字符串拼接中会抛出 `NullPointerException`。"
+          },
+          {
+            "id": "D",
+            "label": "把 `MemberCheck n = m;` 改成 `MemberCheck n = new MemberCheck();` 后，第一行仍输出 `3 null`。"
+          },
+          {
+            "id": "E",
+            "label": "按 D 的方式改成新对象后，`m == n` 会输出 `false`。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "E"
+        ],
+        "answer": "A、B、E。",
+        "hint": "字段默认值、字符串拼接遇到 null 的行为、引用赋值的身份，这三件事分别核对。",
+        "insight": "count 默认 0，name 默认 null；n 与 m 指向同一个对象，`n.count = 3` 后 m.count 也为 3。`m.count + \" \" + m.name` 拼接时把 null 转成文本 `null`，不会抛异常，因此第一行是 `3 null`，第二行是 true。若改成 new 新对象，`n.count = 3` 只改新对象，m.count 仍为 0，第一行变为 `0 null`，`m == n` 为 false，所以 D 错、E 对。",
+        "explanation": "A、B、E 正确。C 错：字符串拼接遇到 null 不会抛 NPE（对 null 调用方法才会）。D 错：换成一个新对象后，`n.count = 3` 不影响 m.count，第一行应为 `0 null`。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 类与对象",
+    "intro": "如果你已经看懂类、对象、字段默认值和引用身份，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到本关学习。",
+    "exercises": [
+      {
+        "id": "l08-place-1",
+        "type": "single-choice",
+        "title": "字段的默认值",
+        "xp": 0,
+        "prompt": "下面类中三个字段都没有显式赋值。创建对象后，它们的值依次是什么？",
+        "code": [
+          "class Pack {",
+          "    int count;",
+          "    boolean open;",
+          "    String label;",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`0`、`false`、`null`"
+          },
+          {
+            "id": "B",
+            "label": "`0`、`false`、`\"\"`"
+          },
+          {
+            "id": "C",
+            "label": "`0`、`true`、`null`"
+          },
+          {
+            "id": "D",
+            "label": "编译失败：字段必须先赋值"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`0`、`false`、`null`。",
+        "hint": "int、boolean 和引用类型字段各自有默认值；局部变量才必须先赋值。",
+        "insight": "int 字段默认 0，boolean 字段默认 false，String 是引用类型，字段默认 null。没有显式构造方法时，编译器会提供无参默认构造方法，`new Pack()` 可用。",
+        "explanation": "实例字段有默认值：整数 0、布尔 false、引用类型 null。所以依次是 0、false、null。"
+      },
+      {
+        "id": "l08-place-2",
+        "type": "single-choice",
+        "title": "引用、身份与别名",
+        "xp": 0,
+        "prompt": "下面程序运行后输出什么？",
+        "filename": "PlaceRef.java",
+        "code": [
+          "class Note {",
+          "    String text;",
+          "}",
+          "",
+          "public class PlaceRef {",
+          "    public static void main(String[] args) {",
+          "        Note a = new Note();",
+          "        Note b = new Note();",
+          "        a.text = \"晨露苹果\";",
+          "        b = a;",
+          "        b.text = \"蜜桃\";",
+          "        System.out.println(a.text + \" \" + (a == b));",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`蜜桃 true`"
+          },
+          {
+            "id": "B",
+            "label": "`晨露苹果 false`"
+          },
+          {
+            "id": "C",
+            "label": "`晨露苹果 true`"
+          },
+          {
+            "id": "D",
+            "label": "`蜜桃 false`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`蜜桃 true`。",
+        "hint": "`b = a` 以后，a 与 b 指向同一个对象；再改 b.text 会改到谁？",
+        "insight": "a 与 b 最初各指向一个 Note；`b = a` 把 a 的引用复制给 b，两个变量指向同一个对象；`b.text = \"蜜桃\"` 修改共享对象，所以 a.text 也是蜜桃，`a == b` 为 true。",
+        "explanation": "`b = a` 是引用赋值，不创建新对象；修改 b 的字段就是修改同一个对象。因此输出 `蜜桃 true`。"
+      },
+      {
+        "id": "l08-place-3",
+        "type": "single-choice",
+        "title": "类、对象与 static",
+        "xp": 0,
+        "prompt": "关于类和对象，下面哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "类是创建对象的模板，对象是类的实例；实例成员需要先有对象，static 成员可以用类名访问。"
+          },
+          {
+            "id": "B",
+            "label": "类必须先用 new 创建对象才能使用，所以调用 `Math.max(3, 5)` 前也要先 `new Math()`。"
+          },
+          {
+            "id": "C",
+            "label": "两个对象只要字段值完全一样，它们就是同一个对象，`==` 返回 true。"
+          },
+          {
+            "id": "D",
+            "label": "字段和局部变量一样都没有默认值，只是字段看起来更像有初值。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "实例成员与 static 成员的使用门槛不同；`==` 比的是身份；字段和局部变量的默认值规则也不同。",
+        "insight": "类是模板、对象是实例；实例字段/方法要通过对象访问，static 成员属于类。`Math.max` 是静态方法，不需要对象；两个 new 出来的对象即使字段相同也不是同一个；字段有默认值，而局部变量没有。",
+        "explanation": "A 正确。B 把实例规则套到了 static 成员上；C 混淆字段内容与对象身份；D 否认了字段默认值。"
+      }
+    ]
+  }
+}

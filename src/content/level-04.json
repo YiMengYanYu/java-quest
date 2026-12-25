@@ -1,0 +1,1490 @@
+{
+  "schemaVersion": 1,
+  "id": 4,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第四章",
+  "title": "选择结构（二）",
+  "headline": "多条岔路，精准落点。",
+  "intro": "switch 把“一个值对上几个常量”写得清清楚楚。可一旦漏了 break、写错 case 常量，或者没预检输入，落点就会偏。",
+  "minutes": 30,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "mint",
+  "objectives": [
+    {
+      "icon": "split",
+      "title": "写对 switch 骨架",
+      "text": "switch、case、default、break 的冒号、缩进与执行流程"
+    },
+    {
+      "icon": "layers",
+      "title": "掌握 case 常量与穿透",
+      "text": "编译期常量、不可重复、break 防止穿透；default 位置任意"
+    },
+    {
+      "icon": "keyboard",
+      "title": "预检输入 hasNextInt",
+      "text": "只判断、不消费；返回 false 后直接 nextInt 会抛异常"
+    },
+    {
+      "icon": "shield",
+      "title": "审查 AI 与版本差异",
+      "text": "Java 8 的 String、枚举、包装类选择器；Java 14+ 新语法只作了解"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“选 1 就是 8 元”，收银机却报了 12 元",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺的自助点单机只有三档：1 号苹果汁 8 元，2 号橙汁 12 元。AI 用 switch 写了一段代码，说已经验证过："
+      },
+      {
+        "type": "code",
+        "filename": "MenuDemo.java",
+        "language": "java",
+        "code": [
+          "public class MenuDemo {",
+          "    public static void main(String[] args) {",
+          "        int choice = 1;",
+          "        int price = 0;",
+          "        switch (choice) {",
+          "            case 1:",
+          "                price = 8;",
+          "            case 2:",
+          "                price = 12;",
+          "                break;",
+          "            default:",
+          "                price = 0;",
+          "                break;",
+          "        }",
+          "        System.out.println(\"价格：\" + price + \" 元\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 在聊天框里说：“选 1 会显示 `价格：8 元`，我检查过，直接上线。”"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "只差一行，结果完全不同",
+        "text": "代码能编译，选 1 却会打印 `价格：12 元`。问题不在算术，而在 switch 的“落点”：命中 case 1 之后，程序接下来会往哪里走？学完这一关，你会把穿透、break、case 常量和输入预检一次弄明白。"
+      },
+      {
+        "type": "quote",
+        "text": "switch 只负责找到入口；从哪里离开，要看你有没有写 break。",
+        "source": "—— 果香小铺点单机排错记录"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关，我们围着点单机把 switch 的每个零件拆开："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的 switch"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "落点、穿透与常量"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出类型与穿透问题"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把点单机送上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关必答内容只用 **Java 8** 支持的 switch 语句：`switch` 语句加 `case`、`break`、`default`。Java 14+ 的 switch 表达式和 Java 21 的模式匹配会标 **补充 · 版本** 出现，只作了解，不进入必答与跳关题。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "先记住三个动作",
+        "badge": "补充",
+        "text": "读一段 switch 代码，先做三个动作：① 看选择器是什么类型、可能为 null 吗；② 找命中的 case，确认有没有 break；③ 看 default 写在哪里，会不会被穿透到。后面的题都会围着这三步转。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先从 switch 的最小骨架开始，看看“落点”到底是怎么选的。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "switch：落点、穿透与输入预检",
+    "subtitle": "命中的 case 是入口；break 才是出口。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. switch：按等值落点，不是逐条判断",
+        "anchor": "switch"
+      },
+      {
+        "type": "paragraph",
+        "text": "switch 选择结构处理“一个值等于哪几个常量”的等值判断。它先算出选择器的值，再找匹配的 `case` 标签；匹配后从那个标签开始执行。它不会像 else-if 那样逐个计算每个条件。"
+      },
+      {
+        "type": "anatomy",
+        "title": "拆开一个 switch 语句",
+        "items": [
+          {
+            "token": "switch (choice)",
+            "label": "选择器",
+            "desc": "Java 8 支持 byte、short、char、int、对应包装类、String（Java 7+）和枚举；不支持 long、float、double、boolean。"
+          },
+          {
+            "token": "case 1:",
+            "label": "标签与冒号",
+            "desc": "标签必须是编译期常量、与选择器类型兼容，且不可重复；冒号不可省。"
+          },
+          {
+            "token": "price = 8;",
+            "label": "分支语句",
+            "desc": "从命中的标签开始按书写顺序执行，不再回头判断其他 case。"
+          },
+          {
+            "token": "break;",
+            "label": "出口",
+            "desc": "跳出整个 switch；漏写就会继续执行后面的语句（穿透）。"
+          },
+          {
+            "token": "default:",
+            "label": "兜底标签",
+            "desc": "没有 case 匹配时从这里进入；可以写在任意位置，通常放在最后。"
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "SwitchBasics.java",
+        "language": "java",
+        "code": [
+          "public class SwitchBasics {",
+          "    public static void main(String[] args) {",
+          "        int choice = 2;",
+          "        switch (choice) {",
+          "            case 1:",
+          "                System.out.println(\"苹果汁\");",
+          "                break;",
+          "            case 2:",
+          "                System.out.println(\"橙汁\");",
+          "                break;",
+          "            case 3:",
+          "                System.out.println(\"芒果汁\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"今日售罄\");",
+          "                break;",
+          "        }",
+          "        System.out.println(\"下单完成\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`choice` 为 2，程序直接跳到 `case 2` 打印“橙汁”，遇到 `break` 离开 switch，再执行后面的“下单完成”。如果 `choice` 是 9，所有 case 都不匹配，就进入 `default`。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：原笔记的 switch 语法少了什么",
+        "badge": "笔记纠错",
+        "text": "原笔记里 `case 常量1` 后面漏了冒号，`default;` 应为 `default:`，还混入了全角括号；这样的代码难以编译。另外，原笔记写“结果只能为 byte short int char 枚举 String”，漏了**包装类**：`Byte`、`Short`、`Character`、`Integer` 也可以作为选择器。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "类型",
+          "Java 8 能否作为 switch 选择器",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`byte`、`short`、`char`、`int`",
+            "可以",
+            "最常用；byte、short、char 会提升为 int 参与比较"
+          ],
+          [
+            "`Byte`、`Short`、`Character`、`Integer`",
+            "可以",
+            "自动拆箱；值为 null 的包装对象会抛 NullPointerException"
+          ],
+          [
+            "`String`",
+            "可以（Java 7+）",
+            "按内容比较；null 会抛 NullPointerException"
+          ],
+          [
+            "枚举 enum",
+            "可以",
+            "case 写枚举常量名，不加类型前缀"
+          ],
+          [
+            "`long`、`float`、`double`",
+            "不可以",
+            "编译失败；用 if 判断或先转换"
+          ],
+          [
+            "`boolean`",
+            "不可以",
+            "用 if-else 判断"
+          ]
+        ],
+        "caption": "补充：包装类（Byte、Short、Character、Integer）也能作为选择器；包装类或 String 选择器为 null 时的规则，原笔记没有提到。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 穿透：命中的是入口，不是每个 case 都重新判断",
+        "anchor": "fall"
+      },
+      {
+        "type": "paragraph",
+        "text": "没有 `break` 时会怎样？准确说法是：**从命中的标签起，无条件顺序执行后面的语句，直到遇到 break 或 switch 结束**。程序不会回头重新判断下一个 case 的条件。这个行为叫“穿透”（fall-through）。"
+      },
+      {
+        "type": "code",
+        "filename": "FallThroughDemo.java",
+        "language": "java",
+        "code": [
+          "public class FallThroughDemo {",
+          "    public static void main(String[] args) {",
+          "        int level = 2;",
+          "        switch (level) {",
+          "            case 1:",
+          "                System.out.println(\"1：送果切\");",
+          "            case 2:",
+          "                System.out.println(\"2：送吸管\");",
+          "            case 3:",
+          "                System.out.println(\"3：送纸巾\");",
+          "                break;",
+          "            case 4:",
+          "                System.out.println(\"4：送环保袋\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"其他：无赠品\");",
+          "        }",
+          "        System.out.println(\"结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`level` 为 2：从 `case 2` 进入，打印“2：送吸管”；因为没有 `break`，接着打印 `case 3` 的“3：送纸巾”；遇到 `break` 才离开。所以输出是“2：送吸管”“3：送纸巾”“结束”。"
+      },
+      {
+        "type": "code",
+        "filename": "GroupedCaseDemo.java",
+        "language": "java",
+        "code": [
+          "public class GroupedCaseDemo {",
+          "    public static void main(String[] args) {",
+          "        int day = 6;",
+          "        switch (day) {",
+          "            case 6:",
+          "            case 7:",
+          "                System.out.println(\"周末：果切买一送一\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"工作日：正常供应\");",
+          "                break;",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "（补充）穿透并不总是坏事。把多个空标签叠在一起，可以让它们共用一段处理：`case 6:` 后面紧接着 `case 7:`，两者共用同一段打印。`day` 为 6 或 7 都输出“周末：果切买一送一”。这是**有意分组**，和漏写 break 的事故不同。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "什么时候可以让它穿透？",
+        "text": "多个标签共用同一段处理时，可以有意识地把几个 `case` 叠在一起，最后只写一个 `break`。除这种刻意分组外，每个分支末尾都写 `break`，并让审查的人一眼看出这是有意的。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：漏 break 不是“继续判断下一个 case”",
+        "badge": "笔记纠错",
+        "text": "原笔记说“如果没有 break 将会继续执行下面的代码……如果没有 break 那么就会全部执行到最后一个 case 或者 default”。方向是对的，但要说准：程序**不会重新判断**后续 case 的条件，而是从命中的标签起无条件顺序执行后面的语句，直到遇到 `break` 或 switch 结束。否则容易被“case 条件不满足为什么也执行”绕晕。"
+      },
+      {
+        "type": "heading",
+        "text": "3. default 的位置与 case 的常量要求",
+        "anchor": "default"
+      },
+      {
+        "type": "paragraph",
+        "text": "`default` 可以写在任意位置。没有 case 匹配时，执行从 default 开始；如果 default 不在最后、后面又没有 `break`，也会按书写顺序穿透到后面的 case 语句。看个例子："
+      },
+      {
+        "type": "code",
+        "filename": "DefaultPositionDemo.java",
+        "language": "java",
+        "code": [
+          "public class DefaultPositionDemo {",
+          "    public static void main(String[] args) {",
+          "        int n = 2;",
+          "        switch (n) {",
+          "            default:",
+          "                System.out.println(\"默认分支\");",
+          "            case 1:",
+          "                System.out.println(\"一号分支\");",
+          "                break;",
+          "            case 3:",
+          "                System.out.println(\"三号分支\");",
+          "                break;",
+          "        }",
+          "        System.out.println(\"结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`n` 为 2，没有 case 匹配，于是从 `default` 进入，打印“默认分支”；它后面没有 `break`，继续落入 `case 1` 打印“一号分支”，遇到 `break` 才结束。输出三行：默认分支、一号分支、结束。可见 default 写在哪里是合法的，但**要不要加 break** 决定了它会不会带着后面的分支一起执行。"
+      },
+      {
+        "type": "paragraph",
+        "text": "`case` 标签必须是**编译期常量表达式**：字面量可以，`final` 常量可以，普通变量不行；同一个 switch 中标签不可重复，类型也要与选择器兼容（`int` 选择器不可配 `case \"3\"`）。"
+      },
+      {
+        "type": "code",
+        "filename": "CaseRuleDemo.java",
+        "language": "java",
+        "code": [
+          "public class CaseRuleDemo {",
+          "    public static void main(String[] args) {",
+          "        final int SMALL = 1;",
+          "        final int MEDIUM = 2;",
+          "        int size = 2;",
+          "",
+          "        switch (size) {",
+          "            case SMALL:",
+          "                System.out.println(\"小杯\");",
+          "                break;",
+          "            case MEDIUM:",
+          "                System.out.println(\"中杯\");",
+          "                break;",
+          "            case 3:",
+          "                System.out.println(\"大杯\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"未知杯型\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这里 `final int SMALL = 1;` 的初始值是常量表达式，所以 `case SMALL:` 合法。把 `final` 去掉、改成普通变量 `int small = 1;` 后写 `case small:`，编译器会报 “constant expression required”。`final` 的完整规则会在后面的关卡展开，本关先记住：**case 要常量，不可是运行时才确定的变量**。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "String 与包装类的比较规则",
+        "badge": "补充",
+        "text": "switch 对 `String` 使用**内容比较**（不是 `==` 的引用比较），所以 `new String(\"小杯\")` 也能匹配 `case \"小杯\"`。对包装类，选择器会先自动拆箱成基本类型，`Integer` 的 `null` 会在进入 switch 时抛 `NullPointerException`；`String` 的 `null` 同样会抛。"
+      },
+      {
+        "type": "heading",
+        "text": "4. String 与枚举：等值判断也能用 switch",
+        "anchor": "string-enum"
+      },
+      {
+        "type": "paragraph",
+        "text": "从 Java 7 起，`String` 可以作为 switch 选择器，case 标签写字符串字面量（或字符串常量表达式）。比较按内容、区分大小写；没有匹配就进入 default。"
+      },
+      {
+        "type": "code",
+        "filename": "StringSwitchDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.Scanner;",
+          "",
+          "public class StringSwitchDemo {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        System.out.println(\"请输入杯型：小杯 / 中杯 / 大杯\");",
+          "        String size = input.next();",
+          "        int price;",
+          "        switch (size) {",
+          "            case \"小杯\":",
+          "                price = 8;",
+          "                break;",
+          "            case \"中杯\":",
+          "                price = 12;",
+          "                break;",
+          "            case \"大杯\":",
+          "                price = 16;",
+          "                break;",
+          "            default:",
+          "                price = 0;",
+          "                System.out.println(\"没有这个杯型\");",
+          "        }",
+          "        System.out.println(\"价格：\" + price + \" 元\");",
+          "        input.close();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · StringSwitchDemo 的两次输入",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java StringSwitchDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "请输入杯型：小杯 / 中杯 / 大杯",
+              "中杯",
+              "价格：12 元"
+            ]
+          },
+          {
+            "kind": "comment",
+            "text": "输入“超大杯”时，case 都不匹配，进入 default：先打印“没有这个杯型”，最后价格：0 元。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "String switch 的几个边界",
+        "badge": "补充",
+        "text": "`case \"小杯\":` 区分大小写，带尾随空格的 `\"小杯 \"` 不会匹配；选择器为 `null` 会抛 `NullPointerException`；Java 8 不可写 `case null:`。输入可能为空时，先用 if 判空，或把常量写在前面用 `\"小杯\".equals(size)` 比较。"
+      },
+      {
+        "type": "paragraph",
+        "text": "（补充）枚举（enum）也可以做选择器。枚举在“实用类”一关会细讲，这里先看结构：case 后直接写**枚举常量名**，不加类型前缀；写成 `case FruitOrder.APPLE:` 会编译失败。"
+      },
+      {
+        "type": "code",
+        "filename": "EnumSwitchDemo.java",
+        "language": "java",
+        "code": [
+          "enum FruitOrder { APPLE, ORANGE, MANGO }",
+          "",
+          "public class EnumSwitchDemo {",
+          "    public static void main(String[] args) {",
+          "        FruitOrder order = FruitOrder.ORANGE;",
+          "        switch (order) {",
+          "            case APPLE:",
+          "                System.out.println(\"苹果：8 元\");",
+          "                break;",
+          "            case ORANGE:",
+          "                System.out.println(\"橙子：6 元\");",
+          "                break;",
+          "            case MANGO:",
+          "                System.out.println(\"芒果：10 元\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"未知水果\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`order` 是 `FruitOrder.ORANGE`，匹配 `case ORANGE`，输出“橙子：6 元”。枚举声明和 public 类可以放在同一个文件里：只有 public 类才要求文件名与类名一致。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 14+ 的 switch 表达式与 Java 21 的模式匹配",
+        "badge": "补充 · 版本",
+        "text": "Java 8 只有传统 switch 语句：靠 break 结束，不可直接赋值给变量。Java 14 起支持 switch **表达式**（箭头 `->`、`yield`，不会穿透，必须覆盖所有取值或写 default）；Java 21 又加入**模式匹配**（例如 `case Integer i when i > 0`）。这些写法在 Java 8 编译不过，只作了解，不进入本关必答。"
+      },
+      {
+        "type": "heading",
+        "text": "5. hasNextInt()：只预检，不消费",
+        "anchor": "hasnext"
+      },
+      {
+        "type": "paragraph",
+        "text": "`hasNextInt()` 判断“下一个 token 能否解析为 int”，返回 `true` 或 `false`。它**不读取、不消费**这个 token：返回 true 后还要调用 `nextInt()` 才能真正拿到它；返回 false 后如果直接调用 `nextInt()`，会抛 `InputMismatchException`。`hasNextDouble()`、`hasNextByte()` 等也是同样的语义。"
+      },
+      {
+        "type": "code",
+        "filename": "SafeInputDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.Scanner;",
+          "",
+          "public class SafeInputDemo {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        System.out.println(\"请输入数量（整数）：\");",
+          "        if (input.hasNextInt()) {",
+          "            int count = input.nextInt();",
+          "            System.out.println(\"数量：\" + count);",
+          "        } else {",
+          "            String bad = input.next();",
+          "            System.out.println(\"输入无效：\" + bad);",
+          "        }",
+          "        input.close();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · 同一段程序，两次不同的输入",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java SafeInputDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "请输入数量（整数）：",
+              "3",
+              "数量：3"
+            ]
+          },
+          {
+            "kind": "comment",
+            "text": "再次运行并输入 abc：hasNextInt() 返回 false，进入 else，用 next() 取走 abc，打印“输入无效：abc”。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "hasNextInt() 返回 false 之后怎么办？",
+        "text": "不要立刻调用 `nextInt()`，否则抛 `InputMismatchException`。可以像 SafeInputDemo 那样先用 `next()` 取走这个无效 token 再提示；如果想让用户重新输入，需要在循环里反复预检——循环在第 5 关学习，这里先知道写法长什么样：`while (!input.hasNextInt()) { System.out.println(\"请输入整数\"); input.next(); } int n = input.nextInt();`。本关的必答题只用 if 预检一次。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "预检要放在消费之前",
+        "badge": "补充",
+        "text": "`int n = input.nextInt(); if (input.hasNextInt()) { ... }` 已经把第一个 token 读走了，再预检只能看下一个输入。顺序必须是：先 `hasNextInt()`，确认后再 `nextInt()`。`if (input.hasNextInt()) { int n = input.nextInt(); ... }` 是标准搭配。"
+      },
+      {
+        "type": "heading",
+        "text": "6. if 还是 switch？",
+        "anchor": "choose"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "场景",
+          "if / else-if",
+          "switch"
+        ],
+        "rows": [
+          [
+            "判断一个值是否等于几个常量",
+            "可以，但分支多了会很长",
+            "首选，落点清晰"
+          ],
+          [
+            "判断区间（分数、重量）",
+            "首选",
+            "做不了，只能等值"
+          ],
+          [
+            "组合条件（&&、||、!）",
+            "首选",
+            "做不了"
+          ],
+          [
+            "判断 String 或枚举的若干取值",
+            "用 equals 逐个比较",
+            "清晰；String 用字面量，枚举直接写常量名"
+          ],
+          [
+            "多个标签共享一段处理",
+            "需要重复代码或额外变量",
+            "多个空 case 叠在一起即可"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "SwitchVsIfDemo.java",
+        "language": "java",
+        "code": [
+          "public class SwitchVsIfDemo {",
+          "    public static void main(String[] args) {",
+          "        int score = 85;",
+          "        if (score >= 90) {",
+          "            System.out.println(\"优秀\");",
+          "        } else if (score >= 60) {",
+          "            System.out.println(\"及格\");",
+          "        } else {",
+          "            System.out.println(\"不及格\");",
+          "        }",
+          "",
+          "        String level = \"B\";",
+          "        switch (level) {",
+          "            case \"A\":",
+          "                System.out.println(\"A：90 分以上\");",
+          "                break;",
+          "            case \"B\":",
+          "                System.out.println(\"B：80~89 分\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"其他\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "结果是“及格”和“B：80~89 分”。评分区间用 if，等级字母用 switch。工具没有高下，看判断是“范围或组合条件”还是“等值常量”。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 新手高频翻车点（含原笔记纠错）",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "title": "这些 switch 写法，编译或运行时会出问题",
+        "items": [
+          {
+            "icon": "square-code",
+            "title": "case 后面漏冒号，default 写成 default;",
+            "text": "原笔记的 `case 常量1` 没有冒号，`default;` 写成了分号，代码难以通过编译。",
+            "fix": "每个标签都用冒号：`case 1:`、`default:`。"
+          },
+          {
+            "icon": "refresh",
+            "title": "漏写 break，执行了不该执行的分支",
+            "text": "`case 1` 没写 break，选 1 会继续执行 `case 2` 的语句，价格被改写。",
+            "fix": "除刻意分组外，每个分支末尾写 break；分组时把多个空 case 叠在一起。"
+          },
+          {
+            "icon": "bug",
+            "title": "case 后面放变量",
+            "text": "`case small:` 里的 `small` 如果是普通变量，报 “constant expression required”；重复的标签也不行。",
+            "fix": "用字面量或 `final` 常量（常量表达式）；检查同一个 switch 里标签是否重复。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "类型或选择器写错",
+            "text": "用 long、float、double、boolean 做选择器；`case \"3\"` 配 int 选择器；枚举写成 `case FruitOrder.APPLE:`——都会编译失败。",
+            "fix": "选择器限 byte、short、char、int、对应包装类、String、枚举；标签类型要与选择器兼容；枚举写 `case APPLE:`。"
+          },
+          {
+            "icon": "circle-help",
+            "title": "选择器为 null",
+            "text": "`Integer` 或 `String` 选择器为 null 时，自动拆箱或内容匹配会抛 `NullPointerException`。",
+            "fix": "进入 switch 前先判 null；可能为空的输入用 if 先兜底。"
+          },
+          {
+            "icon": "keyboard",
+            "title": "hasNextInt() 返回 false 后直接 nextInt()",
+            "text": "预检不通过还调用 `nextInt()`，会抛 `InputMismatchException`。",
+            "fix": "false 时用 `next()` 取走无效 token 或提示重试；记住 hasNextInt() 只预判、不消费。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "以为 default 必须放最后",
+            "text": "default 可以写在任意位置；没有 case 匹配时从 default 进入，再按书写顺序穿透。",
+            "fix": "把 default 写在最后最清晰；若写在前面或中间，记得加 break。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "8. 带走这 7 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "switch 适合“一个值对若干常量”的等值判断；区间和组合条件交给 if。",
+          "Java 8 的选择器：byte、short、char、int、对应包装类、String（Java 7+）、枚举；不支持 long、float、double、boolean。",
+          "case 标签必须是编译期常量、类型兼容、不可重复；default 位置任意。",
+          "命中的 case 是入口：没有 break 就从那里顺序执行后面的语句，直到 break 或 switch 结束。",
+          "String 选择器按内容比较、区分大小写；String 或包装类选择器为 null 会抛 NullPointerException。",
+          "hasNextInt() 只判断不消费；true 后要 nextInt()，false 后直接 nextInt() 会抛 InputMismatchException。",
+          "Java 14+ 的 switch 表达式与 Java 21 的模式匹配不属于 Java 8，只作了解。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "接下来，用五种题型把 switch 的入口、出口与预检练熟，再去审查一份自助点单机代码。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把 switch 练成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l04-predict",
+        "type": "predict-output",
+        "title": "预测输出：穿透与 default 位置",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出哪两行？请按行写出来（行末空格可忽略）。",
+        "filename": "SwitchPredict.java",
+        "code": [
+          "public class SwitchPredict {",
+          "    public static void main(String[] args) {",
+          "        int n = 2;",
+          "        switch (n) {",
+          "            case 1:",
+          "                System.out.print(\"A\");",
+          "            case 2:",
+          "                System.out.print(\"B\");",
+          "            case 3:",
+          "                System.out.print(\"C\");",
+          "                break;",
+          "            case 4:",
+          "                System.out.print(\"D\");",
+          "            default:",
+          "                System.out.print(\"E\");",
+          "        }",
+          "        System.out.println();",
+          "",
+          "        int m = 5;",
+          "        switch (m) {",
+          "            default:",
+          "                System.out.print(\"X\");",
+          "            case 1:",
+          "                System.out.print(\"Y\");",
+          "                break;",
+          "            case 2:",
+          "                System.out.print(\"Z\");",
+          "        }",
+          "        System.out.println();",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "BC",
+          "XY"
+        ],
+        "hint": "第一个 switch 从命中的 case 2 进入，没有 break 就一直往下；第二个 switch 没有 case 5，从 default 进入，后面还有语句吗？",
+        "insight": "`n=2`：进入 `case 2` 打印 B，没有 break，接着打印 `case 3` 的 C，遇到 break 结束，然后换行。`m=5`：没有 case 5，从 `default` 进入打印 X，没有 break，继续落入 `case 1` 打印 Y，遇到 break 结束，再换行。",
+        "explanation": "输出两行：`BC` 和 `XY`。第一行体现“命中后顺序执行，不再重新判断”；第二行体现“default 位置任意，但漏写 break 会穿透到后面的 case”。如果第二个 default 后面写了 break，第二行只会是 X。"
+      },
+      {
+        "id": "l04-bug",
+        "type": "find-bug",
+        "title": "找 Bug：为什么 case 后面编译失败？",
+        "xp": 15,
+        "prompt": "文件已正确命名为 `ColorBug.java`。下面代码里有一行会让 `javac` 在 Java 8 下报错，请点出那一行。",
+        "filename": "ColorBug.java",
+        "codeLines": [
+          "public class ColorBug {",
+          "    public static void main(String[] args) {",
+          "        String color = \"red\";",
+          "        String red = \"red\";",
+          "        switch (color) {",
+          "            case red:",
+          "                System.out.println(\"红色\");",
+          "                break;",
+          "            case \"green\":",
+          "                System.out.println(\"绿色\");",
+          "                break;",
+          "            default:",
+          "                System.out.println(\"未知颜色\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          6
+        ],
+        "answer": "第 6 行：`case red:` 中的 `red` 是普通变量，不是编译期常量，应写成 `case \"red\":`。",
+        "hint": "`red` 只是一个普通的 String 变量，它没有 `final` 修饰，也不是字面量。case 标签允许什么？",
+        "insight": "`case` 后面必须是编译期常量表达式：字面量、`final` 常量等。这里的 `red` 是运行时才赋值的普通变量，编译器难以在编译期确定它的值，于是报 “constant expression required”。",
+        "explanation": "第 6 行改为 `case \"red\":`（或把 `red` 声明为 `final String red = \"red\";`，并确保初始值是常量表达式）。其余行：String 作为 switch 选择器在 Java 7+ 合法；`case \"green\"`、`default` 的冒号与 break 都正确。"
+      },
+      {
+        "id": "l04-fill",
+        "type": "fill-blank",
+        "title": "代码填空：把 switch 骨架补全",
+        "xp": 15,
+        "prompt": "从词库中选出正确的词填进空位。填好后 `MenuFill.java` 要能编译运行，并输出 `价格：12 元`。",
+        "filename": "MenuFill.java",
+        "template": [
+          "public class MenuFill {",
+          "    public static void main(String[] args) {",
+          "        String size = \"中杯\";",
+          "        int price;",
+          "        switch ({{1}}) {",
+          "            case \"小杯\":",
+          "                price = 8;",
+          "                {{2}};",
+          "            case \"中杯\":",
+          "                price = 12;",
+          "                break;",
+          "            case \"大杯\":",
+          "                price = 16;",
+          "                break;",
+          "            {{3}}:",
+          "                price = 0;",
+          "                break;",
+          "        }",
+          "        System.out.println(\"价格：\" + price + \" 元\");",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "size"
+          },
+          {
+            "id": "2",
+            "answer": "break"
+          },
+          {
+            "id": "3",
+            "answer": "default"
+          }
+        ],
+        "bank": [
+          "size",
+          "break",
+          "default",
+          "String",
+          "continue",
+          "case"
+        ],
+        "answer": "依次填 `size`、`break`、`default`。",
+        "hint": "switch 后面括号里放要被比较的变量；`case \"小杯\"` 的语句后面需要一个出口，否则会穿透；最后一个兜底标签是哪个关键字？",
+        "insight": "`size` 是 String 选择器；`case \"小杯\"` 执行完 `price = 8;` 后如果没有 `break`，会继续落入 `case \"中杯\"` 把价格改成 12；最后用 `default:` 兜底未匹配的杯型。现在 size 是“中杯”，会匹配到中间分支，输出 12 元。",
+        "explanation": "填好后输出 `价格：12 元`。第一个空若填 `String`，`switch (String)` 不合法；第二个空若填 `continue`，它在 switch 里没有外层循环，编译失败，且即使能执行也难以阻止穿透；第三个空若填 `case`，`case:` 缺常量，编译失败。`default` 也可以写在别的位置，但这里写最后最清晰。"
+      },
+      {
+        "id": "l04-order",
+        "type": "order-lines",
+        "title": "代码排序：把点单预检与 switch 排回正序",
+        "xp": 15,
+        "prompt": "下面 19 行代码被打乱了。请按顺序点击，让 `SafeMenuOrder.java` 能编译运行：输入 1 输出 `苹果汁`，输入 9 输出 `没有这个选项`，输入 `abc` 输出 `请输入数字`。要求 default 写在 `case 1` 之后。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.util.Scanner;"
+          },
+          {
+            "id": "class",
+            "text": "public class SafeMenuOrder {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "scanner",
+            "text": "        Scanner input = new Scanner(System.in);"
+          },
+          {
+            "id": "if",
+            "text": "        if (input.hasNextInt()) {"
+          },
+          {
+            "id": "choice",
+            "text": "            int choice = input.nextInt();"
+          },
+          {
+            "id": "switch",
+            "text": "            switch (choice) {"
+          },
+          {
+            "id": "case1",
+            "text": "                case 1:"
+          },
+          {
+            "id": "out-case",
+            "text": "                    System.out.println(\"苹果汁\");"
+          },
+          {
+            "id": "break-case",
+            "text": "                    break;"
+          },
+          {
+            "id": "default",
+            "text": "                default:"
+          },
+          {
+            "id": "out-default",
+            "text": "                    System.out.println(\"没有这个选项\");"
+          },
+          {
+            "id": "break-default",
+            "text": "                    break;"
+          },
+          {
+            "id": "close-switch",
+            "text": "            }"
+          },
+          {
+            "id": "else",
+            "text": "        } else {"
+          },
+          {
+            "id": "out-else",
+            "text": "            System.out.println(\"请输入数字\");"
+          },
+          {
+            "id": "close-if",
+            "text": "        }"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class",
+          "main",
+          "scanner",
+          "if",
+          "choice",
+          "switch",
+          "case1",
+          "out-case",
+          "break-case",
+          "default",
+          "out-default",
+          "break-default",
+          "close-switch",
+          "else",
+          "out-else",
+          "close-if",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "import java.util.Scanner;",
+          "public class SafeMenuOrder {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        if (input.hasNextInt()) {",
+          "            int choice = input.nextInt();",
+          "            switch (choice) {",
+          "                case 1:",
+          "                    System.out.println(\"苹果汁\");",
+          "                    break;",
+          "                default:",
+          "                    System.out.println(\"没有这个选项\");",
+          "                    break;",
+          "            }",
+          "        } else {",
+          "            System.out.println(\"请输入数字\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "hint": "先导包、声明类与 main，再创建 Scanner；`hasNextInt()` 判断通过后才读取 `choice`，switch 包在 if 里面，else 接在 if 后面；每个分支先打印再 break。",
+        "insight": "外层是“预检 + else”的结构：`hasNextInt()` 为 true 才 `nextInt()` 并进入 switch；否则走 else 提示“请输入数字”。switch 内从 case 1 进入，打印苹果汁后 break；其他整数进入 default，打印“没有这个选项”后 break。",
+        "explanation": "正确顺序：import → 类 → main → 创建 Scanner → `if (input.hasNextInt())` → 读取 choice → switch → case 1 及其输出、break → default 及其输出、break → 闭合 switch → else 及输出 → 依次闭合。输入 1 时 hasNextInt() 为 true，switch 命中 case 1，打印“苹果汁”后 break；输入 9 时进入 default；输入 abc 时 hasNextInt() 为 false，不调用 nextInt()，走 else。"
+      },
+      {
+        "id": "l04-why",
+        "type": "short-answer",
+        "title": "解释为什么：漏写 break 与 default 的位置",
+        "xp": 15,
+        "prompt": "为什么 switch 里漏写 `break` 会打印出多余内容？请解释“穿透”，并说明 `default` 放在最前面时执行顺序会怎样。",
+        "placeholder": "试着用“命中 → 执行 → break / 穿透”的线索写完整",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "说明 switch 命中某个 case 后，从该标签开始按书写顺序执行，不再判断后续 case 的条件",
+            "hint": "后续的 case 还要不要再比较一次？"
+          },
+          {
+            "id": "r2",
+            "label": "说明 break 的作用是跳出整个 switch；漏写时会继续执行后面的语句，直到 break 或 switch 结束",
+            "hint": "没有 break 时，程序在哪里才会停下？"
+          },
+          {
+            "id": "r3",
+            "label": "说明 default 位置任意：没有 case 匹配时从 default 进入；若它不在最后，也会按书写顺序穿透到后面的语句",
+            "hint": "default 写最前且没有 break 时，执行完它会往哪里走？"
+          }
+        ],
+        "referenceAnswer": "因为 switch 一旦命中某个 case，就从该标签开始按书写顺序执行，不再判断后面的 case，直到遇到 break 或 switch 结束，所以漏写 break 会穿透并执行后续分支的语句；default 可以写在任意位置，没有 case 匹配时从 default 进入，如果它后面还有语句且没有 break，也会继续按书写顺序执行。",
+        "answer": "命中某个 case 后，程序从那里顺序往下执行，不再判断其他 case；break 才会跳出整个 switch，漏写就会穿透。default 位置任意，没有 case 匹配时从 default 进入，若后面没有 break 也会继续执行后面的语句。",
+        "hint": "注意区分“继续执行”和“继续判断”；再想想 default 不在最后时会不会被穿透。",
+        "insight": "无 break 时，命中 case 1 后会把 case 2 的语句也执行；并不是 case 2 的条件也成立了。default 写最前时，若选择器没有匹配任何 case，就从 default 开始执行，随后顺序落入后面的 case，直到遇到 break 或 switch 结束。",
+        "explanation": "switch 先用选择器的值找到匹配的 case 标签（或 default），然后从那个位置开始顺序执行语句。`break` 的作用是立即结束整个 switch；没有 `break` 就会“穿透”到下一个分支的语句，即使下一个 case 的标签值与选择器不同。`default` 的位置不影响“没有匹配时从它进入”，但会影响穿透顺序：写在前面的 default 若不带 break，会继续执行后面的 case 语句。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "果香小铺的自助点单机打算用 switch 处理杯型编号，AI 说“已经跑过，输入 1 和 4 都没问题”。请把审查员模式打开：先看类型，再看 break。",
+    "exercise": {
+      "id": "l04-ai",
+      "type": "multi-choice",
+      "title": "自助点单机事故调查",
+      "xp": 20,
+      "aiClaim": "我已经在 Java 8 跑过：输入 1 打印「小杯：8 元」，输入 4 打印「没有这个编号」，可以直接上线。",
+      "filename": "OrderMachine.java",
+      "prompt": "AI 说这段“自助点单机”在 Java 8 下可以直接运行：输入 1 打印「小杯：8 元」，输入 4 打印「没有这个编号」。下面哪些判断指出了真实问题？选出所有正确项。",
+      "code": [
+        "import java.util.Scanner;",
+        "",
+        "public class OrderMachine {",
+        "    public static void main(String[] args) {",
+        "        Scanner input = new Scanner(System.in);",
+        "        System.out.println(\"请输入杯型编号：1 小杯 / 2 中杯 / 3 大杯\");",
+        "        if (!input.hasNextInt()) {",
+        "            System.out.println(\"请输入数字编号\");",
+        "            return;",
+        "        }",
+        "        int choice = input.nextInt();",
+        "        switch (choice) {",
+        "            case 1:",
+        "                System.out.println(\"小杯：8 元\");",
+        "            case 2:",
+        "                System.out.println(\"中杯：12 元\");",
+        "                break;",
+        "            case \"3\":",
+        "                System.out.println(\"大杯：16 元\");",
+        "                break;",
+        "            default:",
+        "                System.out.println(\"没有这个编号\");",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`case \"3\":` 与选择器 `int choice` 类型不兼容，`javac` 会报错；应写成 `case 3:`。"
+        },
+        {
+          "id": "B",
+          "label": "即使把 `case \"3\"` 改对，`case 1` 后仍缺 `break`，输入 1 会继续打印「中杯：12 元」，多出一行。"
+        },
+        {
+          "id": "C",
+          "label": "`switch (choice)` 的选择器是 int，Java 8 要求必须写成 `Integer` 才能使用。"
+        },
+        {
+          "id": "D",
+          "label": "`input.hasNextInt()` 在返回 true 时会把这个整数消费掉，后面的 `nextInt()` 会读到下一个 token。"
+        },
+        {
+          "id": "E",
+          "label": "如果用户输入 `abc`，`hasNextInt()` 会直接抛 `InputMismatchException`，程序来不及打印「请输入数字编号」。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。",
+      "hint": "先看 switch 的选择器是 int，`case \"3\"` 的类型对吗？再把 `case \"3\"` 想成 `case 3`，输入 1 时 `case 1` 的末尾会发生什么？",
+      "insight": "A：选择器是 int，case 标签必须是 int 兼容的常量，`\"3\"` 是 String，编译失败。B：把标签改对后，`case 1` 没有 break，会穿透到 `case 2`，输入 1 会打印两行“小杯：8 元”“中杯：12 元”。C：int 本身完全合法，不需要 Integer。D：hasNextInt() 只判断不消费，所以后面的 nextInt() 才能读到同一个整数。E：hasNextInt() 遇到非整数返回 false，不会抛异常，程序会正常打印“请输入数字编号”并 return。",
+      "explanation": "A、B 是真实问题：A 让代码难以编译；B 是修好类型后的逻辑缺陷——`case 1` 缺 break，选小杯也会把中杯的语句执行一遍。修复方式是 `case 3:` 加上 `case 1` 的 `break;`。C 把“可以用 int”说反了；D 错在 hasNextInt() 并不消费输入；E 错在 hasNextInt() 返回 false 而不是抛出 InputMismatchException。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把点单机送上线",
+    "intro": "果香小铺的自助点单机今天上线：switch 的落点、break、类型与输入预检都要经得起测试。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l04-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：落点在哪里",
+        "xp": 15,
+        "prompt": "下面程序运行后输出什么？",
+        "filename": "BossSwitch.java",
+        "code": [
+          "public class BossSwitch {",
+          "    public static void main(String[] args) {",
+          "        int n = 3;",
+          "        switch (n) {",
+          "            case 1:",
+          "                System.out.print(\"A\");",
+          "                break;",
+          "            case 3:",
+          "                System.out.print(\"B\");",
+          "            case 4:",
+          "                System.out.print(\"C\");",
+          "                break;",
+          "            case 5:",
+          "                System.out.print(\"D\");",
+          "            default:",
+          "                System.out.print(\"E\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`BC`"
+          },
+          {
+            "id": "B",
+            "label": "`B`"
+          },
+          {
+            "id": "C",
+            "label": "`BCD`"
+          },
+          {
+            "id": "D",
+            "label": "`BCE`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `BC`。",
+        "hint": "从 `case 3` 进入后先打印 B，接着有没有 break？`case 4` 是“重新判断”还是“顺着执行”？",
+        "insight": "`n=3` 命中 `case 3`，打印 B；这里没有 break，顺序执行 `case 4` 的语句，打印 C，然后遇到 break 结束。不会再回头看 `case 5` 或 default。",
+        "explanation": "答案是 A。命中 `case 3` 后只打印 B 并穿透到 `case 4`，打印 C 后遇到 break，所以输出 `BC`。如果 `case 3` 末尾有 break，才会只输出 `B`；`case 5` 和 default 不在执行路径上。"
+      },
+      {
+        "id": "l04-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把穿透链排成能跑的类",
+        "xp": 15,
+        "prompt": "下面 16 行被打乱了。请按顺序点击，让 `BossSwitchOrder.java` 能编译运行，并满足：level 为 1 时输出 `123`，为 2 时输出 `23`，为 9 时输出 `0`；default 写在最后。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class BossSwitchOrder {"
+          },
+          {
+            "id": "out-2",
+            "text": "                System.out.print(\"2\");"
+          },
+          {
+            "id": "case-3",
+            "text": "            case 3:"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          },
+          {
+            "id": "case-1",
+            "text": "            case 1:"
+          },
+          {
+            "id": "out-0",
+            "text": "                System.out.print(\"0\");"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "break-3",
+            "text": "                break;"
+          },
+          {
+            "id": "default",
+            "text": "            default:"
+          },
+          {
+            "id": "out-3",
+            "text": "                System.out.print(\"3\");"
+          },
+          {
+            "id": "switch",
+            "text": "        switch (level) {"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "level",
+            "text": "        int level = 1;"
+          },
+          {
+            "id": "case-2",
+            "text": "            case 2:"
+          },
+          {
+            "id": "out-1",
+            "text": "                System.out.print(\"1\");"
+          },
+          {
+            "id": "close-switch",
+            "text": "        }"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "level",
+          "switch",
+          "case-1",
+          "out-1",
+          "case-2",
+          "out-2",
+          "case-3",
+          "out-3",
+          "break-3",
+          "default",
+          "out-0",
+          "close-switch",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class BossSwitchOrder {",
+          "    public static void main(String[] args) {",
+          "        int level = 1;",
+          "        switch (level) {",
+          "            case 1:",
+          "                System.out.print(\"1\");",
+          "            case 2:",
+          "                System.out.print(\"2\");",
+          "            case 3:",
+          "                System.out.print(\"3\");",
+          "                break;",
+          "            default:",
+          "                System.out.print(\"0\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "hint": "要输出 `123`，必须从 case 1 一路穿透到 case 3；break 只能放在 case 3 的打印后面。default 按题目要求放最后。",
+        "insight": "level=1 从 `case 1` 进入，打印 1；没有 break，穿透打印 2、3，在 break 处结束，得到 `123`。level=2 从 `case 2` 进入，得到 `23`；level=9 没有匹配，从最后的 default 进入，打印 `0`。",
+        "explanation": "故意利用穿透：case 1、case 2 都省略 break，让它们顺序落到 case 3 的打印之后再统一 break。这样 level=1 得到 123、level=2 得到 23；default 在最后且无匹配时打印 0。若把 break 放到 case 2 后面，level=1 只会得到 12，不符合要求。"
+      },
+      {
+        "id": "l04-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法站得住？",
+        "xp": 10,
+        "prompt": "下面哪些说法是正确的？选出所有正确项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "Java 8 的 `switch` 选择器可以是 `byte`、`short`、`char`、`int`、对应的包装类、`String` 和枚举。"
+          },
+          {
+            "id": "B",
+            "label": "`switch` 的选择器是值为 null 的 `Integer` 时会自动拆箱并抛 `NullPointerException`。"
+          },
+          {
+            "id": "C",
+            "label": "`case` 后的标签可以是普通变量，只要在 switch 前赋过值。"
+          },
+          {
+            "id": "D",
+            "label": "没有 `break` 时，switch 会回到开头重新判断下一个 case。"
+          },
+          {
+            "id": "E",
+            "label": "`default` 可以写在任意位置；没有 case 匹配时从 default 开始执行，之后的语句按书写顺序继续穿透。"
+          },
+          {
+            "id": "F",
+            "label": "带箭头、可直接赋值的 switch 表达式从 Java 8 起就支持，本关可以直接使用。"
+          },
+          {
+            "id": "G",
+            "label": "枚举作为选择器时，`case` 后直接写常量名（如 `case APPLE:`），写成 `case FruitOrder.APPLE:` 会编译失败。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "E",
+          "G"
+        ],
+        "answer": "A、B、E、G。",
+        "hint": "逐条核对：选择器支持哪些类型？包装类为 null 会怎样？case 能放变量吗？没有 break 是继续判断还是继续执行？switch 表达式是哪一年的语法？",
+        "insight": "A 对，Java 8 的完整支持列表包括包装类和 String、枚举；B 对，Integer 选择器会拆箱，null 拆箱抛 NPE；C 错，case 需要编译期常量，普通变量不行；D 错，漏 break 是从命中的标签继续顺序执行，不重新判断；E 对，default 位置任意，穿透按书写顺序；F 错，switch 表达式是 Java 14+；G 对，枚举的 case 标签用不带类型前缀的常量名。",
+        "explanation": "正确答案 A、B、E、G。C 与 D 是本关最容易混的两条：case 必须是常量，漏 break 不等于重新判断；F 把 Java 14+ 的语法提前安到了 Java 8 头上。B 和 G 分别对应包装类拆箱与枚举标签的两个细节，审查真实代码时都很常见。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 选择结构（二）",
+    "intro": "如果你已经学过 Java 基础，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 4 关学习。",
+    "exercises": [
+      {
+        "id": "l04-place-1",
+        "type": "single-choice",
+        "title": "switch 的类型与常量",
+        "xp": 0,
+        "prompt": "关于 Java 8 的 switch，下面哪项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`switch` 的选择器可以是 `long`、`float`、`double` 或 `boolean`。"
+          },
+          {
+            "id": "B",
+            "label": "`case` 标签可以是任意变量，只要在 switch 之前赋过值。"
+          },
+          {
+            "id": "C",
+            "label": "选择器是 `String` 时，case 标签可以是字符串字面量；选择器为 `null` 时会抛 `NullPointerException`。"
+          },
+          {
+            "id": "D",
+            "label": "枚举选择器的 case 必须写成 `case FruitOrder.APPLE:` 这样的全名。"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。",
+        "hint": "回想支持类型表：long、float、double、boolean 可以吗？case 要常量还是变量？枚举的 case 要不要类型前缀？",
+        "insight": "A：long、float、double、boolean 都不可作为 switch 选择器；B：case 必须是编译期常量，普通变量不行；C：Java 7+ 支持 String 选择器，按内容比较，null 会抛 NullPointerException；D：枚举 case 写常量名 `case APPLE:`，带类型前缀反而编译失败。",
+        "explanation": "答案是 C。Java 8 的合法选择器包括 byte、short、char、int、对应包装类、String 与枚举；case 常量、String 内容比较、枚举标签写法是这一关的三个高频细节。"
+      },
+      {
+        "id": "l04-place-2",
+        "type": "single-choice",
+        "title": "hasNextInt 返回 false 时",
+        "xp": 0,
+        "prompt": "输入为 `abc` 时，下面程序运行后的输出是什么？",
+        "filename": "PlaceInput.java",
+        "code": [
+          "import java.util.Scanner;",
+          "",
+          "public class PlaceInput {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        if (input.hasNextInt()) {",
+          "            System.out.println(\"数字：\" + input.nextInt());",
+          "        } else {",
+          "            System.out.println(\"不是整数：\" + input.next());",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`不是整数：abc`"
+          },
+          {
+            "id": "B",
+            "label": "`数字：0`"
+          },
+          {
+            "id": "C",
+            "label": "抛出 `InputMismatchException`。"
+          },
+          {
+            "id": "D",
+            "label": "`不是整数：`（冒号后为空）"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `不是整数：abc`。",
+        "hint": "`abc` 不可被解析为 int，`hasNextInt()` 返回什么？这个 token 会被消费吗？else 里的 `next()` 又读走了什么？",
+        "insight": "`hasNextInt()` 看到下一个 token 是 `abc`，返回 false，不消费；进入 else 后 `input.next()` 取走 `abc`，拼成“不是整数：abc”。",
+        "explanation": "答案是 A。hasNextInt() 只预判，所以进入 else 时 abc 还在；next() 取走它并打印。它不会抛 InputMismatchException——那是没有预检就调用 nextInt() 的后果；也不是空串。"
+      },
+      {
+        "id": "l04-place-3",
+        "type": "single-choice",
+        "title": "default 在最前面",
+        "xp": 0,
+        "prompt": "下面程序运行后的输出是什么？",
+        "filename": "PlaceSwitch.java",
+        "code": [
+          "public class PlaceSwitch {",
+          "    public static void main(String[] args) {",
+          "        int n = 9;",
+          "        switch (n) {",
+          "            default:",
+          "                System.out.print(\"D\");",
+          "            case 1:",
+          "                System.out.print(\"A\");",
+          "                break;",
+          "            case 2:",
+          "                System.out.print(\"B\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`DA`"
+          },
+          {
+            "id": "B",
+            "label": "`D`"
+          },
+          {
+            "id": "C",
+            "label": "`DB`"
+          },
+          {
+            "id": "D",
+            "label": "`DAB`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `DA`。",
+        "hint": "9 没有匹配任何 case，于是从 default 进入、打印 D；后面有没有 break？会落在哪里？",
+        "insight": "`n=9` 没有 case 匹配，从 `default` 进入打印 D；它后面没有 break，顺序落入 `case 1` 打印 A，然后遇到 break 结束。`case 2` 不会被走到。",
+        "explanation": "答案是 A。default 位置任意，没有匹配时从它进入；它后面的 case 1 语句会被穿透执行，直到 break 为止，所以是 `DA`。"
+      }
+    ]
+  }
+}

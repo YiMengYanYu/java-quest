@@ -1,0 +1,1883 @@
+{
+  "schemaVersion": 1,
+  "id": 20,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第九章",
+  "title": "多线程",
+  "headline": "让多条线程同时跑，还要让它们在同一张订单前排好队。",
+  "intro": "两位店员同时卖货，速度能翻倍；但如果他们同时改同一份库存，账就可能对不上。这一关从启动线程开始，一路走到状态、锁与并发工具，学会让并发既快又对。",
+  "minutes": 55,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "violet",
+  "objectives": [
+    {
+      "icon": "cpu",
+      "title": "分清启动与执行",
+      "text": "说清 start() 与 run() 的差别，会用 Thread 和 Runnable 启动线程"
+    },
+    {
+      "icon": "clock",
+      "title": "读懂六种线程状态",
+      "text": "用 Thread.State 解释线程停在哪里、为什么停"
+    },
+    {
+      "icon": "shield",
+      "title": "用同一把锁保护共享数据",
+      "text": "识别 count++ 的竞态，分清实例锁、类锁与同步块"
+    },
+    {
+      "icon": "bot",
+      "title": "审查并发交付",
+      "text": "看穿“加了 synchronized 就安全”的常见误解"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“加了 join，库存一定准”，你信吗？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "周末大促，果香小铺只剩 100 份鲜果盲盒。你请来两位店员同时卖，AI 很快交来一段“并发安全”的库存程序，还打包票：“我加了 join，等两人都卖完才统计，库存一定是 0。”"
+      },
+      {
+        "type": "code",
+        "filename": "StockDemo.java",
+        "language": "java",
+        "code": [
+          "public class StockDemo {",
+          "    static int stock = 100;",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Runnable job = new Runnable() {",
+          "            public void run() {",
+          "                for (int i = 0; i < 60; i++) {",
+          "                    if (stock > 0) {",
+          "                        stock--;",
+          "                    }",
+          "                }",
+          "            }",
+          "        };",
+          "",
+          "        Thread clerkA = new Thread(job, \"店员A\");",
+          "        Thread clerkB = new Thread(job, \"店员B\");",
+          "        clerkA.start();",
+          "        clerkB.start();",
+          "        clerkA.join();",
+          "        clerkB.join();",
+          "        System.out.println(\"剩余库存：\" + stock);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "你运行了一次，这次屏幕上显示 `剩余库存：0`。AI 说：“看吧，稳了。”可你盯着那两行判断与扣减，总觉得哪里不对：检查库存和扣减库存，是连在一起、不会被插队的吗？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别信“加了 join 就安全”",
+        "text": "一次运行得到 0，不代表每次都安全。`join` 只保证等两位店员都结束再汇总，不保证他们在卖的时候不互相踩脚。到底是哪一步可能被插队？这一关就从线程怎么启动讲起。"
+      },
+      {
+        "type": "paragraph",
+        "text": "这不是一关用来背 API 的清单。你会按一条可验证的顺序拆开每条线程：启动、等待、休眠、中断、抢锁，最后再回到这段库存代码，把它修对。"
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的交付"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "拆开线程的一生"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出同步假象"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把并发程序送上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进。并发题尤其要自己先判断“输出是否确定”，再看解析。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "所有代码都在 Java 8 下验证",
+        "badge": "版本",
+        "text": "启动线程、六种状态、sleep/join/interrupt 与 synchronized 是本关必学；`volatile`、线程池、`CompletableFuture` 等只出现在标有「补充」的卡片里，不作为必考。代码块可以一键复制，拿到本地 JDK 8 试跑。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "旧笔记的两处说法，这关会改过来",
+        "badge": "笔记纠错",
+        "text": "原笔记的“线程五态图”来自操作系统教材，把就绪与运行分开、把阻塞合成一种，还写了“外部干涉终止线程”。Java 8 的 `Thread.State` 实际有六种状态，正常终点只有 `run()` 返回或抛出未捕获异常；`interrupt()` 是协作式请求，不负责强行终止线程。"
+      },
+      {
+        "type": "quote",
+        "text": "并发让程序跑得更快，也让错误变得更难复现。",
+        "source": "—— 这一关想让你带走的警惕"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先把 AI 那句“库存一定是 0”放在一边，我们从线程是什么、怎么启动开始。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "线程的一生，与共享数据的边界",
+    "subtitle": "先让两条线各自跑起来，再学会让它们在同一张订单前排队。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 先分清：进程是店，线程是店员",
+        "anchor": "process-thread"
+      },
+      {
+        "type": "paragraph",
+        "text": "一个**进程**是操作系统分配资源的基本单位：打开一个果香小铺的 Java 程序，就启动了一个进程，它有自己的内存空间。**线程**是进程里的执行路径：同一家店可以有好几位店员同时干活。Java 程序启动时，JVM 先运行 `main` 方法，这条执行路径叫主线程。"
+      },
+      {
+        "type": "anatomy",
+        "title": "共享什么，各有什么？",
+        "items": [
+          {
+            "token": "堆与方法区",
+            "label": "线程共享",
+            "desc": "new 出来的对象、static 字段等可以被同一进程里的多个线程访问；一个线程改了，另一个线程能看到（何时看到则受同步规则约束）。"
+          },
+          {
+            "token": "栈与程序计数器",
+            "label": "线程独有",
+            "desc": "每个线程有自己的方法调用栈、局部变量和执行位置；局部变量不会直接出现在另一个线程里。"
+          },
+          {
+            "token": "调度器",
+            "label": "谁先跑由它决定",
+            "desc": "操作系统与 JVM 决定线程何时获得 CPU；顺序和每次占用多久，通常难以预测。"
+          },
+          {
+            "token": "main 线程",
+            "label": "主线程",
+            "desc": "main 方法运行在主线程上。默认创建的是非守护线程，main 先返回时 JVM 仍会等它们结束后再退出（守护线程的设置属补充）。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "并发不一定更快",
+        "badge": "补充",
+        "text": "多线程适合“有等待”的任务，例如等网络、等磁盘、等用户输入；可如果任务本来就少，又没有等待，线程创建、上下文切换和锁竞争反而会拖慢程序，还会引入竞态。能单线程清楚解决的事，不必硬上多线程。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 启动一条线程：Thread 与 Runnable",
+        "anchor": "create"
+      },
+      {
+        "type": "paragraph",
+        "text": "Java 里最基础的两种写法：**继承 `Thread` 并重写 `run()`**，或者**实现 `Runnable`，把任务交给 `Thread`**。`run()` 是线程要执行的任务入口。先记住：`new Thread(...)` 只是创建了一个对象，还没有启动线程。"
+      },
+      {
+        "type": "code",
+        "filename": "HelloThread.java",
+        "language": "java",
+        "code": [
+          "public class HelloThread {",
+          "    static class Clerk extends Thread {",
+          "        Clerk(String name) {",
+          "            super(name);",
+          "        }",
+          "",
+          "        @Override",
+          "        public void run() {",
+          "            System.out.println(\"子线程 \" + getName() + \" 正在理货\");",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Clerk clerk = new Clerk(\"理货员-1\");",
+          "        clerk.start();",
+          "        clerk.join();",
+          "        System.out.println(\"main 线程确认：理货完成\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`Clerk` 继承 `Thread`，重写 `run()`；`start()` 之后，新线程执行 `run()`。这里用 `join()` 让 main 等它结束，所以两行输出的顺序是确定的。"
+      },
+      {
+        "type": "code",
+        "filename": "RunnableDemo.java",
+        "language": "java",
+        "code": [
+          "public class RunnableDemo {",
+          "    static class PackTask implements Runnable {",
+          "        private final String worker;",
+          "",
+          "        PackTask(String worker) {",
+          "            this.worker = worker;",
+          "        }",
+          "",
+          "        @Override",
+          "        public void run() {",
+          "            System.out.println(Thread.currentThread().getName() + \"：\" + worker + \" 打包了一箱鲜果\");",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Thread t = new Thread(new PackTask(\"包装员-A\"), \"包装线程\");",
+          "        t.start();",
+          "        t.join();",
+          "        System.out.println(\"任务结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`Runnable` 只描述“要做什么”，`Thread` 负责“开一条线程来做”。`Thread.currentThread()`（补充）返回当前正在执行的线程；`getName()` 取出名字。主线程默认叫 `main`，子线程可以用 `super(\"名字\")` 或 `new Thread(task, \"名字\")` 命名。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "怎么用",
+          "适合与注意"
+        ],
+        "rows": [
+          [
+            "`extends Thread`",
+            "子类重写 `run()`，`new` 后调用 `start()`",
+            "写法直接；但 Java 只允许单继承，线程与任务绑在一起"
+          ],
+          [
+            "`implements Runnable`",
+            "任务对象交给 `new Thread(task, \"名字\")`",
+            "任务与线程解耦，更常用；同一个任务可以交给多条线程（共享数据要小心）"
+          ],
+          [
+            "Lambda（补充 · Java 8）",
+            "`new Thread(() -> { ... }, \"名字\")`",
+            "`Runnable` 只有一个抽象方法 `run()`，是函数式接口，所以能用 lambda 简写"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Runnable 与 Lambda（Java 8）",
+        "badge": "补充 · 版本",
+        "text": "`Runnable` 只有一个抽象方法 `void run()`，是函数式接口。Java 8 起可以写 `Thread t = new Thread(() -> System.out.println(\"打包完成\"), \"打包线程\");`，它和匿名类写法行为相同。本关必答题以显式 `Runnable` 写法为准；看到 lambda 时，知道它表示一段任务即可。"
+      },
+      {
+        "type": "flow",
+        "title": "从“任务”到“新线程”",
+        "steps": [
+          {
+            "icon": "puzzle",
+            "title": "写任务",
+            "subtitle": "重写 run()，或实现 Runnable"
+          },
+          {
+            "icon": "boxes",
+            "title": "装进 Thread",
+            "subtitle": "new Thread(task, \"名字\")"
+          },
+          {
+            "icon": "play",
+            "title": "调用 start()",
+            "subtitle": "请求 JVM 启动新线程"
+          },
+          {
+            "icon": "cpu",
+            "title": "新线程执行 run()",
+            "subtitle": "与 main 并发推进"
+          },
+          {
+            "icon": "check-circle",
+            "title": "结束",
+            "subtitle": "run() 返回或抛出未捕获异常 → TERMINATED"
+          }
+        ],
+        "caption": "用 run() 还是 start()，走的是两条完全不同的路；下一节就拆这个最容易混的点。"
+      },
+      {
+        "type": "heading",
+        "text": "3. start() 与 run()：两条完全不同的路",
+        "anchor": "start-run"
+      },
+      {
+        "type": "paragraph",
+        "text": "`t.start()` 会请求 JVM 启动一条新线程，由新线程调用 `t.run()`，然后 `start()` 立刻返回，main 继续往下走——这是**异步**。直接写 `t.run()` 只是让当前线程执行一个普通方法，方法执行完才返回——这是**同步调用**，没有新线程。"
+      },
+      {
+        "type": "code",
+        "filename": "StartRunDemo.java",
+        "language": "java",
+        "code": [
+          "public class StartRunDemo {",
+          "    static class Task extends Thread {",
+          "        Task(String name) {",
+          "            super(name);",
+          "        }",
+          "",
+          "        @Override",
+          "        public void run() {",
+          "            System.out.println(\"run() 正在执行的线程：\" + Thread.currentThread().getName());",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Task t1 = new Task(\"worker-1\");",
+          "        t1.run();",
+          "        System.out.println(\"t1 状态（run 之后）：\" + t1.getState());",
+          "",
+          "        Task t2 = new Task(\"worker-2\");",
+          "        t2.start();",
+          "        t2.join();",
+          "        System.out.println(\"t2 状态（结束后）：\" + t2.getState());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "StartRunDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java StartRunDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "run() 正在执行的线程：main",
+              "t1 状态（run 之后）：NEW",
+              "run() 正在执行的线程：worker-2",
+              "t2 状态（结束后）：TERMINATED"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比",
+          "`t.start()`",
+          "`t.run()`"
+        ],
+        "rows": [
+          [
+            "执行的线程",
+            "新线程执行 `run()`",
+            "当前线程直接调用，没有新线程"
+          ],
+          [
+            "返回时机",
+            "启动后立即返回（异步）",
+            "`run()` 执行完才返回"
+          ],
+          [
+            "线程状态",
+            "从 NEW 变为可运行，最终 TERMINATED",
+            "状态不变；本例调用后仍是 NEW"
+          ],
+          [
+            "再次调用",
+            "同一个对象第二次 `start()` 抛 `IllegalThreadStateException`",
+            "普通方法，可以再次调用"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "一个 Thread 对象只能 start 一次",
+        "text": "`start()` 会把线程从 NEW 带走；线程结束后对象也不可重新启动，需要新建一个 `Thread`。直接调用 `run()` 并没有启动线程，所以之后仍然可以 `start()`——只是 `run()` 里的任务会被执行两次。AI 代码里常见的“线程没跑起来”或“任务跑了两遍”，往往就出在这里。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 线程的六种状态：把旧五态图换成 Thread.State",
+        "anchor": "states"
+      },
+      {
+        "type": "paragraph",
+        "text": "`t.getState()` 返回 `Thread.State` 枚举，只有六个值。Java 不区分“就绪”和“运行”：只要可以运行（包括正在排队等 CPU）都算 `RUNNABLE`；而“阻塞”被拆成 `BLOCKED`、`WAITING`、`TIMED_WAITING` 三种，分别对应等锁、无限期等待、限时等待。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "旧五态图与“外部干涉终止”",
+        "badge": "笔记纠错",
+        "text": "原笔记的“创建→就绪→运行→阻塞→死亡”是操作系统概念的五态图，不是 Java 的线程状态。Java 8 的 `Thread.State` 把就绪与运行合并为 `RUNNABLE`，把阻塞细分为 `BLOCKED`、`WAITING`、`TIMED_WAITING`。原图里的“外部干涉终止”也不是正常路径：`stop()` 早已废弃且不安全，`interrupt()` 只是协作式请求；线程正常结束只因为 `run()` 返回或抛出了未捕获异常。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "Thread.State",
+          "含义",
+          "常见触发"
+        ],
+        "rows": [
+          [
+            "NEW",
+            "已创建，还没有 `start()`",
+            "`new Thread(...)` 之后"
+          ],
+          [
+            "RUNNABLE",
+            "可运行：正在执行，或正在等 CPU 调度（Java 把就绪与运行合并了）",
+            "`start()` 之后；从等待或阻塞中恢复后"
+          ],
+          [
+            "BLOCKED",
+            "等待进入 `synchronized` 的监视器锁",
+            "锁被别的线程占着时，想进入同步块或同步方法"
+          ],
+          [
+            "WAITING",
+            "无限期等待另一个线程的动作",
+            "无超时的 `join()`、`Object.wait()`、`LockSupport.park()`"
+          ],
+          [
+            "TIMED_WAITING",
+            "有超时时间的等待",
+            "`Thread.sleep(ms)`、`join(ms)`、`Object.wait(ms)`"
+          ],
+          [
+            "TERMINATED",
+            "线程已结束",
+            "`run()` 正常返回，或抛出未捕获异常"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "StateTour.java",
+        "language": "java",
+        "code": [
+          "public class StateTour {",
+          "    static final Object LOCK = new Object();",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Thread t = new Thread(new Runnable() {",
+          "            public void run() {",
+          "                synchronized (LOCK) {",
+          "                    try {",
+          "                        Thread.sleep(60000);",
+          "                    } catch (InterruptedException e) {",
+          "                        // 被 main 中断，结束休眠",
+          "                    }",
+          "                }",
+          "            }",
+          "        }, \"state-demo\");",
+          "",
+          "        System.out.println(\"新建     -> \" + t.getState());",
+          "        synchronized (LOCK) {",
+          "            t.start();",
+          "            while (t.getState() != Thread.State.BLOCKED) {",
+          "                Thread.yield();",
+          "            }",
+          "            System.out.println(\"等锁     -> \" + t.getState());",
+          "        }",
+          "        while (t.getState() != Thread.State.TIMED_WAITING) {",
+          "            Thread.yield();",
+          "        }",
+          "        System.out.println(\"休眠     -> \" + t.getState());",
+          "        t.interrupt();",
+          "        t.join();",
+          "        System.out.println(\"结束     -> \" + t.getState());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "StateTour 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java StateTour"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "新建     -> NEW",
+              "等锁     -> BLOCKED",
+              "休眠     -> TIMED_WAITING",
+              "结束     -> TERMINATED"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这份输出把四个状态“抓了现行”：main 拿住锁时，t 想进同步块而变成 `BLOCKED`；main 释放锁并等 t 睡着后看到 `TIMED_WAITING`；最后 t 被中断、结束，变成 `TERMINATED`。`WAITING` 出现在无超时的 `t.join()`、`Object.wait()` 等场景；本关后面的 `join` 题会用到。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "看到 RUNNABLE，不等于它正在用 CPU",
+        "text": "`RUNNABLE` 只表示 JVM 认为线程可运行，它可能在等 CPU。`sleep` 中的线程是 `TIMED_WAITING`，不是 `BLOCKED`；`BLOCKED` 特指等待 `synchronized` 的监视器锁。别把 OS 教材里的“阻塞”一股脑套到 Java 状态上，考试和审查都以 `Thread.State` 为准。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 调度、休眠与让路：sleep、yield、优先级",
+        "anchor": "scheduling"
+      },
+      {
+        "type": "paragraph",
+        "text": "线程什么时候拿到 CPU，由调度器安排。下面这些方法或属性都只是请求或提示，不是命令；写程序时不可把正确性寄托在“它一定会先跑”上。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法 / 属性",
+          "作用",
+          "别误会"
+        ],
+        "rows": [
+          [
+            "`Thread.sleep(ms)`",
+            "让**当前线程**休眠约 ms 毫秒，期间不占用 CPU",
+            "不释放已持有的锁；到时后回到可运行状态重新等 CPU；被中断时抛 `InterruptedException`"
+          ],
+          [
+            "`Thread.yield()`",
+            "提示调度器：当前线程愿意让出 CPU",
+            "调度器可以忽略；不释放锁；没有受检异常，也没有“只让给同级或更高优先级”的硬保证"
+          ],
+          [
+            "`setPriority(1..10)`",
+            "给调度器一个优先级提示；默认 5，常量有 `MIN_PRIORITY`、`NORM_PRIORITY`、`MAX_PRIORITY`",
+            "平台可能忽略；高优先级不代表一定先执行或先结束"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`sleep` 是静态方法，睡的是**当前线程**：写成 `t.sleep(1000)` 虽然可能编译通过，实际仍是当前线程在睡，而不是 t。`yield()` 同理，它是“我这边不着急，你们先来”的提示，不是让路保证。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "join 不是“全体等待”，yield 也不是命令",
+        "badge": "笔记纠错",
+        "text": "原笔记写 `join` 会让进程中其他线程都必须等待，yield 只会让给同级或更高优先级，`interrupt()` 是“强制中断”。修正：`t.join()` 只让**调用它的线程**等 `t` 结束；`yield()` 只是给调度器的提示，可以忽略；`interrupt()` 只是协作式请求，不会把线程强行终止。另外，正确拼写是 `setPriority`（不是 setPrority），join 的参数名是 `millis`（不是 mills）。"
+      },
+      {
+        "type": "heading",
+        "text": "6. join()：等谁结束？",
+        "anchor": "join"
+      },
+      {
+        "type": "paragraph",
+        "text": "`a.join()` 的意思是：**调用 join 的线程**进入等待，直到线程 a 结束（或等待超时、被中断）。main 调用 `a.join(); b.join();`，是 main 先等 a、再等 b；它不会让 a 等 b，也不会影响毫不相干的线程 c。"
+      },
+      {
+        "type": "code",
+        "filename": "JoinDemo.java",
+        "language": "java",
+        "code": [
+          "public class JoinDemo {",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Thread prep = new Thread(new Runnable() {",
+          "            public void run() {",
+          "                for (int i = 1; i <= 3; i++) {",
+          "                    System.out.println(\"备货第 \" + i + \" 步\");",
+          "                }",
+          "            }",
+          "        }, \"备货线程\");",
+          "",
+          "        prep.start();",
+          "        prep.join();",
+          "        System.out.println(\"main：备货完成，开始营业\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "JoinDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java JoinDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "备货第 1 步",
+              "备货第 2 步",
+              "备货第 3 步",
+              "main：备货完成，开始营业"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "list",
+        "items": [
+          "`join()`：一直等到目标线程结束。",
+          "`join(long millis)`：最多等 millis 毫秒；超时返回不代表目标线程已结束，要用 `isAlive()` 再判断。",
+          "`join(long millis, int nanos)`：更细粒度的超时；`join(0)` 与 `join()` 一样，表示不限时等待。",
+          "`join()` 等待期间可被中断，抛出 `InterruptedException`；调用方要捕获，或在 `main` 上声明 `throws InterruptedException`。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "join 能保证顺序，但不可保证互斥",
+        "text": "`join` 只负责“等它结束”，不会阻止两个线程在同时运行期间交错修改共享数据。想修复竞态，靠的是下一节的锁，而不是把 `join` 换个位置，或者多加几次 `join`。"
+      },
+      {
+        "type": "heading",
+        "text": "7. interrupt()：按门铃，不是拔电源",
+        "anchor": "interrupt"
+      },
+      {
+        "type": "paragraph",
+        "text": "`t.interrupt()` 是协作式的停止请求。若 t 正在 `sleep`、`wait`、`join` 等可中断等待里，它会收到 `InterruptedException`，同时中断标志被清除；若 t 正在正常执行，只是把它的中断标志置为 true，t 可以继续跑。是否停下来，要由 t 的代码检查标志或处理异常来决定。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "作用对象",
+          "会清除中断标志吗"
+        ],
+        "rows": [
+          [
+            "`t.interrupt()`",
+            "请求中断线程 t",
+            "若 t 正阻塞在可中断等待中，抛 `InterruptedException` 并清除；否则只置位"
+          ],
+          [
+            "`t.isInterrupted()`",
+            "查询线程 t 的中断标志",
+            "不清除"
+          ],
+          [
+            "`Thread.interrupted()`",
+            "静态方法，查询**当前线程**的标志",
+            "清除"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "InterruptDemo.java",
+        "language": "java",
+        "code": [
+          "public class InterruptDemo {",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Thread packer = new Thread(new Runnable() {",
+          "            public void run() {",
+          "                int box = 0;",
+          "                while (!Thread.currentThread().isInterrupted()) {",
+          "                    box++;",
+          "                    if (box == 3) {",
+          "                        try {",
+          "                            Thread.sleep(5000);",
+          "                        } catch (InterruptedException e) {",
+          "                            System.out.println(\"打包员：收到停止请求，放下手里的第 3 箱\");",
+          "                            Thread.currentThread().interrupt();",
+          "                            break;",
+          "                        }",
+          "                    }",
+          "                }",
+          "                System.out.println(\"打包员：下班，共处理 \" + box + \" 箱\");",
+          "            }",
+          "        }, \"打包线程\");",
+          "",
+          "        packer.start();",
+          "        while (packer.getState() != Thread.State.TIMED_WAITING) {",
+          "            Thread.yield();",
+          "        }",
+          "        packer.interrupt();",
+          "        packer.join();",
+          "        System.out.println(\"main：确认打包线程已结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "InterruptDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java InterruptDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "打包员：收到停止请求，放下手里的第 3 箱",
+              "打包员：下班，共处理 3 箱",
+              "main：确认打包线程已结束"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "catch 块里调用 `Thread.currentThread().interrupt()`，是把被异常清除的标志重新设上，方便外层代码知道发生过中断——这是常见写法。本例随后就 `break` 结束了循环；若 catch 之后什么都不做、继续循环，这个停止请求就相当于被“吃掉”了，线程不会结束。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "interrupt 之后不会自动 TERMINATED",
+        "text": "`interrupt()` 不会强行终止线程。若 t 不检查标志，或捕获 `InterruptedException` 后继续执行，它仍会继续跑；只有 `run()` 返回或抛出未捕获异常，线程才进入 `TERMINATED`。`stop()` 早已废弃（它会强行终止并可能留下不一致状态），不要把 `stop()` 或 `interrupt()` 当成“拔电源”。"
+      },
+      {
+        "type": "heading",
+        "text": "8. 竞态：当两个店员同时改同一份库存",
+        "anchor": "race"
+      },
+      {
+        "type": "paragraph",
+        "text": "多个线程访问同一个可变数据（同一对象的字段或 static 字段），且至少有一个线程在写，就可能出现**竞态**：结果取决于线程交错的顺序。`count++` 看起来只有一条语句，实际上包含“读 count → 加 1 → 写回”三步；两个线程读到同一个旧值时，各自写回同一个新值，其中一次加 1 就丢了。"
+      },
+      {
+        "type": "code",
+        "filename": "RaceDemo.java",
+        "language": "java",
+        "code": [
+          "public class RaceDemo {",
+          "    static int count = 0;",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Runnable job = new Runnable() {",
+          "            public void run() {",
+          "                for (int i = 0; i < 10000; i++) {",
+          "                    count++;",
+          "                }",
+          "            }",
+          "        };",
+          "",
+          "        Thread a = new Thread(job, \"店员A\");",
+          "        Thread b = new Thread(job, \"店员B\");",
+          "        a.start();",
+          "        b.start();",
+          "        a.join();",
+          "        b.join();",
+          "        System.out.println(\"期望：\" + 20000);",
+          "        System.out.println(\"实际：\" + count);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "这次运行的结果，为什么不是唯一答案？",
+        "text": "示例中期望值是 20000，实际输出常常更小，偶尔也可能碰巧是 20000；每次运行可能不同。`join` 只保证两个线程都结束，不保证那 20000 次 `count++` 没有丢。读到任何小于 20000 的结果都说明有更新丢失；读到 20000 也不可证明代码下次一定安全。"
+      },
+      {
+        "type": "paragraph",
+        "text": "再看开头故事里的 `StockDemo`：`if (stock > 0) { stock--; }` 也不是一个不可分割的动作。A、B 可能同时通过“库存大于 0”的检查，随后各自扣减；在特定交错下，甚至会出现库存被扣成负数（超卖），也可能因为丢失更新而多出库存。那次恰好打印 0，只是没有撞上坏交错。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "可见性、happens-before 与 volatile",
+        "badge": "补充",
+        "text": "竞态不只有“同时写”这一种麻烦。没有同步时，一个线程的写入未必及时被另一个线程看到（可见性）；编译器和处理器还可能重排指令。`synchronized` 的解锁与后续同一把锁的加锁之间、`volatile` 变量的写与后续读之间，都建立 happens-before 关系：前者的写入对后者可见。`volatile` 只保证单个变量的可见性与一定的有序性，不保证 `count++` 这种复合操作原子，也不可替代锁。这里只要求知道这个结论，本关不考 volatile 的用法。"
+      },
+      {
+        "type": "paragraph",
+        "text": "那什么时候需要同步？别只盯着“有没有两条线程同时写”。更稳的判断是：有没有**共享且可变**的状态？有没有至少一个写操作？这些访问有没有可能同时发生？如果都是“是”，就需要同步或其他线程安全方案。"
+      },
+      {
+        "type": "heading",
+        "text": "9. synchronized：同一把锁，才有互斥",
+        "anchor": "synchronized"
+      },
+      {
+        "type": "paragraph",
+        "text": "把必须“一口气做完、不可被插队”的代码放进同步区域，这段代码就是**临界区**。Java 用对象监视器锁实现互斥：进入 `synchronized` 前必须先拿到锁；同一时刻只有一条线程能持有同一把锁；拿不到锁的线程处于 `BLOCKED`。锁是可重入的：同一条线程可以再次进入自己已经持有的锁。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "锁住的对象（那把锁）",
+          "要点"
+        ],
+        "rows": [
+          [
+            "`synchronized void add() { ... }`（实例方法）",
+            "`this`，调用该方法的对象",
+            "同一个对象的实例同步方法互斥；不同对象各用各的锁"
+          ],
+          [
+            "`static synchronized void add() { ... }`（静态方法）",
+            "`Counter.class`，该类的 Class 对象",
+            "该类的所有实例共用这把类锁"
+          ],
+          [
+            "`synchronized (lock) { ... }`（同步块）",
+            "括号里 `lock` 指向的对象",
+            "最灵活；lock 不可为 null；所有线程必须用同一个 lock 对象"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "SyncFixDemo.java",
+        "language": "java",
+        "code": [
+          "public class SyncFixDemo {",
+          "    static class Counter {",
+          "        private int count = 0;",
+          "",
+          "        public synchronized void increment() {",
+          "            count++;",
+          "        }",
+          "",
+          "        public synchronized int getCount() {",
+          "            return count;",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        final Counter counter = new Counter();",
+          "        Runnable job = new Runnable() {",
+          "            public void run() {",
+          "                for (int i = 0; i < 10000; i++) {",
+          "                    counter.increment();",
+          "                }",
+          "            }",
+          "        };",
+          "",
+          "        Thread a = new Thread(job, \"店员A\");",
+          "        Thread b = new Thread(job, \"店员B\");",
+          "        a.start();",
+          "        b.start();",
+          "        a.join();",
+          "        b.join();",
+          "        System.out.println(\"实际：\" + counter.getCount());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "SyncFixDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java SyncFixDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "实际：20000"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "两个线程调用的是同一个 `counter` 的 `increment()`。实例同步方法锁的就是调用它的对象 `counter`，所以“读—改—写”被完整串行化；`getCount()` 也使用同一把锁，读的时候不会看到半成品。"
+      },
+      {
+        "type": "code",
+        "filename": "LockScopeDemo.java",
+        "language": "java",
+        "code": [
+          "public class LockScopeDemo {",
+          "    synchronized void instanceSell() {",
+          "        System.out.println(\"实例同步方法锁住 this：\" + Thread.holdsLock(this));",
+          "        System.out.println(\"实例同步方法锁住 Class：\" + Thread.holdsLock(LockScopeDemo.class));",
+          "    }",
+          "",
+          "    static synchronized void classSell() {",
+          "        System.out.println(\"静态同步方法锁住 Class：\" + Thread.holdsLock(LockScopeDemo.class));",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        LockScopeDemo shop = new LockScopeDemo();",
+          "        shop.instanceSell();",
+          "        classSell();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "LockScopeDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java LockScopeDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "实例同步方法锁住 this：true",
+              "实例同步方法锁住 Class：false",
+              "静态同步方法锁住 Class：true"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`Thread.holdsLock(obj)`（补充）用来检查“当前线程是否持有 obj 的锁”。输出里的 true / false 说明：实例同步方法拿的是 `this`，静态同步方法拿的是 `Class` 对象——两者不是同一把锁，当然不可互斥。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "同一个资源，必须同一把锁",
+        "text": "以下写法都很常见，却保护不了共享数据：每个线程、甚至每次循环都 `synchronized (new Object())`；两个线程各自 new 了一个 Counter、共享 static 字段，却给实例方法加锁；或者共享数据是 static 字段，线程却用各自实例的 `this` 当锁。锁的对象必须是所有竞争线程共同拿到的**同一个对象**。"
+      },
+      {
+        "type": "code",
+        "filename": "StockFixedDemo.java",
+        "language": "java",
+        "code": [
+          "public class StockFixedDemo {",
+          "    static int stock = 100;",
+          "    static final Object LOCK = new Object();",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Runnable job = new Runnable() {",
+          "            public void run() {",
+          "                for (int i = 0; i < 60; i++) {",
+          "                    synchronized (LOCK) {",
+          "                        if (stock > 0) {",
+          "                            stock--;",
+          "                        }",
+          "                    }",
+          "                }",
+          "            }",
+          "        };",
+          "",
+          "        Thread a = new Thread(job, \"店员A\");",
+          "        Thread b = new Thread(job, \"店员B\");",
+          "        a.start();",
+          "        b.start();",
+          "        a.join();",
+          "        b.join();",
+          "        System.out.println(\"剩余库存：\" + stock);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这是故事里 `StockDemo` 的修复版：`if (stock > 0) { stock--; }` 整体放进 `synchronized (LOCK)`。两个店员拿同一把 `LOCK`，检查与扣减不可分割；无论谁先谁后，最多卖出 100 份，最终库存一定是 0。"
+      },
+      {
+        "type": "terminal",
+        "title": "StockFixedDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java StockFixedDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "剩余库存：0"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "同步方法不是“给整个对象上保险”",
+        "text": "`synchronized` 只保护进入同一把锁的代码，不会自动保护所有成员变量，也不会阻止别的线程通过未同步的方法读写它们。只给写方法加锁、读方法不加锁，读的一方仍可能看到过期或半成品数据（补充：可见性）。锁的范围要覆盖所有需要一起原子完成的读写，但也不要大包大揽，否则并发度会下降。"
+      },
+      {
+        "type": "heading",
+        "text": "10. 选对工具：StringBuffer/StringBuilder 与 Hashtable/HashMap",
+        "anchor": "threadsafe-types"
+      },
+      {
+        "type": "paragraph",
+        "text": "早期类库用“方法级 `synchronized`”提供线程安全；对应的非同步版本在单线程里更轻快。看懂下面这张表，比背“谁一定更快”有用。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "用途",
+          "线程安全版本",
+          "非线程安全版本",
+          "要点"
+        ],
+        "rows": [
+          [
+            "可变字符序列",
+            "`StringBuffer`（方法带同步）",
+            "`StringBuilder`（Java 5+，无同步）",
+            "`String` 不可变；单线程里频繁拼接通常首选 `StringBuilder`；多线程共享同一个缓冲区时用 `StringBuffer`（或外部加锁）"
+          ],
+          [
+            "映射表",
+            "`Hashtable`（旧类，方法带同步）",
+            "`HashMap`（允许 1 个 null 键、多个 null 值）",
+            "`Hashtable` 的键和值都不可为 null；`HashMap` 在并发写入下不保证结果；多线程可考虑 `ConcurrentHashMap`（补充）"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "注意：“线程安全”说的是**单个方法调用**是原子的。比如 `if (!table.containsKey(k)) table.put(k, v);` 这两步之间仍可能被别的线程插入，`Hashtable` 也保护不了这一整段；遍历时被别人修改也可能抛异常。复合操作要么用客户端加锁把整段包住，要么改用 `ConcurrentHashMap` 的原子方法（补充）。"
+      },
+      {
+        "type": "heading",
+        "text": "11. 补充：现代并发工具箱（了解即可，不考）",
+        "anchor": "juc"
+      },
+      {
+        "type": "paragraph",
+        "text": "Java 5 起提供 `java.util.concurrent`（JUC）；Java 8 又加入 `CompletableFuture` 等。它们把线程池、原子变量、并发集合和高层异步编排做成现成工具，实际项目里比手写裸线程更常用。这一节只作地图：知道名字和用途，本关不要求会用，也不作为必考。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "工具",
+          "解决什么"
+        ],
+        "rows": [
+          [
+            "`ExecutorService` / 线程池",
+            "把任务交给一组复用的线程，避免为每个任务都新建线程；常用 `Executors.newFixedThreadPool(n)`（补充）"
+          ],
+          [
+            "`AtomicInteger`",
+            "用 CAS 实现原子自增，`incrementAndGet()` 适合计数器；仍要注意多个操作的组合（补充）"
+          ],
+          [
+            "`ConcurrentHashMap`",
+            "高并发映射表；不允许 null 键或 null 值；单个操作原子，多步组合要用它的原子方法（补充）"
+          ],
+          [
+            "`ReentrantLock`",
+            "显式锁，可 tryLock、可中断、可设公平性；解锁必须放在 finally 中（补充）"
+          ],
+          [
+            "`CompletableFuture`",
+            "Java 8 加入的异步结果编排，可以链式组合多个异步任务（补充）"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "PoolIntro.java",
+        "language": "java",
+        "code": [
+          "import java.util.concurrent.ExecutorService;",
+          "import java.util.concurrent.Executors;",
+          "import java.util.concurrent.Future;",
+          "",
+          "public class PoolIntro {",
+          "    public static void main(String[] args) throws Exception {",
+          "        ExecutorService pool = Executors.newFixedThreadPool(2);",
+          "        Future<Integer> future = pool.submit(() -> 6 * 7);",
+          "        System.out.println(\"任务结果：\" + future.get());",
+          "        pool.shutdown();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "PoolIntro 的运行结果",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "java PoolIntro"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "任务结果：42"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "上例用线程池提交一个有返回值的任务，`future.get()` 阻塞取结果，最后 `shutdown()` 让线程池回收线程。`Object.wait()` / `notify()` 是另一套对象监视器上的协作等待与唤醒机制，必须在 `synchronized` 内使用；本关了解即可，不放进必答。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "锁更多，也会卡死：死锁",
+        "badge": "补充",
+        "text": "线程 A 持有锁 1 等锁 2，线程 B 持有锁 2 等锁 1，谁也不放，就形成死锁。避免思路：按固定顺序拿锁、缩小同步范围、尽量不在持锁时调用外部代码。本关不作要求。"
+      },
+      {
+        "type": "heading",
+        "text": "12. 审查并发代码：先问这五个问题",
+        "anchor": "review"
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "哪些数据是共享且可变的？它们属于同一个对象，还是同一个 static 字段？",
+          "谁读、谁写？有没有可能同时进行？别只看“有没有两条线程都在写”，也要看一读一写。",
+          "保护它们的锁是不是同一把？实例方法锁 this、静态方法锁 Class 对象，不可混着算。",
+          "等待关系对吗？join 只等结束；sleep 不释放锁；interrupt 只是请求。",
+          "输出是否依赖调度顺序？如果是，它就不是唯一答案；要么用 join/锁把结论固定下来，要么只判断“可能值的范围”。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "“偶尔能跑对”不等于线程安全",
+        "text": "竞态可能一百次里只出错一次。一次成功运行、一个通过的测试，都不可证明并发代码正确；要看共享数据和同步关系。审查 AI 交付时，先找共享变量，再找保护它的锁。"
+      },
+      {
+        "type": "pitfalls",
+        "title": "并发新手最容易踩的五个坑",
+        "items": [
+          {
+            "icon": "bug",
+            "title": "直接调 run()，以为开了新线程",
+            "text": "任务在当前线程执行，线程对象的 `threadStatus` 都没变，状态仍可能是 `NEW`。",
+            "fix": "用 `start()` 启动；要等它结束再 `join()`。"
+          },
+          {
+            "icon": "clock",
+            "title": "把 sleep 当成 BLOCKED",
+            "text": "`sleep` 是 `TIMED_WAITING`，而且不释放锁；`BLOCKED` 特指等 `synchronized` 的监视器锁。",
+            "fix": "用 `getState()` 和 `Thread.State` 对照；需要释放锁用 `wait()`（补充）。"
+          },
+          {
+            "icon": "shield",
+            "title": "锁对象每线程、每轮 new 一份",
+            "text": "`synchronized (new Object())` 或不同实例的 `this`，都不是同一把锁。",
+            "fix": "共享 `static final Object LOCK`，或统一锁 `ClassName.class`。"
+          },
+          {
+            "icon": "refresh",
+            "title": "把 join 当成锁",
+            "text": "`join` 只让调用者等目标线程结束，不阻止运行期间的 `count++` 交错。",
+            "fix": "用同一把锁保护临界区。"
+          },
+          {
+            "icon": "list-checks",
+            "title": "用“多跑几次”验证并发",
+            "text": "竞态是概率性的，某次结果正确不代表安全。",
+            "fix": "审查共享变量、原子性与锁范围；用 `join` 固定验证范围。"
+          }
+        ]
+      },
+      {
+        "type": "takeaways",
+        "title": "多线程通关暗号",
+        "items": [
+          "`start()` 请求新线程执行 `run()`；直接 `run()` 是当前线程里的普通方法调用，同一个 Thread 只能 `start()` 一次。",
+          "Java 8 的 `Thread.State` 有 NEW、RUNNABLE、BLOCKED、WAITING、TIMED_WAITING、TERMINATED 六种；就绪加运行是 RUNNABLE，阻塞按原因细分。",
+          "`sleep` 不释放锁，`yield` 只是提示，`join` 只让调用者等目标结束，`interrupt` 是协作式请求。",
+          "`count++` 不是原子操作；用 `synchronized` 时，所有线程必须锁同一个对象（实例方法锁 `this`，静态方法锁 Class 对象）。",
+          "`StringBuffer`、`Hashtable` 方法带同步；`StringBuilder`、`HashMap` 不保证并发安全。单线程拼接通常选 `StringBuilder`。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "该去小练习里，亲手拆几个并发事故了。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把并发判断变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星。并发题请先想“输出是否确定”，再落笔。",
+    "exercises": [
+      {
+        "id": "l20-predict",
+        "type": "predict-output",
+        "title": "预测输出：run、start 与状态",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台按顺序输出什么？请逐行写出（行末空格忽略）。",
+        "filename": "ThreadPredict.java",
+        "code": [
+          "public class ThreadPredict {",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Thread worker = new Thread(new Runnable() {",
+          "            public void run() {",
+          "                System.out.println(\"工作线程：\" + Thread.currentThread().getName());",
+          "            }",
+          "        }, \"果香员工\");",
+          "",
+          "        System.out.println(\"直接调用 run：\");",
+          "        worker.run();",
+          "        System.out.println(\"状态 A：\" + worker.getState());",
+          "",
+          "        System.out.println(\"调用 start：\");",
+          "        worker.start();",
+          "        worker.join();",
+          "        System.out.println(\"状态 B：\" + worker.getState());",
+          "    }",
+          "}"
+        ],
+        "placeholder": "按顺序逐行写出输出……",
+        "answer": [
+          "直接调用 run：",
+          "工作线程：main",
+          "状态 A：NEW",
+          "调用 start：",
+          "工作线程：果香员工",
+          "状态 B：TERMINATED"
+        ],
+        "hint": "先判断 `worker.run()` 在哪条线程执行、会不会把状态从 NEW 改掉；再看 `start()` 之后发生了什么，`join()` 又保证了什么。",
+        "insight": "`worker.run()` 是 main 线程里的普通方法调用，所以打印的线程名是 `main`；t 没有被 `start()`，状态仍是 `NEW`。随后 `worker.start()` 才真正启动新线程，名字是构造时给的“果香员工”；`join()` 等它执行完，状态才变成 `TERMINATED`。",
+        "explanation": "逐行读：`worker.run()` 在 main 中同步执行，打印“工作线程：main”；此时 `getState()` 为 `NEW`；`start()` 后新线程执行 `run()`，`Thread.currentThread()` 是“果香员工”；`join()` 返回时它已结束，状态为 `TERMINATED`。这道题同时考了 start/run 的区别与两个状态。"
+      },
+      {
+        "id": "l20-bug",
+        "type": "find-bug",
+        "title": "找 Bug：锁，每轮都是新的",
+        "xp": 15,
+        "prompt": "`LockBug.java` 能正常编译。AI 说：“我在 `sold++` 外面加了 `synchronized`，两个线程各加 10000 次，结果一定是 20000。” 实际上同步完全没有生效——请点出让互斥失效的那一行。",
+        "filename": "LockBug.java",
+        "codeLines": [
+          "public class LockBug {",
+          "    static int sold = 0;",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Runnable job = new Runnable() {",
+          "            public void run() {",
+          "                for (int i = 0; i < 10000; i++) {",
+          "                    synchronized (new Object()) {",
+          "                        sold++;",
+          "                    }",
+          "                }",
+          "            }",
+          "        };",
+          "        Thread a = new Thread(job);",
+          "        Thread b = new Thread(job);",
+          "        a.start();",
+          "        b.start();",
+          "        a.join();",
+          "        b.join();",
+          "        System.out.println(sold);",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          7
+        ],
+        "answer": "第 7 行：`synchronized (new Object())` 每轮都新建锁，线程之间没有互斥。",
+        "hint": "`synchronized` 能互斥，前提是所有线程锁同一个对象。看看括号里的对象在每一轮循环里是不是同一个。",
+        "insight": "`new Object()` 每执行一次都会产生一个新对象。两个线程、甚至同一条线程的下一轮循环，拿到的锁都不一样，所以 `sold++` 仍然可以由多条线程交错执行。",
+        "explanation": "第 7 行的 `synchronized (new Object())` 每次循环都创建一个新锁，等于没有锁。正确写法是在类里放一个共享的锁对象，例如 `static final Object LOCK = new Object();`，然后所有线程 `synchronized (LOCK)`；或者把累加放进 `static synchronized` 方法，锁变成 `LockBug.class`。注意第 7 行不是编译错误，是逻辑错误：其余各行能通过 `javac`。"
+      },
+      {
+        "id": "l20-fill",
+        "type": "fill-blank",
+        "title": "代码填空：两个窗口，20 张票",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进 5 个空位，让 `SellBlank.java` 能编译运行，两个窗口都在各自的线程中卖票，并且 20 张票被两个窗口各尝试卖出 15 次后，余票稳定为 0。",
+        "filename": "SellBlank.java",
+        "template": [
+          "public class SellBlank implements {{1}} {",
+          "    private int tickets = 20;",
+          "",
+          "    public {{2}} void sell() {",
+          "        if (tickets > 0) {",
+          "            tickets--;",
+          "        }",
+          "    }",
+          "",
+          "    public void run() {",
+          "        for (int i = 0; i < 15; i++) {",
+          "            sell();",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        SellBlank shop = new SellBlank();",
+          "        Thread a = {{3}} Thread(shop, \"窗口A\");",
+          "        Thread b = new Thread(shop, \"窗口B\");",
+          "        a.{{4}}();",
+          "        b.start();",
+          "        a.{{5}}();",
+          "        b.join();",
+          "        System.out.println(\"余票：\" + shop.tickets);",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "Runnable"
+          },
+          {
+            "id": "2",
+            "answer": "synchronized"
+          },
+          {
+            "id": "3",
+            "answer": "new"
+          },
+          {
+            "id": "4",
+            "answer": "start"
+          },
+          {
+            "id": "5",
+            "answer": "join"
+          }
+        ],
+        "bank": [
+          "run",
+          "Runnable",
+          "new",
+          "extends",
+          "start",
+          "Thread",
+          "synchronized",
+          "join"
+        ],
+        "answer": "`implements Runnable`；`public synchronized void sell()`；`new Thread(shop, \"窗口A\")`；`a.start();`；`a.join();`",
+        "hint": "类要实现任务接口才能交给 Thread；`sell()` 需要互斥；创建线程用 `new`；启动用 `start`；等它结束用 `join`。",
+        "insight": "`Runnable` 让 `SellBlank` 成为可交给 `Thread` 的任务；两个窗口共享同一个 `shop`，所以给 `sell()` 加 `synchronized` 后锁的是同一个对象，检查与扣减被串行化。`start()` 启动线程，`join()` 让 main 等两个窗口都结束再打印。",
+        "explanation": "填完后，两个线程各循环 15 次调用同一个 `shop.sell()`；`sell()` 的实例锁就是 `shop`，因此最多 20 次扣减成功，余票一定是 0。第 2 空必须是 `synchronized`，否则要么语法不通，要么难以保证互斥；若把 `a.start()` 换成 `a.run()`，任务会在 main 线程里执行，a 就没有真正启动。所以答案依次是 Runnable、synchronized、new、start、join。"
+      },
+      {
+        "id": "l20-order",
+        "type": "order-lines",
+        "title": "代码排序：让结果稳定为 20000",
+        "xp": 15,
+        "prompt": "下面 15 行被打乱了。请按可编译、且能稳定输出 20000 的顺序排列：类声明与成员在前；main 中先创建共享任务与两个线程（先 a 后 b），再启动、再等待（同样先 a 后 b），最后打印。",
+        "lines": [
+          {
+            "id": "main-head",
+            "text": "    public static void main(String[] args) throws InterruptedException {"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(sold);"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          },
+          {
+            "id": "sell-inc",
+            "text": "        sold++;"
+          },
+          {
+            "id": "start-b",
+            "text": "        b.start();"
+          },
+          {
+            "id": "worker-a",
+            "text": "        Thread a = new Thread(() -> { for (int i = 0; i < 10000; i++) sell(); });"
+          },
+          {
+            "id": "class-open",
+            "text": "public class CounterOrder {"
+          },
+          {
+            "id": "join-a",
+            "text": "        a.join();"
+          },
+          {
+            "id": "sell-close",
+            "text": "    }"
+          },
+          {
+            "id": "worker-b",
+            "text": "        Thread b = new Thread(() -> { for (int i = 0; i < 10000; i++) sell(); });"
+          },
+          {
+            "id": "field",
+            "text": "    static int sold = 0;"
+          },
+          {
+            "id": "start-a",
+            "text": "        a.start();"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "join-b",
+            "text": "        b.join();"
+          },
+          {
+            "id": "sell-head",
+            "text": "    static synchronized void sell() {"
+          }
+        ],
+        "correctOrder": [
+          "class-open",
+          "field",
+          "sell-head",
+          "sell-inc",
+          "sell-close",
+          "main-head",
+          "worker-a",
+          "worker-b",
+          "start-a",
+          "start-b",
+          "join-a",
+          "join-b",
+          "print",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "public class CounterOrder {",
+          "    static int sold = 0;",
+          "    static synchronized void sell() {",
+          "        sold++;",
+          "    }",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Thread a = new Thread(() -> { for (int i = 0; i < 10000; i++) sell(); });",
+          "        Thread b = new Thread(() -> { for (int i = 0; i < 10000; i++) sell(); });",
+          "        a.start();",
+          "        b.start();",
+          "        a.join();",
+          "        b.join();",
+          "        System.out.println(sold);",
+          "    }",
+          "}"
+        ],
+        "hint": "`static synchronized` 的 `sell()` 属于类，两个线程都能安全调用；线程要先 `start()` 才会跑，`join()` 要放在打印之前，才能保证看到最终结果。",
+        "insight": "先有类和静态成员，再有 main。main 里 lambda 是共享任务；两个线程拿到同一个任务后按 a、b 顺序启动，再按 a、b 顺序 join。`join` 全部返回后 `sold` 已是最终值，打印一定得到 20000。",
+        "explanation": "完整顺序是：类声明 → `sold` 字段 → `sell()` → main → lambda 任务 → 线程 a、b → start → join → 打印 → 闭合 main 与类。`static synchronized` 保护 `sold++`，`join` 保证打印发生在两个线程都结束之后，因此输出稳定为 20000；若先打印再 join，就可能打印出更小的值。"
+      },
+      {
+        "id": "l20-why",
+        "type": "short-answer",
+        "title": "解释为什么：join 为什么修不好丢计数？",
+        "xp": 15,
+        "prompt": "两个线程各把 `count` 加 10000 次，main 在启动它们后执行 `a.join(); b.join();` 再打印 `count`。AI 说：“我已经等两个线程都结束了，所以 `count` 一定是 20000。” 请解释：为什么 `join()` 不可修复计数丢失？应该怎么改？（把它当成一段代码审查意见来写。）",
+        "placeholder": "试着用“因为……；join 只……；要修复应该……”的句式。",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 `count++` 不是原子操作：它是读—改—写三步，两个线程可能读到同一个旧值，造成丢失更新",
+            "hint": "一条 `count++` 在字节码/执行层面分几步？"
+          },
+          {
+            "id": "r2",
+            "label": "指出 `join()` 只让调用它的线程等待目标线程结束，没有提供互斥，不可阻止 `count++` 在执行期间交错",
+            "hint": "`join()` 让谁等谁？它是在阻止并发，还是只在等结束？"
+          },
+          {
+            "id": "r3",
+            "label": "给出正确修法：所有线程对共享的 `count` 使用同一把锁（共享对象上的 `synchronized` 方法，或同一个 `LOCK` 的同步块；static 字段用 `static synchronized` / Class 对象锁）",
+            "hint": "如果两个线程各用各的对象，`synchronized` 方法锁的是不是同一个对象？"
+          }
+        ],
+        "referenceAnswer": "`count++` 由读取、加 1、写回三步组成，不是原子操作；两个线程可能同时读到旧值，写回时丢失一次更新。`join()` 只是让调用它的线程等待目标线程结束，没有提供互斥，也不阻止两个线程在运行期间交错执行，所以结果仍可能小于 20000 且不确定。修复要让所有线程对同一个共享计数器使用同一把锁：例如把 `increment()` 写成共享 Counter 对象上的 `synchronized` 方法，或所有线程都 `synchronized (LOCK)`；如果共享的是 static 字段而线程各有各的对象，应使用 `static synchronized` 或锁 `Counter.class`。",
+        "answer": "`count++` 不是原子操作，两个线程可能读到同一个旧值而丢失更新；`join()` 只是让调用者等待线程结束，没有提供互斥。应让所有线程用同一把锁保护 `count++`（如共享对象上的 `synchronized` 方法或同一个 `LOCK` 同步块）。",
+        "hint": "先想 `count++` 由哪几步组成；再想 `join()` 让谁等谁、等到的保证是什么；最后给出“同一把锁”的修法。",
+        "insight": "`count++` 是读—改—写三步，不是原子操作；两个线程可能读到同一个旧值，写回时丢一次加 1。`join()` 只是让调用它的线程等到目标线程结束，不阻止两个目标线程在运行期间交错执行，因此不可当锁用。修复要让所有线程对同一共享计数器使用同一把锁（或使用 AtomicInteger 等原子工具，补充）。",
+        "explanation": "好的审查意见要区分两件事：一是 `count++` 的原子性（为什么丢），二是 `join()` 的作用范围（为什么救不了）。`join()` 保证的是“两个线程结束之后 main 才继续”，这是结束顺序，不是执行期间的互斥。要修复，可把 `increment()` 写成共享对象上的实例 `synchronized` 方法（两个线程调用同一个对象），或所有线程在同一个 `LOCK` 对象上同步；如果共享的是 static count 而线程各用各的对象，则要改成 `static synchronized` 或锁 `ClassName.class`。补充：`AtomicInteger.incrementAndGet()` 也能解决，但本关不考。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的“线程安全”，真的安全吗？",
+    "intro": "AI 交来一段双线程计数程序，声称已经用 synchronized 保护好了。请打开审查员模式：先找共享变量，再找每一条线程实际拿到的锁。",
+    "exercise": {
+      "id": "l20-ai",
+      "type": "multi-choice",
+      "title": "营业额统计事故：同步方法就安全了吗？",
+      "xp": 20,
+      "aiClaim": "我给 `add()` 加了 `synchronized`，所以不管几个线程、几个实例，`count` 的输出都保证是 20000。",
+      "filename": "CounterAi.java",
+      "prompt": "AI 说它已经加了 synchronized，输出保证 20000。逐行审查后，下面哪些判断是正确的？请选出所有正确项。",
+      "code": [
+        "public class CounterAi {",
+        "    static int count = 0;",
+        "",
+        "    public static void main(String[] args) throws InterruptedException {",
+        "        Thread a = new Thread(new CounterAi().task(), \"A\");",
+        "        Thread b = new Thread(new CounterAi().task(), \"B\");",
+        "        a.start();",
+        "        b.start();",
+        "        a.join();",
+        "        b.join();",
+        "        System.out.println(count);",
+        "    }",
+        "",
+        "    private Runnable task() {",
+        "        return new Runnable() {",
+        "            public void run() {",
+        "                for (int i = 0; i < 10000; i++) {",
+        "                    add();",
+        "                }",
+        "            }",
+        "        };",
+        "    }",
+        "",
+        "    private synchronized void add() {",
+        "        count++;",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`count` 是 `static` 字段，被两个线程共享；`add()` 却是实例同步方法，两把锁分别是各自的 `this`。线程之间没有互斥，`count++` 仍可能丢失更新。"
+        },
+        {
+          "id": "B",
+          "label": "输出不一定是 20000：`count++` 的读—改—写可能交错，结果可能小于 20000，偶尔也可能碰巧是 20000；`join()` 只等线程结束，不会修复这个竞态。"
+        },
+        {
+          "id": "C",
+          "label": "`join()` 会把 `count` 锁住，所以在 `join()` 返回前，两个线程不可能同时执行 `count++`。"
+        },
+        {
+          "id": "D",
+          "label": "两个线程各自 `new CounterAi()`，所以 static 的 `count` 也各有一份、互不影响，最终会打印 20000。"
+        },
+        {
+          "id": "E",
+          "label": "只要把 `a.start()` 和 `b.start()` 的先后顺序对调，`count` 的结果就会稳定为 20000。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。",
+      "hint": "先找共享变量：`count` 是不是 static？再找锁：两个线程调用 `add()` 时，`this` 是同一个对象吗？最后想想 `count++` 是不是一步完成的。",
+      "insight": "两个线程通过 `new CounterAi().task()` 各拿到一个 CounterAi 实例和对应的任务；任务里的 `add()` 是实例同步方法，锁是各自那个 CounterAi 实例（this），因此锁不同。`count` 是 static，两个线程都在改同一份。`count++` 由读取、加 1、写回组成，没有互斥就会丢失更新；最终结果难以保证为 20000。join 只是等待，start 顺序也不构成互斥。",
+      "explanation": "正确项是 A、B。A 指出锁的对象不同：实例同步方法锁 this，两个实例就是两把锁，而 static count 共享，所以存在竞态。B 描述了后果：结果不确定，可能小于 20000，偶尔也是 20000。C 把 join 当成锁，错误；D 把 static 字段当成实例字段，错误；E 改变启动顺序不可建立互斥，错误。修法：把 add() 改成 static synchronized（锁 CounterAi.class），或让两个线程共享同一个 CounterAi 实例调用 add()。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "零点大促：最后三道门",
+    "intro": "大促零点，两个直播间同时开卖。AI 的代码“看起来能跑”，但上线前还有三道门：中断、顺序与选型。三道门全过，才能让并发程序安全上线。",
+    "steps": [
+      {
+        "id": "l20-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：按下中断键之后",
+        "xp": 15,
+        "prompt": "大促值守时，线程 t 正在 `run()` 里执行 `Thread.sleep(5000)`，并已用 try-catch 捕获 `InterruptedException`。此时 main 调用 `t.interrupt()`。下面哪项描述最准确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "t 会立刻进入 TERMINATED，sleep 不再继续，catch 块也不会执行。"
+          },
+          {
+            "id": "B",
+            "label": "t 的 sleep 会抛出 InterruptedException（同时清除中断标志）；t 离开 TIMED_WAITING，是否结束、如何结束由 catch 之后的代码决定。"
+          },
+          {
+            "id": "C",
+            "label": "`interrupt()` 只对正在运行的线程有效；sleep 中的 t 不会被影响，仍会睡满 5 秒。"
+          },
+          {
+            "id": "D",
+            "label": "`interrupt()` 会让 sleep 正常返回而不抛异常，t 继续执行 sleep 后面的一行。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。",
+        "hint": "interrupt 是“请求”还是“命令”？回想 sleep 被中断时的异常与标志位的处理。",
+        "insight": "`interrupt()` 不会强行终止线程。t 若在 sleep 中，会收到 InterruptedException，中断标志被清除；t 离开 TIMED_WAITING 后执行 catch 及后续代码。若 catch 后继续循环，t 不会结束；若 catch 后 break 或 return，run() 结束才进入 TERMINATED。",
+        "explanation": "A 把 interrupt 当成强制终止；C 与事实相反，sleep、wait、join 都是可中断等待；D 错在 sleep 被中断时抛 InterruptedException，而不是正常返回。B 正确。记住：sleep 抛异常并清除标志；要结束线程，得让 run() 返回或抛出未捕获异常。"
+      },
+      {
+        "id": "l20-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把并发计数程序排回原样",
+        "xp": 15,
+        "prompt": "AI 把一段两线程计数的 `SafeOrder.java` 打乱了。请按可编译且输出稳定为 20000 的顺序还原：类声明 → 静态字段与 `add()` → main → 任务 → 两个线程 → 启动 → 等待 → 打印 → 闭合。同一对里先 a 后 b，最后关闭 main 与类。",
+        "lines": [
+          {
+            "id": "print",
+            "text": "        System.out.println(count);"
+          },
+          {
+            "id": "thread-b",
+            "text": "        Thread b = new Thread(job);"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          },
+          {
+            "id": "join-a",
+            "text": "        a.join();"
+          },
+          {
+            "id": "field",
+            "text": "    static int count = 0;"
+          },
+          {
+            "id": "start-b",
+            "text": "        b.start();"
+          },
+          {
+            "id": "main-head",
+            "text": "    public static void main(String[] args) throws InterruptedException {"
+          },
+          {
+            "id": "add",
+            "text": "    static synchronized void add() { count++; }"
+          },
+          {
+            "id": "job",
+            "text": "        Runnable job = () -> { for (int i = 0; i < 10000; i++) add(); };"
+          },
+          {
+            "id": "class-open",
+            "text": "public class SafeOrder {"
+          },
+          {
+            "id": "thread-a",
+            "text": "        Thread a = new Thread(job);"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "start-a",
+            "text": "        a.start();"
+          },
+          {
+            "id": "join-b",
+            "text": "        b.join();"
+          }
+        ],
+        "correctOrder": [
+          "class-open",
+          "field",
+          "add",
+          "main-head",
+          "job",
+          "thread-a",
+          "thread-b",
+          "start-a",
+          "start-b",
+          "join-a",
+          "join-b",
+          "print",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "public class SafeOrder {",
+          "    static int count = 0;",
+          "    static synchronized void add() { count++; }",
+          "    public static void main(String[] args) throws InterruptedException {",
+          "        Runnable job = () -> { for (int i = 0; i < 10000; i++) add(); };",
+          "        Thread a = new Thread(job);",
+          "        Thread b = new Thread(job);",
+          "        a.start();",
+          "        b.start();",
+          "        a.join();",
+          "        b.join();",
+          "        System.out.println(count);",
+          "    }",
+          "}"
+        ],
+        "hint": "字段和方法都是类的成员，放在 main 前面；任务先建好，再交给两个线程。启动用 start，等待用 join，打印必须放在两个 join 之后。",
+        "insight": "`add()` 是 `static synchronized`，锁为 `SafeOrder.class`，两个线程共用；`job` 是共享的 Runnable，两个线程都调用 add() 各加 10000 次。按 a 再 b 的顺序启动并等待，两个 join 返回后 count 已是 20000，打印一定稳定。",
+        "explanation": "完整顺序：类声明 → 静态字段 → add() → main → 创建 job → 创建线程 a、b → 启动 a、b → 等待 a、b → 打印 → 结束 main 与类。`synchronized` 保证 count++ 不丢，`join` 保证打印发生在两个线程都结束之后，因此输出稳定为 20000；若先打印再 join，就可能打印出更小的值。"
+      },
+      {
+        "id": "l20-boss-3",
+        "type": "multi-choice",
+        "title": "第三道门：复盘会上的六条结论",
+        "xp": 10,
+        "prompt": "大促复盘会上，大家总结出 6 条结论。请选出所有正确的选项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`StringBuffer` 的方法带同步；若只在单线程中频繁拼接字符串，通常选 `StringBuilder` 更合适。"
+          },
+          {
+            "id": "B",
+            "label": "`Hashtable` 不允许 `null` 键和 `null` 值；`HashMap` 允许一个 `null` 键和多个 `null` 值，但 `HashMap` 不是线程安全的。"
+          },
+          {
+            "id": "C",
+            "label": "保护同一个共享变量时，所有线程必须使用同一把锁；例如共享的 static 计数器可以用 `static synchronized` 方法保护，或都 `synchronized (Counter.class)`。"
+          },
+          {
+            "id": "D",
+            "label": "两个线程分别调用两个不同实例的 `synchronized` 实例方法时，仍然互斥，因为它们锁的都是 `this`。"
+          },
+          {
+            "id": "E",
+            "label": "线程在 `synchronized` 块中调用 `Thread.sleep(1000)` 时，会释放已持有的锁，其他线程可以进入同一个同步块。"
+          },
+          {
+            "id": "F",
+            "label": "`Thread.yield()` 能保证当前线程让出 CPU；`setPriority(10)` 能保证高优先级线程先执行完。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C"
+        ],
+        "answer": "A、B、C。",
+        "hint": "逐条找关键词：锁对象是谁、线程安全是否有条件、sleep 与 yield 有没有硬保证。",
+        "insight": "A：StringBuffer 同步，StringBuilder 在单线程更快。B：Hashtable 的键值均不可为 null，HashMap 不是线程安全的。C：同一共享资源必须同一把锁，static synchronized 锁的是 Class 对象。D：不同实例的 this 不同，两把锁互不排斥。E：sleep 不释放锁，wait 才释放（补充）。F：yield 与优先级都只是调度提示。",
+        "explanation": "正确选项 A、B、C。D 混淆了实例锁与类锁：实例同步方法锁的是调用它的那个对象，两个实例各锁各的。E 把 sleep 当成 wait；持有锁的线程 sleep 时其他线程仍进不了同一个同步块。F 把调度提示当成保证，yield 可能被忽略，优先级也未必被平台采纳。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 多线程",
+    "intro": "如果你已经熟悉线程的启动、状态与同步，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 20 关学习。",
+    "exercises": [
+      {
+        "id": "l20-place-1",
+        "type": "single-choice",
+        "title": "run 之后的状态",
+        "xp": 0,
+        "prompt": "下面程序在 Java 8 下的输出是什么？",
+        "filename": "PlaceOne.java",
+        "code": [
+          "public class PlaceOne {",
+          "    public static void main(String[] args) {",
+          "        Thread t = new Thread(new Runnable() {",
+          "            public void run() {",
+          "                System.out.println(\"worker\");",
+          "            }",
+          "        }, \"worker\");",
+          "        t.run();",
+          "        System.out.println(t.getState());",
+          "        t.start();",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`worker`、`NEW`、`worker`，各占一行。"
+          },
+          {
+            "id": "B",
+            "label": "`worker`、`RUNNABLE`、`worker`，各占一行。"
+          },
+          {
+            "id": "C",
+            "label": "只会输出一次 `worker`，然后 `NEW`。"
+          },
+          {
+            "id": "D",
+            "label": "只输出 `NEW`，因为 `run()` 不会执行任务。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "先判断 `t.run()` 在哪条线程里执行、会不会改变状态；再看 `t.start()` 之后新生成了什么输出。",
+        "insight": "`t.run()` 是 main 线程里的普通方法调用，打印 `worker`，但 t 从未 `start()`，状态仍是 `NEW`。接着打印状态。然后 `t.start()` 启动新线程执行 `run()`，再打印一次 `worker`；JVM 会等非守护线程（默认创建的线程）结束再退出，所以第二次输出不会丢。",
+        "explanation": "关键在顺序：`t.run()` 同步执行 → 打印 `worker`；`getState()` 得到 `NEW`；`t.start()` 之后新线程再打印 `worker`。因此 A 正确。B 错在状态；C、D 错在 run() 会正常执行，且 start() 仍会启动线程。"
+      },
+      {
+        "id": "l20-place-2",
+        "type": "single-choice",
+        "title": "join 等的是谁？",
+        "xp": 0,
+        "prompt": "线程 a、b 已启动，main 随后执行 `a.join(); b.join();`（无超时）。下列哪项描述正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "main 依次调用 a.join() 与 b.join()：若 a、b 还在运行，它就在 WAITING 中等待；a、b 之间不会因此获得互斥，其他无关线程也不受影响。"
+          },
+          {
+            "id": "B",
+            "label": "a 会等待 b 结束之后，main 才继续执行。"
+          },
+          {
+            "id": "C",
+            "label": "所有线程（包括无关的线程 c）都必须等 a、b 结束，才能继续运行。"
+          },
+          {
+            "id": "D",
+            "label": "main 只等待 a 一段固定时间；若 a 还没结束，join 会抛 InterruptedException。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "问自己：`join` 是哪个线程在调用？无超时的 `join()` 会让调用者进入 Thread.State 的哪一个状态？",
+        "insight": "`a.join()` 是 main 发出的等待请求，等的是 a；随后 `b.join()` 再等 b。无超时 join 内部是不限时等待，main 的状态是 WAITING。它不建立锁互斥，也不命令其他线程停下。join 只有在等待线程被中断时才抛 InterruptedException，不是超时自动抛。",
+        "explanation": "A 正确：join 的等待关系只发生在调用者与目标线程之间，无超时 join 用不限时等待，调用者处于 WAITING。B 把等待方向说反；C 把范围扩大到所有线程，错误；D 中无参 join 没有超时，只有带毫秒参数的 join(millis) 才会超时返回，而且超时也不抛 InterruptedException。"
+      },
+      {
+        "id": "l20-place-3",
+        "type": "single-choice",
+        "title": "锁的对象是谁？",
+        "xp": 0,
+        "prompt": "关于 `synchronized` 锁住的对象，下列哪项正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "实例同步方法锁 `this`；静态同步方法锁该类的 `Class` 对象；同步块锁括号里那个对象。不同锁对象之间不会互相互斥。"
+          },
+          {
+            "id": "B",
+            "label": "所有 `synchronized` 成员方法都锁同一个 `Class` 对象，所以 static 与非 static 的同步方法也互斥。"
+          },
+          {
+            "id": "C",
+            "label": "不同实例的实例同步方法仍然互斥，因为它们锁的都是 `this`。"
+          },
+          {
+            "id": "D",
+            "label": "同步块 `synchronized (new Object()) { ... }` 会让所有线程在该块上互斥。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "分别回想实例方法、静态方法、同步块的锁对象；再想一想“不同实例的 this”和“每次 new 的对象”是不是同一个。",
+        "insight": "实例同步方法的锁是调用它的对象；静态同步方法的锁是该类的 Class 对象；同步块锁括号里的引用所指对象。只有同一个锁对象才会让线程互相阻塞；不同实例的 this、每次新建的 Object 都不是同一把锁。",
+        "explanation": "A 正确。B 把实例锁与类锁混为一谈；C 中不同实例的 this 是两个对象，各锁各的；D 每次执行 `new Object()` 都生成新锁，线程拿到的不是同一个对象，不可互斥。所以选 A。"
+      }
+    ]
+  }
+}

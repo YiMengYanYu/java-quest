@@ -1,0 +1,1452 @@
+{
+  "schemaVersion": 1,
+  "id": 15,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第四章",
+  "title": "抽象类与接口",
+  "headline": "只规定“能做什么”，把“怎么做”留给后来者。",
+  "intro": "接口里能写方法体吗？抽象类能否有构造方法？final 到底锁住了什么？这一关用 Java 8 的真实规则，把两种抽象分清，再用它们给小铺写一份更清楚的设计。",
+  "minutes": 40,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "mint",
+  "objectives": [
+    {
+      "icon": "diamond",
+      "title": "说清抽象类",
+      "text": "抽象方法、抽象类、具体子类与抽象子类各自承担什么；抽象类可以有 0 个抽象方法。"
+    },
+    {
+      "icon": "layers",
+      "title": "掌握接口成员",
+      "text": "Java 8 的抽象方法、default、static 方法，以及隐式 public static final 字段。"
+    },
+    {
+      "icon": "shield-check",
+      "title": "用对 final",
+      "text": "final 类不可继承、方法不可重写、引用不可改指向；final 引用不等于不可变对象。"
+    },
+    {
+      "icon": "bot",
+      "title": "审查 AI 的接口设计",
+      "text": "识别“接口完全抽象”“实现类必须实现所有方法”“final 引用等于对象不可变”等错误。"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 的支付接口，为什么一编译就红？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺准备同时接入微信支付和余额支付。AI 很快写好了一个“通用支付接口”，并保证：接口就是完全抽象的类，方法体写进去也没问题，反正 Java 8 都能编译。"
+      },
+      {
+        "type": "code",
+        "filename": "GiftShop.java",
+        "language": "java",
+        "code": [
+          "public class GiftShop {",
+          "    public static void main(String[] args) {",
+          "        Payable pay = new WechatPay();",
+          "        pay.pay(68);",
+          "    }",
+          "}",
+          "",
+          "interface Payable {",
+          "    void pay(int amount) {",
+          "        System.out.println(\"支付 \" + amount + \" 元\");",
+          "    }",
+          "}",
+          "",
+          "class WechatPay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        System.out.println(\"微信支付：\" + amount + \" 元\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 的解释听上去很顺：`Payable` 是一个接口，接口里的方法当然可以直接写实现；`WechatPay` 用 `@Override` 重写了它，应该没问题。"
+      },
+      {
+        "type": "paragraph",
+        "text": "可你把它交给 `javac`，它会在 `void pay(int amount) {` 这一行停下来。为什么？接口究竟能否写方法体？`abstract` 和 `final` 又各管什么？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "javac 的第一反应",
+        "text": "`javac` 的报错会指出接口的抽象方法不可有方法体（JDK 8 会提示接口抽象方法不允许带方法体）。就算换成 Java 21，普通接口抽象方法也不可直接带方法体；要带实现，必须显式写 `default`（或 `static`）。这一关会教你判断：方法体应放在抽象类里、放进接口的 `default` 方法，还是根本不该出现在接口里。"
+      },
+      {
+        "type": "quote",
+        "text": "抽象不是“没写完”，而是把“必须由子类补上的部分”和“可以共享的部分”分开。",
+        "source": "—— 第 15 关的学习线索"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关的路线也不长，五步走完："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接口为什么编译失败"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "abstract、final、interface"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "找出真正的编译错误"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "设计一个能上线的契约"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关以 Java 8 为准：接口的 `default` 与 `static` 方法从 Java 8 开始支持；接口的 `private` 方法从 Java 9 开始支持，Java 8 编译不过。接口里的 `main` 在 Java 8 可以启动，但不作为常规写法。本关必答题都按 Java 8 口径作答。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先把 AI 那句“接口当然可以直接写方法体”放在一边。我们从 `abstract` 开始，把两种抽象拆开。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "抽象类与接口：两种抽象，各有边界",
+    "subtitle": "从 abstract 到 final，再到 Java 8 的 default 与 static，一次把规则和版本理清。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. abstract 类与方法：只规定，不实例化",
+        "anchor": "abstract"
+      },
+      {
+        "type": "paragraph",
+        "text": "当一组类共享字段和部分实现，但有些行为要等具体子类决定时，用**抽象类**。`abstract` 可以修饰类，也可以修饰方法。先记住四条规则："
+      },
+      {
+        "type": "list",
+        "items": [
+          "`abstract class Crop { ... }`：抽象类，不可直接 `new` 出对象；",
+          "`abstract void grow();`：抽象方法，只有声明、以分号结尾，没有方法体；",
+          "含抽象方法的类必须声明为 `abstract`；具体子类必须实现所有继承到的抽象方法，否则这个子类也得声明为 `abstract`；",
+          "抽象类可以有 0 个抽象方法，也可以有字段、构造方法、具体方法、`static` 方法，甚至 `main`。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：抽象方法只属于抽象类？",
+        "text": "不。Java 8 的接口也可以声明抽象方法（隐式 `public abstract`）；含抽象方法的**类**才必须声明为 `abstract`。反过来，抽象类可以一个抽象方法都没有。判断时看“方法声明在哪、类是否具体”，不要背一句绝对化结论。"
+      },
+      {
+        "type": "code",
+        "filename": "AbstractDemo.java",
+        "language": "java",
+        "code": [
+          "public class AbstractDemo {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        crop.grow();",
+          "        crop.water();",
+          "    }",
+          "}",
+          "",
+          "abstract class Crop {",
+          "    private String name;",
+          "",
+          "    Crop(String name) {",
+          "        this.name = name;",
+          "    }",
+          "",
+          "    abstract void grow();",
+          "",
+          "    void water() {",
+          "        System.out.println(name + \"浇水\");",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    AppleTree() {",
+          "        super(\"苹果树\");",
+          "    }",
+          "",
+          "    @Override",
+          "    void grow() {",
+          "        System.out.println(\"苹果树结果\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · AbstractDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 AbstractDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java AbstractDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "苹果树结果",
+              "苹果树浇水"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "抽象类不可被直接 `new`，但它可以有构造方法——它供子类通过 `super(...)` 初始化父类字段。`Crop crop = new AppleTree();` 仍然可以发生：你实例化的是具体子类 `AppleTree`，只是用父类引用接住它，这就是上一关的多态。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "abstract 的禁用组合",
+        "badge": "补充",
+        "text": "抽象方法要由子类重写来实现：`private` 方法不被继承，`static` 方法只隐藏不重写，`final` 方法直接禁止重写，所以这三个修饰符都不可和 `abstract` 一起用于方法。`abstract` 类也不可被 `final` 修饰——抽象类必须被继承才能使用。构造方法也不可声明为 `abstract`。"
+      },
+      {
+        "type": "heading",
+        "text": "2. final：锁住继承、重写与引用",
+        "anchor": "final"
+      },
+      {
+        "type": "paragraph",
+        "text": "`final` 的意思因作用对象不同而不同，但都围绕“不可再改”。下面四种用法要分清："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "修饰对象",
+          "final 的含义",
+          "例子与注意点"
+        ],
+        "rows": [
+          [
+            "类",
+            "不可被继承（没有子类）",
+            "`final class String`；不可写 `class MyString extends String`"
+          ],
+          [
+            "方法",
+            "不可被子类重写",
+            "父类的 `final void audit()` 只能被继承调用；`final` 与 `abstract` 不可同时修饰方法"
+          ],
+          [
+            "字段 / 局部变量",
+            "只能被赋值一次",
+            "`final int MIN = 1;`；blank final 字段可在构造方法或初始化块中赋值一次（补充）"
+          ],
+          [
+            "引用变量",
+            "不可再指向另一个对象，但对象内部的可变状态仍可变",
+            "`final List<String> list = new ArrayList<String>(); list.add(\"苹果\");` 合法；`list = ...;` 编译失败"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "FinalDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.List;",
+          "",
+          "public class FinalDemo {",
+          "    public static void main(String[] args) {",
+          "        final List<String> basket = new ArrayList<String>();",
+          "        basket.add(\"苹果\");",
+          "        basket.add(\"梨\");",
+          "        System.out.println(basket.size());",
+          "        // basket = new ArrayList<String>(); // 取消注释会编译失败：final 引用不可改指向",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · FinalDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 FinalDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java FinalDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：final 类不是“必须被继承”",
+        "text": "原笔记对 `final` 类的双重否定容易读成“必须被继承”。正确是：**final 类不可被继承，final 方法不可被重写，final 变量只能赋值一次**。`final` 引用只是不可改指向，不等于它指向的对象不可变。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "final 与 abstract 能一起用吗？",
+        "badge": "补充",
+        "text": "不可。`final abstract class` 和 `final abstract` 方法都会被编译器判错：一个要求“必须被继承或实现”，另一个要求“不可被继承或重写”。但抽象类里可以有**具体的** final 方法，只是不可有 abstract final 方法。"
+      },
+      {
+        "type": "heading",
+        "text": "3. interface 与 implements：能力契约与 Java 8 成员表",
+        "anchor": "interface"
+      },
+      {
+        "type": "paragraph",
+        "text": "接口描述“具备什么能力”，不规定“必须怎样实现”。类用 `implements` 实现接口；接口不可直接 `new`，也没有构造方法。Java 8 让接口从“只能声明”变成“可以有选择地提供实现”，下面这张成员表要按版本记："
+      },
+      {
+        "type": "anatomy",
+        "title": "Java 8 接口成员逐项认领",
+        "items": [
+          {
+            "token": "void pay(int amount);",
+            "label": "抽象方法（隐式 public abstract）",
+            "desc": "没有方法体；实现类必须用 public 方法实现它。"
+          },
+          {
+            "token": "int MIN_AMOUNT = 1;",
+            "label": "字段（隐式 public static final）",
+            "desc": "接口字段是共享常量，必须初始化；不可用来保存每个对象的实例状态。"
+          },
+          {
+            "token": "default void receipt(int amount)",
+            "label": "默认方法（Java 8+）",
+            "desc": "带方法体，实现类可以继承，也可以重写；它是接口演化时提供默认实现的工具。"
+          },
+          {
+            "token": "static void slogan()",
+            "label": "静态方法（Java 8+）",
+            "desc": "属于接口本身，通过 接口名.方法() 调用；不被实现类继承，也不会被重写。"
+          },
+          {
+            "token": "private void helper()",
+            "label": "私有方法（Java 9+，补充）",
+            "desc": "供接口自己的 default/static 方法复用；Java 8 不支持，写了会编译失败。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "常见实现规则也要一起记："
+      },
+      {
+        "type": "list",
+        "items": [
+          "具体实现类必须实现接口中的所有**抽象**方法；`default` 方法可以继承，也可以重写；`static` 方法不属于实现类继承的成员。",
+          "实现接口方法时，访问权限必须写成 `public`，不可比接口的 `public` 更窄；",
+          "一个类可以 `implements` 多个接口；接口可以 `extends` 多个接口；抽象类可以 `extends` 一个类并 `implements` 多个接口。",
+          "如果实现类也是 `abstract`，它可以暂不实现某些抽象方法，交给具体子类。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "看一个完整的支付示例。注意 `Payable.slogan()` 和 `Payable.MIN_AMOUNT` 都通过接口名访问；`receipt` 是默认方法，`WechatPay` 直接继承，`BalancePay` 则重写了它。"
+      },
+      {
+        "type": "code",
+        "filename": "PayableDemo.java",
+        "language": "java",
+        "code": [
+          "public class PayableDemo {",
+          "    public static void main(String[] args) {",
+          "        Payable.slogan();",
+          "        Payable[] payables = { new WechatPay(), new BalancePay() };",
+          "        for (Payable payable : payables) {",
+          "            payable.pay(68);",
+          "        }",
+          "        System.out.println(\"最低支付：\" + Payable.MIN_AMOUNT);",
+          "    }",
+          "}",
+          "",
+          "interface Payable {",
+          "    int MIN_AMOUNT = 1;",
+          "",
+          "    void pay(int amount);",
+          "",
+          "    default void receipt(int amount) {",
+          "        System.out.println(\"收款 \" + amount + \" 元\");",
+          "    }",
+          "",
+          "    static void slogan() {",
+          "        System.out.println(\"果香小铺，只收好果子钱\");",
+          "    }",
+          "}",
+          "",
+          "class WechatPay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        receipt(amount);",
+          "        System.out.println(\"微信支付：\" + amount + \" 元\");",
+          "    }",
+          "}",
+          "",
+          "class BalancePay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        receipt(amount);",
+          "        System.out.println(\"余额支付：\" + amount + \" 元\");",
+          "    }",
+          "",
+          "    @Override",
+          "    public void receipt(int amount) {",
+          "        System.out.println(\"余额支付凭证：\" + amount + \" 元\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · PayableDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 PayableDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java PayableDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "果香小铺，只收好果子钱",
+              "收款 68 元",
+              "微信支付：68 元",
+              "余额支付凭证：68 元",
+              "余额支付：68 元",
+              "最低支付：1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "接口 static 方法不会被实现类继承",
+        "badge": "补充",
+        "text": "`Payable.slogan()` 可以调用；写成 `wechatPay.slogan()` 或 `WechatPay.slogan()` 都不行。`static` 方法属于声明它的接口，不参与重写，也不通过实现类继承。需要工具方法时，记得用接口名调用。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：接口不是“完全抽象”",
+        "text": "Java 8 起，接口可以有 `default` 方法与 `static` 方法体；Java 9 起还可以有 `private` 方法体（补充，不属 Java 8）。接口仍然不可保存每个实例的状态、没有构造方法、不可直接 `new`，但这三点与“所有方法都没有方法体”不是一回事。"
+      },
+      {
+        "type": "heading",
+        "text": "4. default 方法冲突：必须自己裁决",
+        "anchor": "default-conflict"
+      },
+      {
+        "type": "paragraph",
+        "text": "`default` 方法让接口可以带实现，也带来了冲突：如果一个类实现的两个接口有同签名的 `default` 方法，编译器不会替它猜。此时实现类必须重写这个方法，并可以用 `接口名.super.方法名()` 明确调用某一个版本。"
+      },
+      {
+        "type": "code",
+        "filename": "DiamondDemo.java",
+        "language": "java",
+        "code": [
+          "public class DiamondDemo {",
+          "    public static void main(String[] args) {",
+          "        Ostrich bird = new Ostrich();",
+          "        bird.run();",
+          "    }",
+          "}",
+          "",
+          "interface Runner {",
+          "    default void run() {",
+          "        System.out.println(\"用两条腿跑\");",
+          "    }",
+          "}",
+          "",
+          "interface Flyer {",
+          "    default void run() {",
+          "        System.out.println(\"展开翅膀飞\");",
+          "    }",
+          "}",
+          "",
+          "class Ostrich implements Runner, Flyer {",
+          "    @Override",
+          "    public void run() {",
+          "        Runner.super.run();",
+          "        System.out.println(\"但鸵鸟选择跑\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · DiamondDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 DiamondDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java DiamondDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "用两条腿跑",
+              "但鸵鸟选择跑"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "default 冲突的两条规则",
+        "badge": "补充",
+        "text": "① 两个父接口提供同签名 `default` 方法时，实现类必须重写；可以用 `接口名.super.方法名()` 选择其中一个，`super.方法名()` 找的是父类，不是接口默认方法。② 父类优先：如果父类已有一个同名的**具体**方法，它优先于接口的 `default` 方法，不需要实现类再裁决。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 接口多态与 main：两个容易过时的说法",
+        "anchor": "interface-more"
+      },
+      {
+        "type": "paragraph",
+        "text": "接口也可以参与多态：`Payable p = new WechatPay(); p.pay(68);` 调用的是实现类的 `pay`；接口里的 `default` 方法也可以被调用、被重写。把接口作为参数或数组元素，调用方只依赖契约，这就是“面向接口编程”。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "接口的 main：Java 8 可以启动",
+        "badge": "补充 · 版本",
+        "text": "“接口没有 main、不可运行”已经过时：接口可以声明 `public static void main(String[] args)`，Java 8 下用 `java 接口名` 可以启动（见下面示例）。这只是版本事实，不要把 `main` 放进接口当作常规设计。接口仍然不可直接 `new`，也没有构造方法。"
+      },
+      {
+        "type": "code",
+        "filename": "InterfaceMain.java",
+        "language": "java",
+        "code": [
+          "public interface InterfaceMain {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"接口里的 main 也能启动\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · InterfaceMain",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 InterfaceMain.java"
+          },
+          {
+            "kind": "command",
+            "text": "java InterfaceMain"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "接口里的 main 也能启动"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "新增方法一定破坏实现类？",
+        "badge": "补充",
+        "text": "新增**抽象方法**会迫使已有实现类补上实现；新增 `default` 方法通常可以直接继承，不必修改已有实现类；新增 `static` 方法只属于接口本身，不会进入实现类。若实现类自己已有同签名的方法，它会优先于接口的 `default` 方法。但新增 default 若与另一个接口的 default 冲突，实现类仍需处理，接口演进时要评估签名。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 抽象类 vs 接口：一张表看清区别与选型",
+        "anchor": "compare"
+      },
+      {
+        "type": "paragraph",
+        "text": "现在把两者放在同一张表里。注意表头写明 **Java 8 口径**，因为 Java 8 之后接口成员有变化："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比项",
+          "抽象类（Java 8）",
+          "接口（Java 8）"
+        ],
+        "rows": [
+          [
+            "定位",
+            "`is-a`：共享身份、状态与部分实现，可作模板方法骨架",
+            "`can-do`：约定一组能力，让不相关的类都能提供"
+          ],
+          [
+            "实例化",
+            "不可直接 `new`；由具体子类实例化",
+            "不可直接 `new`；没有构造方法，由实现类实例化"
+          ],
+          [
+            "字段",
+            "可有实例字段、静态字段，访问修饰符灵活",
+            "字段隐式 `public static final`，必须初始化；没有实例字段"
+          ],
+          [
+            "构造方法",
+            "有，供子类用 `super(...)` 调用",
+            "没有"
+          ],
+          [
+            "方法成员",
+            "抽象方法 + 具体方法 + 静态方法；抽象方法可用 `public`、`protected` 或默认权限（不可 `private`）",
+            "Java 8：抽象方法（隐式 `public abstract`）+ `default` 方法 + `static` 方法；Java 9+ 才可有 `private` 方法（补充）"
+          ],
+          [
+            "继承 / 实现关系",
+            "类只能 `extends` 一个类；抽象类可 `extends` 一个类并 `implements` 多个接口",
+            "类可 `implements` 多个接口；接口可 `extends` 多个接口；接口不可 `extends` 类"
+          ],
+          [
+            "设计场景",
+            "共享状态、公共构造流程、模板方法、需要 `protected` 成员",
+            "能力契约、多实现、解耦、可替换的实现"
+          ],
+          [
+            "典型误解",
+            "“抽象类必须至少有一个抽象方法”——错，可以是 0 个",
+            "“接口完全抽象、没有方法体”——过时，Java 8 起有 default/static 方法体"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "选型可以先问三句话：① 这些类是不是同一种东西、需要共享每个实例各自的状态或公共流程？是，优先抽象类。② 多个彼此无关的类只需要共同能力，或需要多实现、方便替换？是，优先接口。③ 既有共同骨架又有能力契约？可以组合：接口定义契约，抽象类提供骨架，具体类补完细节。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "选型不是站队",
+        "badge": "补充",
+        "text": "别用“接口一定更快或更慢”这种过时说法做依据；现代 JVM 会对虚调用做去虚化、内联等优化。看需求：`is-a` 与共享状态偏向抽象类，`can-do` 与多实现偏向接口。两者常常配合使用，而不是互相替代。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 常见的六个坑",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "paragraph",
+        "text": "下面这些误区，旧笔记和 AI 代码里都很常见。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "square-code",
+            "title": "在接口里给普通方法写方法体",
+            "text": "在接口里写普通方法 `void pay() { }`，编译器会提示接口的抽象方法不允许带方法体。",
+            "fix": "要么声明成抽象方法 `void pay();`，把实现交给类；要么显式写 `default void pay() { }`（Java 8+），或者写成 `static` 工具方法。"
+          },
+          {
+            "icon": "shield",
+            "title": "把 final 当成“必须继承 / 内容不可变”",
+            "text": "final 类不可继承、final 方法不可重写；final 引用只是不可改指向，对象内部仍可能可变。",
+            "fix": "看修饰对象下结论；用 `final List` 时仍可 `add`，但不可重新赋值引用。"
+          },
+          {
+            "icon": "layers",
+            "title": "以为实现接口 = 实现所有方法",
+            "text": "只需实现所有抽象方法；default 方法可继承也可重写；static 方法不属于实现类继承的成员。",
+            "fix": "先分清成员种类，再判断“必须实现”的范围；抽象实现类还可以暂不实现。"
+          },
+          {
+            "icon": "diamond",
+            "title": "在接口里保存实例状态",
+            "text": "接口字段隐式 `public static final`，必须初始化，所有实现类共享同一份常量，不可保存每个对象各自的数据。",
+            "fix": "需要实例字段和构造方法时，用抽象类或普通类。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "把 abstract 与 final 叠在一起",
+            "text": "`final abstract class` 或 `final abstract` 方法会编译失败；抽象方法也不可是 private/static。",
+            "fix": "抽象方法交给子类实现，最终方法留给可以共享的实现；两者不要互相要求矛盾的行为。"
+          },
+          {
+            "icon": "list-ordered",
+            "title": "以为接口新增方法一定破坏实现类",
+            "text": "新增抽象方法会要求实现类补代码；新增 default 方法通常可直接继承，新增 static 方法只属于接口本身。",
+            "fix": "维护接口时优先考虑 default 方法，但仍要评估签名冲突与契约变化的影响。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "8. 带走这 7 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "抽象类不可直接 `new`；含抽象方法的类必须声明 `abstract`；抽象类可以有 0 个抽象方法，也可以有字段、构造方法和具体方法。",
+          "具体子类必须实现全部抽象方法；抽象子类可以继续保留抽象方法；`abstract` 与 `final` 不可同时修饰同一个类；抽象方法也不可是 `private`、`static` 或 `final`。",
+          "`final` 类不可被继承，`final` 方法不可被重写，`final` 变量只能赋值一次；`final` 引用不等于对象不可变。",
+          "接口不可直接 `new`、没有构造方法；字段隐式 `public static final`，抽象方法隐式 `public abstract`；实现方法必须是 `public`。",
+          "Java 8 接口有 `default` 方法与 `static` 方法：default 可继承、可重写、可被接口引用调用；static 只能用接口名调用，不被实现类继承。",
+          "两个接口的 default 冲突时，实现类必须重写，并用 `接口名.super.方法名()` 选择版本；接口新增 default 方法通常无需修改已有实现类，新增抽象方法才会强制补实现。",
+          "选型：共享状态与公共流程 → 抽象类；能力契约与多实现 → 接口；两者可以组合使用。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "下一关，当世界不按剧本走，异常会登场。不过先在小练习里，把接口的成员表和对 final 的直觉练熟。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把两种抽象变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都先给提示、再给思路、最后展示答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l15-predict",
+        "type": "predict-output",
+        "title": "预测输出：default 方法的继承与重写",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出 5 行输出（行末空格可忽略）。",
+        "filename": "PayOutput.java",
+        "code": [
+          "public class PayOutput {",
+          "    public static void main(String[] args) {",
+          "        Payable[] payables = { new WechatPay(), new BalancePay() };",
+          "        for (Payable payable : payables) {",
+          "            payable.pay(50);",
+          "        }",
+          "        Payable.slogan();",
+          "    }",
+          "}",
+          "",
+          "interface Payable {",
+          "    int MIN = 1;",
+          "",
+          "    void pay(int amount);",
+          "",
+          "    default void printReceipt(int amount) {",
+          "        System.out.println(\"凭证：\" + amount + \" 元\");",
+          "    }",
+          "",
+          "    static void slogan() {",
+          "        System.out.println(\"果香小铺\");",
+          "    }",
+          "}",
+          "",
+          "class WechatPay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        printReceipt(amount);",
+          "        System.out.println(\"微信支付：\" + amount + \" 元\");",
+          "    }",
+          "}",
+          "",
+          "class BalancePay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        printReceipt(amount);",
+          "        System.out.println(\"余额支付：\" + amount + \" 元\");",
+          "    }",
+          "",
+          "    @Override",
+          "    public void printReceipt(int amount) {",
+          "        System.out.println(\"余额凭证：\" + amount + \" 元\");",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行写出输出……",
+        "answer": [
+          "凭证：50 元",
+          "微信支付：50 元",
+          "余额凭证：50 元",
+          "余额支付：50 元",
+          "果香小铺"
+        ],
+        "hint": "`printReceipt` 是接口的 `default` 方法：`WechatPay` 没有重写，直接继承；`BalancePay` 重写了它。`Payable.slogan()` 是接口的 `static` 方法。",
+        "insight": "第一个对象是 `WechatPay`，`pay(50)` 里调用继承来的 `printReceipt`，输出“凭证：50 元”，再输出“微信支付：50 元”；第二个对象是 `BalancePay`，它重写了 `printReceipt`，输出“余额凭证：50 元”，再输出“余额支付：50 元”；最后 `Payable.slogan()` 输出“果香小铺”。",
+        "explanation": "默认方法也是实例方法：通过接口引用调用时，按对象实际类型决定是否执行重写版本。`MIN` 常量没有被使用，`static slogan` 只能通过接口名调用，因此输出顺序如前。"
+      },
+      {
+        "id": "l15-bug",
+        "type": "find-bug",
+        "title": "找 Bug：抽象类不可被 new",
+        "xp": 15,
+        "prompt": "`CropTest.java` 难以通过编译。请点出导致编译失败的那一行。",
+        "filename": "CropTest.java",
+        "codeLines": [
+          "public class CropTest {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new Crop();",
+          "        crop.grow();",
+          "    }",
+          "}",
+          "",
+          "abstract class Crop {",
+          "    abstract void grow();",
+          "}"
+        ],
+        "correctLines": [
+          3
+        ],
+        "answer": "第 3 行：`Crop` 是抽象类，不可用 `new Crop()` 创建实例。",
+        "hint": "先看 `Crop` 的声明里有没有 `abstract`，再看它后面的抽象方法 `grow()` 有没有方法体。",
+        "insight": "`Crop` 被声明为 `abstract`，并且 `grow()` 没有方法体，是抽象方法。抽象类不可直接实例化；第 3 行的 `new Crop()` 会让编译器报错。",
+        "explanation": "应改为先定义一个具体子类，例如让 `AppleTree` 继承 `Crop` 并实现 `grow()`，再写 `Crop crop = new AppleTree();`。`crop.grow()` 调用抽象方法本身没有问题；错误只在 `new Crop()` 这一行。"
+      },
+      {
+        "id": "l15-fill",
+        "type": "fill-blank",
+        "title": "代码填空：补全抽象类的骨架",
+        "xp": 15,
+        "prompt": "从词库里选词填空，补齐 `FillAbstract.java`。填完后程序应能编译运行，并输出“苹果树结果”。",
+        "filename": "FillAbstract.java",
+        "template": [
+          "public class FillAbstract {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        crop.grow();",
+          "    }",
+          "}",
+          "",
+          "abstract class Crop {",
+          "    {{1}} void grow();",
+          "}",
+          "",
+          "class AppleTree {{2}} Crop {",
+          "    @Override",
+          "    void grow() {",
+          "        System.out.{{3}}(\"苹果树结果\");",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "abstract"
+          },
+          {
+            "id": "2",
+            "answer": "extends"
+          },
+          {
+            "id": "3",
+            "answer": "println"
+          }
+        ],
+        "bank": [
+          "abstract",
+          "extends",
+          "println",
+          "implements",
+          "final",
+          "static"
+        ],
+        "answer": "`abstract`；`extends`；`println`。",
+        "hint": "`Crop` 里的 `grow()` 没有方法体，需要哪个修饰符？`AppleTree` 继承 `Crop` 用哪个关键字？最后一行要输出并换行，用哪个方法？",
+        "insight": "`Crop` 是抽象类，`grow()` 只有声明没有方法体，所以空 1 填 `abstract`；具体子类 `AppleTree` 继承 `Crop`，空 2 填 `extends`；`grow()` 里输出“苹果树结果”并换行，空 3 填 `println`。",
+        "explanation": "填好后：`abstract class Crop` 声明抽象类，`abstract void grow();` 声明抽象方法，`class AppleTree extends Crop` 提供具体实现。`implements` 用于实现接口，`final` 会与 `abstract` 冲突，`static` 抽象方法不合法，都不可填在这里。"
+      },
+      {
+        "id": "l15-order",
+        "type": "order-lines",
+        "title": "代码排序：两个默认方法，听谁的？",
+        "xp": 15,
+        "prompt": "下面 15 行代码被打乱了。请排成能编译、输出“走两步”和“鸭子先走再游”的 `OrderDuck.java`。",
+        "lines": [
+          {
+            "id": "duck-print",
+            "text": "        System.out.println(\"鸭子先走再游\");"
+          },
+          {
+            "id": "swimmer",
+            "text": "interface Swimmer { default void move() { System.out.println(\"游两下\"); } }"
+          },
+          {
+            "id": "main-head",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "duck-close",
+            "text": "} // Duck 结束"
+          },
+          {
+            "id": "walker-super",
+            "text": "        Walker.super.move();"
+          },
+          {
+            "id": "order-head",
+            "text": "public class OrderDuck {"
+          },
+          {
+            "id": "override",
+            "text": "    @Override"
+          },
+          {
+            "id": "call-move",
+            "text": "        duck.move();"
+          },
+          {
+            "id": "duck-head",
+            "text": "class Duck implements Walker, Swimmer {"
+          },
+          {
+            "id": "order-close",
+            "text": "} // OrderDuck 结束"
+          },
+          {
+            "id": "walker",
+            "text": "interface Walker { default void move() { System.out.println(\"走两步\"); } }"
+          },
+          {
+            "id": "main-close",
+            "text": "    } // main 结束"
+          },
+          {
+            "id": "new-duck",
+            "text": "        Duck duck = new Duck();"
+          },
+          {
+            "id": "duck-move-close",
+            "text": "    } // move 方法结束"
+          },
+          {
+            "id": "duck-move-head",
+            "text": "    public void move() {"
+          }
+        ],
+        "correctOrder": [
+          "order-head",
+          "main-head",
+          "new-duck",
+          "call-move",
+          "main-close",
+          "order-close",
+          "walker",
+          "swimmer",
+          "duck-head",
+          "override",
+          "duck-move-head",
+          "walker-super",
+          "duck-print",
+          "duck-move-close",
+          "duck-close"
+        ],
+        "answer": [
+          "public class OrderDuck {",
+          "    public static void main(String[] args) {",
+          "        Duck duck = new Duck();",
+          "        duck.move();",
+          "    } // main 结束",
+          "} // OrderDuck 结束",
+          "interface Walker { default void move() { System.out.println(\"走两步\"); } }",
+          "interface Swimmer { default void move() { System.out.println(\"游两下\"); } }",
+          "class Duck implements Walker, Swimmer {",
+          "    @Override",
+          "    public void move() {",
+          "        Walker.super.move();",
+          "        System.out.println(\"鸭子先走再游\");",
+          "    } // move 方法结束",
+          "} // Duck 结束"
+        ],
+        "hint": "`Duck` 同时实现 `Walker` 和 `Swimmer`，两个接口都有同签名的 `default move()`。实现类必须重写 `move()`，并在里面用 `Walker.super.move()` 指定要哪一个版本。两行以 `    }` 开头的结束行都带注释，注意区分。",
+        "insight": "先声明主类与 `main`，在主类里创建 `Duck` 并调用 `move()`。随后声明两个接口（都带 `default move()`）和实现类 `Duck`。`Duck.move()` 先调用 `Walker.super.move()` 输出“走两步”，再输出“鸭子先走再游”。",
+        "explanation": "两个父接口的 `default` 方法同名同参，编译器不会自动选择，所以 `Duck` 必须重写；`Walker.super.move()` 指向 `Walker` 的默认实现。若删掉 `Duck` 的 `move()`，这段代码会编译失败，而不是随意选一个“游两下”。"
+      },
+      {
+        "id": "l15-why",
+        "type": "short-answer",
+        "title": "解释为什么：接口有 default 了，就等于抽象类吗？",
+        "xp": 15,
+        "prompt": "有同学说：“Java 8 的接口已经有 default 方法了，所以接口就是抽象类，两者可以随便选。”请指出这句话的问题，并从状态、构造方法、继承或实现关系、选型四个角度说明抽象类与接口的差别。",
+        "placeholder": "试着分点写：状态与构造方法、继承与实现、怎么选……",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出接口仍不可保存每个实例各自的状态：字段隐式 public static final，且没有构造方法；抽象类可以有实例字段和构造方法",
+            "hint": "接口里能声明 int balance; 这样的实例字段吗？"
+          },
+          {
+            "id": "r2",
+            "label": "指出类只能继承一个抽象类，但可以实现多个接口；接口之间还可以用 extends 继承多个接口",
+            "hint": "“单继承、多实现”分别指什么？"
+          },
+          {
+            "id": "r3",
+            "label": "给出选型依据：共享状态、公共流程或模板方法用抽象类；能力契约、多实现、解耦用接口；两者可以组合",
+            "hint": "“is-a”和“can-do”分别更适合谁？"
+          }
+        ],
+        "referenceAnswer": "Java 8 的 default 方法只让接口可以提供默认实现，并没有让接口变成抽象类。接口的字段隐式是 public static final，不可保存每个实例各自的状态，也没有构造方法；抽象类可以有实例字段、构造方法和普通的具体方法。一个类只能继承一个抽象类，但可以实现多个接口，接口之间还能多继承。因此，需要共享状态和公共流程时选抽象类，只是约定能力、需要多实现和解耦时选接口；两者也可以配合使用。",
+        "answer": "default 方法只让接口能带默认实现，并没有改变接口没有实例字段、没有构造方法的特点；类只能继承一个抽象类但可以实现多个接口。共享状态与公共流程选抽象类，能力契约与多实现选接口，两者可以组合。",
+        "hint": "先问接口能否保存每个对象不同的数据；再想一个类能继承几个类、实现几个接口；最后给出各自适合的场景。",
+        "insight": "default 方法只补充了“默认实现”，没有改变接口的字段规则（隐式 public static final）、没有构造方法、也不可多继承类。接口的价值在能力契约与多实现；抽象类的价值在共享状态、构造流程与部分实现。选型要看需求，不是看谁“更高级”。",
+        "explanation": "只背“接口完全抽象”已经过时（Java 8 起有 default/static 方法体，Java 9 起还允许 private 方法体，但那是补充版本知识）；同样，“接口就是抽象类”也不对：接口没有实例字段和构造方法，类只能继承一个类但可实现多个接口。实际设计里常用接口定义能做什么，用抽象类复用共同的状态与流程，再由具体类补完细节。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次 AI 交来一个“通用支付接口”，并保证它已经按 Java 8 检查过。代码里有两处会让 javac 当场失败，另外还藏着几条关于接口的旧观念。请把审查员模式打开，逐条判断。",
+    "exercise": {
+      "id": "l15-ai",
+      "type": "multi-choice",
+      "title": "支付接口事故调查",
+      "xp": 20,
+      "aiClaim": "我用 Java 8 检查过：接口字段有默认值，省略初值也行；实现类的方法权限跟接口一样默认就行。这段代码可以直接编译。",
+      "filename": "AiShop.java",
+      "prompt": "AI 的代码能直接编译吗？下面哪些判断是**正确**的？选出所有正确项。",
+      "code": [
+        "public class AiShop {",
+        "    public static void main(String[] args) {",
+        "        Payable pay = new WechatPay();",
+        "        pay.pay(68);",
+        "        pay.refund(68);",
+        "    }",
+        "}",
+        "",
+        "interface Payable {",
+        "    double RATE;",
+        "",
+        "    void pay(int amount);",
+        "",
+        "    default void refund(int amount) {",
+        "        System.out.println(\"退款 \" + amount + \" 元\");",
+        "    }",
+        "",
+        "    static void close() {",
+        "        System.out.println(\"关闭支付通道\");",
+        "    }",
+        "}",
+        "",
+        "class WechatPay implements Payable {",
+        "    @Override",
+        "    void pay(int amount) {",
+        "        System.out.println(\"微信支付 \" + amount + \" 元\");",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`double RATE;` 会让编译失败：接口字段隐式是 `public static final`，必须在声明时初始化。"
+        },
+        {
+          "id": "B",
+          "label": "`WechatPay` 的 `pay` 方法会让编译失败：接口方法隐式 `public`，实现时不可用默认访问权限，必须写 `public void pay(int amount)`。"
+        },
+        {
+          "id": "C",
+          "label": "`default void refund` 会让编译失败：Java 8 的接口不允许带方法体的方法。"
+        },
+        {
+          "id": "D",
+          "label": "`static void close` 在 Java 8 合法，只能通过 `Payable.close()` 调用；Java 8 的接口还可以声明 `public static void main` 并用 `java 接口名` 启动。"
+        },
+        {
+          "id": "E",
+          "label": "`pay.refund(68)` 会让编译失败：接口引用不可调用 `default` 方法。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B",
+        "D"
+      ],
+      "answer": "A、B、D。",
+      "hint": "先按“接口成员有哪些、各自要满足什么条件”检查字段和方法；再区分 default 方法可被实现类继承，以及 static 方法只能通过接口名调用。",
+      "insight": "接口字段隐式 `public static final`，必须初始化，A 对；接口的抽象方法隐式 `public`，实现类不可降低访问权限，B 对；Java 8 支持 `default` 与 `static` 方法，`default` 可被实现类继承并用接口引用调用，所以 C、E 错；`static` 属于接口本身，`Payable.close()` 可调用，D 对（接口的 `main` 也是 Java 8 可启动的补充事实）。",
+      "explanation": "这份代码在 Java 8 下会因两处编译失败：`double RATE;` 缺少初始化，`WechatPay.pay` 的访问权限比接口方法更窄。`default refund` 合法，`pay.refund(68)` 也可以调用继承来的默认方法；`static close` 合法但不属于实现类继承。修正方式：给 `RATE` 一个初值（例如 `double RATE = 0.006;`），并把 `pay` 改成 `public`。补充：Java 8 起接口还能声明 `public static void main` 并用 `java 接口名` 启动；Java 9 起接口还支持 `private` 方法（本关必答按 Java 8 口径）。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "给果香小铺签一份上线契约",
+    "intro": "接口要定契约，抽象类要扛共享逻辑，final 要守住不可改的边界。三道门分别考：final 引用到底锁住了什么、抽象类与接口怎样配合、以及抽象类/接口/final 的规则有没有记反。全部通过，本关通关。",
+    "steps": [
+      {
+        "id": "l15-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：final 到底锁住了什么？",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下的结果是什么？",
+        "filename": "FinalBoss.java",
+        "code": [
+          "public class FinalBoss {",
+          "    public static void main(String[] args) {",
+          "        final Basket basket = new Basket();",
+          "        basket.add(\"苹果\");",
+          "        System.out.println(basket.size());",
+          "    }",
+          "}",
+          "",
+          "class Basket {",
+          "    private int count;",
+          "",
+          "    void add(String fruit) {",
+          "        count++;",
+          "    }",
+          "",
+          "    int size() {",
+          "        return count;",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "输出 0：`final` 把 `basket` 对象中的字段也冻结了。"
+          },
+          {
+            "id": "B",
+            "label": "输出 1：`final` 只禁止 `basket` 改指向另一个对象，并不禁止调用方法修改对象内容。"
+          },
+          {
+            "id": "C",
+            "label": "编译失败：`final` 变量不可调用方法。"
+          },
+          {
+            "id": "D",
+            "label": "编译失败：`basket.add(\"苹果\")` 试图修改 `final` 变量。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。输出 1。",
+        "hint": "先分清 `final` 修饰的是 `basket` 这个引用，还是 `Basket` 对象里的 `count` 字段。`final` 锁的是引用本身，不是它指向的对象内容。",
+        "insight": "`final Basket basket = new Basket();` 之后，不可再写 `basket = new Basket();`，但 `basket.add(\"苹果\")` 是合法调用；`add` 方法把对象里的 `count` 从 0 改成 1，`size()` 返回 1。",
+        "explanation": "A 错在把 final 引用等同于对象不可变；C、D 都误以为 final 变量不可调用方法或修改对象状态。final 只禁止引用再次赋值。若在代码末尾取消注释 `basket = new Basket();`，才会编译失败。"
+      },
+      {
+        "id": "l15-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把抽象类与接口的配合排好",
+        "xp": 15,
+        "prompt": "下面 15 行代码被打乱了。请排成能编译、输出“果农摘苹果”和“休息一下”的 `BossOrder.java`。",
+        "lines": [
+          {
+            "id": "rest-decl",
+            "text": "    default void rest() { System.out.println(\"休息一下\"); }"
+          },
+          {
+            "id": "picker-head",
+            "text": "class ApplePicker extends OrchardWorker {"
+          },
+          {
+            "id": "boss-close",
+            "text": "} // BossOrder 结束"
+          },
+          {
+            "id": "work-decl",
+            "text": "    void work();"
+          },
+          {
+            "id": "create-worker",
+            "text": "        Worker worker = new ApplePicker();"
+          },
+          {
+            "id": "orchard",
+            "text": "abstract class OrchardWorker implements Worker { String name = \"果农\"; }"
+          },
+          {
+            "id": "call-rest",
+            "text": "        worker.rest();"
+          },
+          {
+            "id": "iface-close",
+            "text": "} // Worker 结束"
+          },
+          {
+            "id": "boss-head",
+            "text": "public class BossOrder {"
+          },
+          {
+            "id": "work-impl",
+            "text": "    @Override public void work() { System.out.println(name + \"摘苹果\"); }"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "call-work",
+            "text": "        worker.work();"
+          },
+          {
+            "id": "picker-close",
+            "text": "} // ApplePicker 结束"
+          },
+          {
+            "id": "iface-head",
+            "text": "interface Worker {"
+          },
+          {
+            "id": "main-head",
+            "text": "    public static void main(String[] args) {"
+          }
+        ],
+        "correctOrder": [
+          "boss-head",
+          "main-head",
+          "create-worker",
+          "call-work",
+          "call-rest",
+          "main-close",
+          "boss-close",
+          "iface-head",
+          "work-decl",
+          "rest-decl",
+          "iface-close",
+          "orchard",
+          "picker-head",
+          "work-impl",
+          "picker-close"
+        ],
+        "answer": [
+          "public class BossOrder {",
+          "    public static void main(String[] args) {",
+          "        Worker worker = new ApplePicker();",
+          "        worker.work();",
+          "        worker.rest();",
+          "    }",
+          "} // BossOrder 结束",
+          "interface Worker {",
+          "    void work();",
+          "    default void rest() { System.out.println(\"休息一下\"); }",
+          "} // Worker 结束",
+          "abstract class OrchardWorker implements Worker { String name = \"果农\"; }",
+          "class ApplePicker extends OrchardWorker {",
+          "    @Override public void work() { System.out.println(name + \"摘苹果\"); }",
+          "} // ApplePicker 结束"
+        ],
+        "hint": "先排主类和 `main`：创建 `Worker` 引用指向 `ApplePicker`，依次调用 `work()` 和 `rest()`。再声明接口 `Worker`（含抽象 `work` 与 default `rest`），接着是抽象类 `OrchardWorker`（实现接口但不实现 `work`），最后是具体类 `ApplePicker`。",
+        "insight": "`worker` 的引用类型是 `Worker`，实际对象是 `ApplePicker`。`work()` 由 `ApplePicker` 实现并输出“果农摘苹果”（`name` 继承自 `OrchardWorker`）；`rest()` 没有重写，执行 `Worker` 的 `default` 方法，输出“休息一下”。",
+        "explanation": "抽象类 `OrchardWorker` 可以只实现接口的一部分而暂不实现 `work()`，具体子类 `ApplePicker` 才必须补上。若把 `OrchardWorker` 改成具体类（去掉 abstract），它就必须实现 `work()`，否则编译失败。"
+      },
+      {
+        "id": "l15-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法正确？",
+        "xp": 10,
+        "prompt": "关于 Java 8 的抽象类、接口与 final，选出所有正确的说法。",
+        "options": [
+          {
+            "id": "A",
+            "label": "含抽象方法的类必须声明为 `abstract`；但抽象类可以一个抽象方法都没有。"
+          },
+          {
+            "id": "B",
+            "label": "具体子类必须实现父类中所有抽象方法；如果子类也声明为 `abstract`，可以继续不实现。"
+          },
+          {
+            "id": "C",
+            "label": "接口字段隐式是 `public static final`，接口中的抽象方法隐式是 `public abstract`。"
+          },
+          {
+            "id": "D",
+            "label": "`final` 类不可被继承，`final` 方法不可被重写；`abstract` 和 `final` 可以一起修饰同一个类。"
+          },
+          {
+            "id": "E",
+            "label": "Java 8 接口的 `static` 方法可以通过实现类对象调用，并像实例方法一样被重写。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C"
+        ],
+        "answer": "A、B、C。",
+        "hint": "逐条检查：抽象类与抽象方法的声明规则；具体子类与抽象子类；接口字段和抽象方法的隐式修饰符；`final` 与 `abstract` 是否矛盾；接口 `static` 方法属于谁。",
+        "insight": "A、B 对：有抽象方法的类必须抽象，但抽象类可以没有抽象方法；具体子类要实现全部抽象方法，抽象子类可继续保留。C 对：这是接口成员的隐式规则。D 错：`abstract` 与 `final` 语义相反，不可同时修饰同一个类或抽象方法。E 错：接口的 `static` 方法不属于实现类继承的成员，只能通过接口名调用，也没有“重写”。",
+        "explanation": "D 中 `final` 类不可继承，而 `abstract` 类必须被继承才能使用，两者不可同时修饰一个类；同理 `final abstract` 方法也不允许。E 中实现类对象难以继承接口的 `static` 方法，`Payable.close()` 这样的接口名调用才是正确形式。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 抽象类与接口",
+    "intro": "如果你已经了解抽象类、接口与 final，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 15 关学习。",
+    "exercises": [
+      {
+        "id": "l15-place-1",
+        "type": "single-choice",
+        "title": "接口的三种方法",
+        "xp": 0,
+        "prompt": "关于下面程序，哪一项说法正确？",
+        "filename": "PlaceInterface.java",
+        "code": [
+          "public class PlaceInterface {",
+          "    public static void main(String[] args) {",
+          "        Worker worker = new ApplePicker();",
+          "        worker.work();",
+          "        worker.rest();",
+          "        worker.help();",
+          "    }",
+          "}",
+          "",
+          "interface Worker {",
+          "    void work();",
+          "",
+          "    default void rest() {",
+          "        System.out.println(\"休息\");",
+          "    }",
+          "",
+          "    static void help() {",
+          "        System.out.println(\"帮助\");",
+          "    }",
+          "}",
+          "",
+          "class ApplePicker implements Worker {",
+          "    @Override",
+          "    public void work() {",
+          "        System.out.println(\"摘苹果\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "程序正常输出三行：`摘苹果`、`休息`、`帮助`。"
+          },
+          {
+            "id": "B",
+            "label": "`worker.help()` 编译失败：接口的 `static` 方法不被实现类继承，应写成 `Worker.help()`。"
+          },
+          {
+            "id": "C",
+            "label": "`worker.rest()` 编译失败，因为 `default` 方法必须由实现类重写。"
+          },
+          {
+            "id": "D",
+            "label": "`ApplePicker` 必须重写 `rest()`，否则程序难以编译。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。`worker.help()` 编译失败，应写成 `Worker.help()`。",
+        "hint": "分别看接口的三种方法：`work()` 是抽象方法、`rest()` 是 `default` 方法、`help()` 是 `static` 方法。哪个只能通过接口名调用？",
+        "insight": "`worker.work()` 分派到 `ApplePicker` 的实现；`worker.rest()` 继承接口的 `default` 方法，可以调用；`worker.help()` 不行，因为接口的 `static` 方法不进入实现类的继承成员，编译器会报错。改成 `Worker.help()` 才能输出“帮助”。",
+        "explanation": "A 错在最后一行难以编译；C、D 错在 `default` 方法可以被继承，实现类不强制重写。`static` 接口方法属于接口本身，只能通过 `Worker.help()` 调用。"
+      },
+      {
+        "id": "l15-place-2",
+        "type": "single-choice",
+        "title": "final 与 abstract 的边界",
+        "xp": 0,
+        "prompt": "关于 final 与抽象类，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`final` 引用一旦指向一个对象，对象的字段也就不可再修改。"
+          },
+          {
+            "id": "B",
+            "label": "`final` 修饰的方法可以在子类中重写，只要加上 `@Override`。"
+          },
+          {
+            "id": "C",
+            "label": "`final` 类不可被继承，`final` 方法不可被重写，`final` 变量只能赋值一次；`final` 与 `abstract` 不可同时修饰同一个类或方法。"
+          },
+          {
+            "id": "D",
+            "label": "抽象类至少要有一个抽象方法，否则不可声明为 `abstract`。"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。",
+        "hint": "final 限制的是继承、重写和再次赋值；第 4 个选项混淆了抽象类与抽象方法。",
+        "insight": "final 类无子类、final 方法不可重写、final 变量只赋值一次；final 引用指向的对象仍可能可变。抽象类可以有 0 个抽象方法。final 与 abstract 语义冲突，不可同时用于同一个类或抽象方法。",
+        "explanation": "A 把 final 引用等同于不可变对象；B 与 final 方法不可重写冲突；D 与“抽象类可以有 0 个抽象方法”冲突。C 正确。"
+      },
+      {
+        "id": "l15-place-3",
+        "type": "single-choice",
+        "title": "怎么选：状态、流程还是能力？",
+        "xp": 0,
+        "prompt": "果香小铺要让微信、支付宝、余额三种支付方式都能被结算流程统一调用，同时 `WechatPay` 类需要保存每个账户各自的余额和交易记录。下面哪种设计思路最合理？",
+        "options": [
+          {
+            "id": "A",
+            "label": "只定义一个接口，把余额和交易记录也放进接口字段里，让每个实现类各自保存一份状态。"
+          },
+          {
+            "id": "B",
+            "label": "用接口 `Payable` 约定支付能力，让各实现类提供自己的 `pay`；如果几种支付还需要共享账户状态或公共流程，再用抽象类承载这部分骨架。"
+          },
+          {
+            "id": "C",
+            "label": "因为 Java 8 的接口已经有 `default` 方法，所以接口就是抽象类，两者可以随意互换。"
+          },
+          {
+            "id": "D",
+            "label": "只写抽象类 `Payable`，这样三种支付方式都只能继承它，难以再用接口扩展其他能力也没关系。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。用接口约定支付能力，用抽象类承载共享状态或公共流程。",
+        "hint": "先分清“共同能力”和“共同状态、共同流程”：接口适合约定能力并支持多实现；需要每个对象各自的状态、构造过程和公共代码时，用抽象类更合适。",
+        "insight": "结算流程只依赖“能支付”这一能力，接口最合适，且三类支付可以各自实现其他接口。接口字段隐式 public static final，不可保存每个账户各自的余额；要共享实例状态或公共流程，用抽象类或普通类承载。两者可以组合：接口定义契约，抽象类提供骨架。",
+        "explanation": "A 错在接口字段是共享常量，不是实例状态；C 错在接口没有实例字段和构造方法，也不等同于抽象类；D 错在抽象类只能单继承，且把能力契约强塞进类层级会限制扩展。B 是正确的职责划分。"
+      }
+    ]
+  }
+}

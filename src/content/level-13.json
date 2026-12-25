@@ -1,0 +1,1604 @@
+{
+  "schemaVersion": 1,
+  "id": 13,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第二章",
+  "title": "继承",
+  "headline": "站在父类的肩膀上扩展。",
+  "intro": "继承让代码复用，也让规则变多：什么被继承、什么被隐藏、什么被重写、构造时谁先谁后。这一关把这些边界一次理清。",
+  "minutes": 40,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "amber",
+  "objectives": [
+    {
+      "icon": "network",
+      "title": "读懂继承关系",
+      "text": "extends、单继承、成员能否被继承、Object 是根"
+    },
+    {
+      "icon": "shuffle",
+      "title": "分清隐藏与重写",
+      "text": "字段看引用类型，实例方法看运行时对象"
+    },
+    {
+      "icon": "cog",
+      "title": "写对 super 与构造链",
+      "text": "super(...) / this(...) 首句规则与初始化顺序"
+    },
+    {
+      "icon": "bot",
+      "title": "审查继承代码",
+      "text": "识别父构造器调用可重写方法、equals 签名等风险"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“子类重写了属性”，控制台却打出两个「作物」",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺的果园系统要给苹果树加一个名字。AI 交来的代码拍着胸脯说：“子类重新定义了 `name`，就是重写了父类的属性，打印出来肯定是苹果树。”"
+      },
+      {
+        "type": "code",
+        "filename": "Orchard.java",
+        "language": "java",
+        "code": [
+          "class Crop {",
+          "    String name = \"作物\";",
+          "",
+          "    Crop() {",
+          "        System.out.println(\"准备土地：\" + name);",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String name = \"苹果树\";",
+          "}",
+          "",
+          "public class Orchard {",
+          "    public static void main(String[] args) {",
+          "        Crop tree = new AppleTree();",
+          "        System.out.println(tree.name);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "你运行了一下，控制台却先打印 **准备土地：作物**，再打印 **作物**。一个 `name` 都没读到「苹果树」。"
+      },
+      {
+        "type": "paragraph",
+        "text": "这里其实发生了两件事：父类构造方法先执行，那时子类的字段还没初始化；而 `tree` 的编译类型是 `Crop`，字段访问看的是引用类型。AI 把“隐藏”说成了“重写”。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "属性不是方法，别把两个词混着用",
+        "text": "子类重新声明同名字段叫**字段隐藏**，访问结果看引用的编译类型；子类重写同名同参的实例方法才叫**方法重写**，调用结果看运行时对象。这一关会把两者拆开讲。"
+      },
+      {
+        "type": "quote",
+        "text": "继承让你复用父类的代码，但不会替你改写已经定下的规则。",
+        "source": "—— 本关的起点"
+      },
+      {
+        "type": "paragraph",
+        "text": "按照下面的路线，把继承的规则一层层走通："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住“属性重写”的误会"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "继承、重写、super、Object"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "继承与 Object 契约的隐患"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "守好果园继承体系"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "版本",
+        "text": "本关用 **Java 8** 验证。`@Override`、协变返回类型、`Object` 的 `equals/hashCode/toString/getClass/clone` 都在这个版本里；`Objects.equals`、`Objects.hash` 也可用（Java 7+）。接口的 `default` 方法、`record`、`sealed` 等不在本关范围，后续关卡或更高版本再讲。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "继承不是唯一选择",
+        "badge": "补充",
+        "text": "继承表达“is-a”（苹果树是一种作物），适合复用稳定的共同行为；如果只是想复用几行代码，组合（把对象作为字段）往往更灵活，也不会把子类和父类绑得那么紧。本关先把继承本身学对。"
+      },
+      {
+        "type": "paragraph",
+        "text": "开始之前先记住一句话：**能编译的继承代码，不一定行为正确；能运行的代码，也不一定符合契约。**"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "继承：沿着父类的规则往下走",
+    "subtitle": "复用与层次、隐藏与重写、super 与构造链、Object 契约。读短段、跑代码、记规则。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 为什么继承：复用、层次与耦合",
+        "anchor": "why"
+      },
+      {
+        "type": "paragraph",
+        "text": "当 AppleTree、PearTree 都有 `name`、`water()` 等共同行为时，可以把共同部分抽到一个父类 Crop 中，再让子类通过 `extends` 继承它。子类自动拥有父类可继承的成员，同时可以添加自己特有的属性和方法。父类又叫基类，子类又叫派生类。"
+      },
+      {
+        "type": "paragraph",
+        "text": "继承有三点要同时记住：**复用**（共同的代码只写一次）、**类型层次**（苹果树是一种作物，可以当作作物使用）、**耦合**（父类一改，所有子类都受影响）。所以，继承不是越多越好，只有确实存在“is-a”关系、并且愿意承担这份耦合时才用。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 的口号不是“write once, only once”",
+        "badge": "笔记纠错",
+        "text": "原笔记写“继承实现了 write once, only once”。Java 的通行口号是 **Write Once, Run Anywhere**（一次编写，到处运行），说的是跨平台；继承解决的是复用与层次。把这两件事分开，不要把口号安在继承头上。"
+      },
+      {
+        "type": "paragraph",
+        "text": "Java 只支持**单继承**：每个类只能有一个直接父类，但可以有多级继承（苹果树 → 果树 → 作物）。定义一个类时，如果没有显式写 `extends`，那么它直接继承 `Object`；因此所有类都直接或间接继承 `Object`。"
+      },
+      {
+        "type": "flow",
+        "title": "继承是一条向上的链",
+        "steps": [
+          {
+            "icon": "boxes",
+            "title": "Object",
+            "subtitle": "所有类的根，提供 equals / toString 等"
+          },
+          {
+            "icon": "layers",
+            "title": "Crop（作物）",
+            "subtitle": "共同的名字、浇水方法"
+          },
+          {
+            "icon": "network",
+            "title": "FruitTree extends Crop",
+            "subtitle": "果树，多一层共同的果实属性"
+          },
+          {
+            "icon": "type",
+            "title": "AppleTree extends FruitTree",
+            "subtitle": "苹果树，添加自己的品牌与采摘方式"
+          }
+        ],
+        "caption": "单继承指“直接父类只有一个”，不限制继承层次有多深；每个类都直接或间接继承 Object。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 哪些成员会被继承？",
+        "anchor": "members"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记说“子类自动继承父类的属性和方法”，需要加限定：**private 成员不继承；不同包时默认访问权限的成员不继承；构造方法不继承**。父类的静态方法可以被继承，也可以在子类中被隐藏；字段可以被隐藏；但无论是否继承，一个子类对象里都包含父类的那份私有状态，只是子类不可直接访问，要由父类自己的方法来读写。"
+      },
+      {
+        "type": "code",
+        "filename": "InheritBasics.java",
+        "language": "java",
+        "code": [
+          "class CropBase {",
+          "    private String secret = \"父类私有字段\";",
+          "",
+          "    String reveal() {",
+          "        return \"通过父类方法读取：\" + secret;",
+          "    }",
+          "",
+          "    static String family() {",
+          "        return \"CropBase\";",
+          "    }",
+          "}",
+          "",
+          "class AppleChild extends CropBase {",
+          "    static String family() {",
+          "        return \"AppleChild\";",
+          "    }",
+          "}",
+          "",
+          "public class InheritBasics {",
+          "    public static void main(String[] args) {",
+          "        AppleChild apple = new AppleChild();",
+          "        System.out.println(apple.reveal());",
+          "        System.out.println(AppleChild.family());",
+          "        System.out.println(CropBase.family());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`secret` 是 private，`AppleChild` 不可写 `apple.secret`；但 `reveal()` 是从父类继承来的方法，它仍然能读自己类里的私有字段。静态方法 `family()` 不是被重写，而是在子类中被**隐藏**：`AppleChild.family()` 与 `CropBase.family()` 各调各的。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "成员",
+          "子类能直接访问 / 继承吗",
+          "说明"
+        ],
+        "rows": [
+          [
+            "public 字段/方法",
+            "可以",
+            "无论子类是否同包"
+          ],
+          [
+            "protected 字段/方法",
+            "可以",
+            "同包可访问；不同包子类在子类代码中按规则访问"
+          ],
+          [
+            "默认（省略）字段/方法",
+            "同包可以，跨包不可以",
+            "跨包时不在子类的可访问继承范围内"
+          ],
+          [
+            "private 字段/方法",
+            "不可以",
+            "仍存在于子类对象中，由父类自己的方法访问"
+          ],
+          [
+            "构造方法",
+            "不继承",
+            "子类构造方法必须通过 super(...) 调用父类构造方法"
+          ],
+          [
+            "static 字段/方法",
+            "可以（按访问权限）",
+            "子类同签名声明时是隐藏，不是重写"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "访问权限的完整表（和第 12 关一致，跨包 protected 的细节看下面的提示）："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "修饰符",
+          "同一类",
+          "同一包",
+          "不同包的子类",
+          "不同包的非子类"
+        ],
+        "rows": [
+          [
+            "private",
+            "可以",
+            "不可以",
+            "不可以",
+            "不可以"
+          ],
+          [
+            "默认（省略）",
+            "可以",
+            "可以",
+            "不可以",
+            "不可以"
+          ],
+          [
+            "protected",
+            "可以",
+            "可以",
+            "可以（按子类引用规则）",
+            "不可以"
+          ],
+          [
+            "public",
+            "可以",
+            "可以",
+            "可以",
+            "可以"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "protected 的跨包访问，不是“拿到对象就能点”",
+        "badge": "补充",
+        "text": "不同包中的子类可以访问继承来的 protected 成员，但必须是在子类的代码里通过继承关系访问（如 `this.secret`、`super.show()`，或通过子类类型的引用）；拿一个父类类型引用去访问另一个对象的 protected 成员，仍然不可以。先记住“不同包子类可以访问自己继承来的 protected 成员”，细节学到包和 import 时再打磨。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 字段隐藏 vs 方法重写：看起来像，规则完全不同",
+        "anchor": "hide-override"
+      },
+      {
+        "type": "paragraph",
+        "text": "子类声明一个与父类同名的字段，叫**字段隐藏**（field hiding），不是重写。通过哪个类型引用访问字段，就取哪个类型里声明的字段，运行时对象不影响结果。子类重写实例方法则是**方法重写**（overriding）：调用哪个版本由运行时对象决定。"
+      },
+      {
+        "type": "code",
+        "filename": "HideVsOverride.java",
+        "language": "java",
+        "code": [
+          "class Crop {",
+          "    String name = \"作物\";",
+          "",
+          "    String info() {",
+          "        return \"Crop:\" + name;",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String name = \"苹果树\";",
+          "",
+          "    @Override",
+          "    String info() {",
+          "        return \"Apple:\" + super.info() + \"/\" + name;",
+          "    }",
+          "}",
+          "",
+          "public class HideVsOverride {",
+          "    public static void main(String[] args) {",
+          "        Crop a = new AppleTree();",
+          "        AppleTree b = new AppleTree();",
+          "        System.out.println(a.name);",
+          "        System.out.println(b.name);",
+          "        System.out.println(a.info());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`a` 的编译类型是 `Crop`，所以 `a.name` 取父类的「作物」；`b` 的类型是 `AppleTree`，取「苹果树」。`a.info()` 则调用到运行期对象 `AppleTree` 的重写版本；在它内部，`super.info()` 里访问的 `name` 仍是 `Crop` 的字段（字段看声明所在的类），后面的 `name` 才是 `AppleTree` 的字段。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "为什么会有这种设计？",
+        "text": "字段不是多态入口，子类同名字段只是各存各的；方法才承载对象的行为。也正因如此，实际项目里**不要用同名字段去“扩展”父类**，它会让两套状态同时存在、难以维护。"
+      },
+      {
+        "type": "heading",
+        "text": "4. super 与 this：访问父类、调用构造方法",
+        "anchor": "super"
+      },
+      {
+        "type": "paragraph",
+        "text": "`super` 表示当前对象的父类部分，可以用来访问父类的字段、调用父类的方法，或者在子类构造方法的第一条语句调用父类的构造方法。`this` 表示当前对象，`this(...)` 调用本类另一个构造方法。"
+      },
+      {
+        "type": "code",
+        "filename": "FruitTreeOrder.java",
+        "language": "java",
+        "code": [
+          "class Crop {",
+          "    private final String kind;",
+          "    private final int days;",
+          "",
+          "    Crop(String kind, int days) {",
+          "        this.kind = kind;",
+          "        this.days = days;",
+          "    }",
+          "",
+          "    String info() {",
+          "        return kind + \"，约 \" + days + \" 天\";",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    private final String brand;",
+          "",
+          "    AppleTree() {",
+          "        this(\"红富士\");",
+          "    }",
+          "",
+          "    AppleTree(String brand) {",
+          "        super(\"苹果树\", 120);",
+          "        this.brand = brand;",
+          "    }",
+          "",
+          "    @Override",
+          "    String info() {",
+          "        return \"【\" + brand + \"】\" + super.info();",
+          "    }",
+          "}",
+          "",
+          "public class FruitTreeOrder {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(new AppleTree().info());",
+          "        System.out.println(new AppleTree(\"嘎啦\").info());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`AppleTree()` 先用 `this(\"红富士\")` 调用本类的另一个构造方法；`AppleTree(String brand)` 再用 `super(\"苹果树\", 120)` 调用父类构造方法，把 `kind`、`days` 交给父类初始化。因为父类字段是 private，子类不可直接写 `this.kind`，但可以通过 `super.info()` 读取父类方法返回的结果。"
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "`super(...)` / `this(...)`：必须是构造方法的第一条语句，二者只能选一个。",
+          "`super.字段` / `super.方法()`：访问父类的成员，位置不限（受访问权限限制）。",
+          "在实例方法里，`this` 和 `super` 可以同时使用；在 `static` 方法里两者都不可用。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "首句规则只针对 this(...) 和 super(...)",
+        "text": "“在构造方法中只能出现在第一条语句”说的是 **this(...)** 和 **super(...)** 这两种构造方法调用；`this.brand = brand;`、`super.info()` 这样的成员访问可以放在方法体的其他位置，比如本例中 `super(\"苹果树\", 120);` 之后还有 `this.brand = brand;`。同一个构造方法里不可同时用 `this(...)` 和 `super(...)` 去调构造方法。静态方法里不可使用 `this` 或 `super`。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 构造方法链与初始化顺序",
+        "anchor": "constructor-order"
+      },
+      {
+        "type": "paragraph",
+        "text": "创建一个子类对象时，JVM 按“**先父后子**”的顺序执行：父类字段初始化 / 实例初始化块 → 父类构造方法体 → 子类字段初始化 / 实例初始化块 → 子类构造方法体。每个子类构造方法的第一条语句必然是 `super(...)`（显式写的，或编译器自动补的无参 `super()`）或 `this(...)`；通过 `this(...)` 链最终也必须落到某个 `super(...)`，直到 `Object`。"
+      },
+      {
+        "type": "code",
+        "filename": "ConstructOrder.java",
+        "language": "java",
+        "code": [
+          "class Crop {",
+          "    String label = \"作物\";",
+          "",
+          "    Crop() {",
+          "        System.out.println(\"Crop 构造：\" + label);",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String label = \"苹果树\";",
+          "",
+          "    AppleTree() {",
+          "        super();",
+          "        System.out.println(\"AppleTree 构造：\" + label);",
+          "    }",
+          "}",
+          "",
+          "public class ConstructOrder {",
+          "    public static void main(String[] args) {",
+          "        new AppleTree();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "注意 `Crop` 构造里的 `label` 是父类的字段，`AppleTree` 构造里的 `label` 是子类的字段；父类字段先初始化、父构造先执行，所以两条输出各是各的值。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "父类没有无参构造方法时",
+        "text": "如果父类只定义了有参构造方法，而子类构造方法既没有写 `super(参数)`，也没有写 `this(...)`，编译器会自动插入 `super();`，此时因为找不到父类无参构造方法而**编译失败**。解决办法：在子类构造方法第一条显式调用 `super(参数)`，或让父类补一个无参构造方法。"
+      },
+      {
+        "type": "paragraph",
+        "text": "还有一个更隐蔽的风险：父类构造方法里调用了一个可被重写的方法。看下面这段代码："
+      },
+      {
+        "type": "code",
+        "filename": "InitTrap.java",
+        "language": "java",
+        "code": [
+          "class Crop {",
+          "    Crop() {",
+          "        describe();",
+          "    }",
+          "",
+          "    void describe() {",
+          "        System.out.println(\"Crop.describe\");",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    private String brand = \"红富士\";",
+          "",
+          "    @Override",
+          "    void describe() {",
+          "        System.out.println(\"AppleTree：\" + brand);",
+          "    }",
+          "}",
+          "",
+          "public class InitTrap {",
+          "    public static void main(String[] args) {",
+          "        new AppleTree();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "输出是 `AppleTree：null`。`Crop()` 里调用 `describe()` 时，动态分派选中了子类重写的版本，但这时 `AppleTree` 的字段初始化还没执行，`brand` 还是默认值 `null`。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "父类构造方法别调用可被重写的方法",
+        "text": "这不是让你背的偏题，而是 AI 代码里的常见隐患：构造方法里只调用 `private` 或 `final` 的方法，或者把初始化逻辑设计成不依赖子类状态。看到父类构造方法里出现可重写的实例方法调用，就要多问一句：子类字段准备好了吗？"
+      },
+      {
+        "type": "heading",
+        "text": "6. 重写规则：什么时候合法，什么时候不合法",
+        "anchor": "override"
+      },
+      {
+        "type": "paragraph",
+        "text": "方法重写必须同时满足：**方法名相同、参数列表相同**（参数类型、个数、顺序都一致）；**返回类型与父方法相同或是它的子类型**（协变返回，Java 5+）；**访问权限不可比父方法更严**（可以更宽，例如 protected → public）；**不可抛出比父方法更宽的检查异常**（可以更少或更窄，运行时异常不受这条限制，但设计上要谨慎）。`static`、`private`、`final` 方法不可被重写：`static` 方法只能被隐藏，`private` 方法在子类中同名只是新方法，`final` 方法直接禁止重写。构造方法不参与重写。"
+      },
+      {
+        "type": "paragraph",
+        "text": "**补充**：在重写的方法上写 `@Override`，编译器会替你检查“真的重写了父类方法吗”。如果签名写错（比如 `equals(Apple)` 而不是 `equals(Object)`），`@Override` 会立刻报错，而不是让它悄悄变成一个重载。`final` 类不可被继承；`final` 方法不可被重写。"
+      },
+      {
+        "type": "code",
+        "filename": "OverrideRules.java",
+        "language": "java",
+        "code": [
+          "class Produce {",
+          "    protected Number price() {",
+          "        return 10;",
+          "    }",
+          "",
+          "    void print() {",
+          "        System.out.println(\"Produce\");",
+          "    }",
+          "}",
+          "",
+          "class SeasonFruit extends Produce {",
+          "    @Override",
+          "    public Integer price() {",
+          "        return 8;",
+          "    }",
+          "",
+          "    @Override",
+          "    public void print() {",
+          "        System.out.println(\"SeasonFruit\");",
+          "    }",
+          "}",
+          "",
+          "public class OverrideRules {",
+          "    public static void main(String[] args) {",
+          "        Produce p = new SeasonFruit();",
+          "        System.out.println(p.price());",
+          "        p.print();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这里 `price()` 的返回类型从 `Number` 变成它的子类 `Integer`，访问权限从 `protected` 放宽到 `public`，都是合法的重写；`@Override` 让编译器做了确认。`p` 的编译类型是 `Produce`，但实例方法 `price()`、`print()` 都分派到运行时对象 `SeasonFruit` 的版本（更完整的多态在第 14 关）。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "项目",
+          "重写时能否改变"
+        ],
+        "rows": [
+          [
+            "方法名",
+            "必须相同"
+          ],
+          [
+            "参数列表",
+            "必须相同（类型、个数、顺序）"
+          ],
+          [
+            "返回类型",
+            "相同，或是父方法返回类型的子类型（协变返回）"
+          ],
+          [
+            "访问权限",
+            "不可更严；可以相同或更宽（如 protected → public）"
+          ],
+          [
+            "检查异常",
+            "不可比父方法更宽；可以更少或更窄（补充）"
+          ],
+          [
+            "static / private / final 方法",
+            "不可重写；static 只能隐藏，final 禁止，private 不参与"
+          ],
+          [
+            "构造方法",
+            "不继承，也不可重写"
+          ],
+          [
+            "注解",
+            "建议写 @Override 让编译器检查（补充；Java 5+）"
+          ]
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "7. Object：所有类的共同祖先",
+        "anchor": "object"
+      },
+      {
+        "type": "paragraph",
+        "text": "所有类都直接或间接继承 `Object`，所以每个对象都有 `equals`、`hashCode`、`toString`、`getClass`、`clone` 等方法。原笔记的表只说对了一部分，下面是更准确的版本："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "默认行为 / 约定",
+          "注意"
+        ],
+        "rows": [
+          [
+            "equals(Object obj)",
+            "默认等价于 this == obj，比较对象身份",
+            "String、包装类等重写了它；重写 equals 必须同时重写 hashCode（集合会用到）"
+          ],
+          [
+            "hashCode()",
+            "返回对象的哈希码，默认实现通常与对象身份相关",
+            "equals 为 true 的两个对象，hashCode 必须相同；不要假定默认值"
+          ],
+          [
+            "toString()",
+            "默认返回“类名@十六进制哈希值”形式",
+            "一般会重写为可读文本；打印对象时会自动调用"
+          ],
+          [
+            "getClass()",
+            "返回运行时类对象（Class）",
+            "final 方法，不可重写；可用 a.getClass() == b.getClass() 判断运行时类"
+          ],
+          [
+            "clone()",
+            "生成副本；声明为 protected，并受 Cloneable 约束",
+            "不实现 Cloneable 就调用会抛 CloneNotSupportedException；拷贝语义有浅/深之分"
+          ],
+          [
+            "Objects.equals(a, b) / Objects.hash(...)",
+            "java.util.Objects 提供的工具（补充）",
+            "对 null 更友好；Objects.equals(null, null) 为 true"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记说 `equals` 比较“是否是同一个对象”，这只对默认实现成立；String、Integer 等类已经重写，用内容比较。**重写 equals 时必须同时重写 hashCode**：否则两个内容相等的对象放进 HashSet / HashMap 时会落在不同的桶里，行为不可预期（第 17 关会展开）。"
+      },
+      {
+        "type": "code",
+        "filename": "FruitEquals.java",
+        "language": "java",
+        "code": [
+          "public class FruitEquals {",
+          "    private final String name;",
+          "    private final int price;",
+          "",
+          "    public FruitEquals(String name, int price) {",
+          "        this.name = name;",
+          "        this.price = price;",
+          "    }",
+          "",
+          "    @Override",
+          "    public String toString() {",
+          "        return \"Fruit(\" + name + \", \" + price + \")\";",
+          "    }",
+          "",
+          "    @Override",
+          "    public boolean equals(Object obj) {",
+          "        if (this == obj) {",
+          "            return true;",
+          "        }",
+          "        if (!(obj instanceof FruitEquals)) {",
+          "            return false;",
+          "        }",
+          "        FruitEquals other = (FruitEquals) obj;",
+          "        return price == other.price && name.equals(other.name);",
+          "    }",
+          "",
+          "    @Override",
+          "    public int hashCode() {",
+          "        return 31 * name.hashCode() + price;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        FruitEquals a = new FruitEquals(\"苹果\", 6);",
+          "        FruitEquals b = new FruitEquals(\"苹果\", 6);",
+          "        FruitEquals c = new FruitEquals(\"苹果\", 7);",
+          "        System.out.println(a);",
+          "        System.out.println(a == b);",
+          "        System.out.println(a.equals(b));",
+          "        System.out.println(a.equals(c));",
+          "        System.out.println(a.equals(\"苹果\"));",
+          "        System.out.println(a.equals(null));",
+          "        System.out.println(a.hashCode() == b.hashCode());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`equals` 里先比较身份、再用 `instanceof` 排除 null 和类型不符的对象，最后逐字段比较；`hashCode` 用同样的字段计算，保证“相等则同哈希”。`toString` 被重写后，`println(a)` 打印的是可读文本，而不是 `FruitEquals@...`。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "getClass() 与 instanceof 怎么选",
+        "text": "`instanceof` 允许子类对象与父类对象相等（需符合对称性等契约）；`getClass()` 要求运行时类型完全相同。两者都各有适用场景，关键是保持 `equals` 的**自反、对称、传递、一致**以及对 null 返回 false。**补充**：如果字段也可能是 null，逐字段比较可用 `Objects.equals`。"
+      },
+      {
+        "type": "heading",
+        "text": "8. 高频翻车点：继承里最容易混的 8 件事",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "puzzle",
+            "title": "把字段隐藏当方法重写",
+            "text": "`Parent p = new Child(); p.x` 取父类字段；`p.show()` 才可能执行子类重写的方法。",
+            "fix": "字段看引用类型，实例方法看运行时对象；不要用同名字段扩展父类。"
+          },
+          {
+            "icon": "shield",
+            "title": "重写时把访问权限改窄",
+            "text": "父类 public 方法，子类重写时改成 protected 会编译失败；改成 private 则根本不构成重写（加 `@Override` 会报错）。",
+            "fix": "子类重写方法的访问权限不可比父类更严；`@Override` 尽早暴露问题。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "把 void 写进构造方法，或忘写 super(参数)",
+            "text": "父类没有无参构造方法，子类又没显式 `super(参数)` 或 `this(...)`，编译失败。",
+            "fix": "构造方法省略返回类型；先确认父类有哪些构造方法，再决定 `super(...)` 怎么调。"
+          },
+          {
+            "icon": "clock",
+            "title": "以为“构造方法里 this/super 永远只能第一条”",
+            "text": "这条规则只约束 `this(...)`、`super(...)` 构造调用；`this.field = ...`、`super.show()` 可在其他位置。",
+            "fix": "区分“构造调用”与“成员访问”；同一构造里 this(...) 和 super(...) 只能选一个。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "在父类构造方法里调用可重写方法",
+            "text": "动态分派会进入子类版本，而子类字段此时还没初始化，常见结果是 null 或 0。",
+            "fix": "构造方法里避免调用可重写方法；必要时用 private / final 方法。"
+          },
+          {
+            "icon": "type",
+            "title": "重写 equals 只改签名，不算重写",
+            "text": "`equals(Apple)` 是重载，不是重写 `equals(Object)`；`@Override` 会直接报错。还要同时重写 hashCode。",
+            "fix": "签名写 `public boolean equals(Object obj)`，加 `@Override`，并配套 `hashCode`。"
+          },
+          {
+            "icon": "refresh",
+            "title": "以为 private 成员不被继承，所以对象里没有",
+            "text": "子类对象仍包含父类的私有状态，父类方法可以访问；子类只是不可直接访问。",
+            "fix": "通过父类的 public / protected 方法操作私有状态；不要把“不可直接访问”当成“不存在”。"
+          },
+          {
+            "icon": "repeat",
+            "title": "把 static 方法“重写”",
+            "text": "`static` 方法没有动态分派，子类同名静态方法是隐藏；加 `@Override` 会编译失败。",
+            "fix": "静态方法用“类名.方法”调用；需要多态就改成实例方法。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "审查继承代码的顺序",
+        "text": "① 看构造链：父类有没有无参构造？super(...) 是不是第一条？② 看重写：签名、返回类型、访问权限、异常声明合规吗？③ 看分派：字段、static、private 方法是不是被误当成了多态？④ 看 Object 契约：equals / hashCode / toString 配对了吗？"
+      },
+      {
+        "type": "heading",
+        "text": "9. 带走这 8 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "继承用 `extends`，Java 只有单继承；所有类直接或间接继承 `Object`。继承带来复用和类型层次，也带来耦合。",
+          "private 成员和构造方法不被继承；不同包时默认权限成员也不被继承；父类私有状态仍在子类对象里，由父类方法访问。",
+          "字段是隐藏：访问看引用类型；实例方法是重写：调用看运行时对象。`static` 方法只能隐藏，不可重写。",
+          "`super(...)` / `this(...)` 必须是构造方法第一条语句，二者只能选一个；成员访问 `super.field`、`super.method()` 不受首句限制；静态方法里不可用 this / super。",
+          "构造顺序：父类字段 / 实例块 → 父构造方法体 → 子类字段 / 实例块 → 子构造方法体。父类没有无参构造时，子类必须显式 `super(参数)`。",
+          "重写要求：同名同参；返回类型相同或协变；访问权限不可更严；检查异常不可更宽；构造方法不重写；建议加 `@Override`。",
+          "不要在父类构造方法里调用可重写方法——会分派到子类版本，而子类字段还没初始化。",
+          "`Object` 的 `equals` 默认为身份比较，重写 equals 必须重写 hashCode；`toString` 默认“类名@哈希”；`getClass()` 是 final；`clone()` 受 `Cloneable` 约束。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在轮到你了：下面的练习里，有字段隐藏的谜题在等你拆，有构造链在等你排。别忘了，先看类型，再看对象。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把知识变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l13-predict",
+        "type": "predict-output",
+        "title": "预测输出：隐藏的字段与重写的方法",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台会输出什么？请按行写出 3 行结果。",
+        "filename": "InheritQuiz.java",
+        "code": [
+          "class Crop {",
+          "    String name = \"作物\";",
+          "",
+          "    String info() {",
+          "        return \"Crop:\" + name;",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String name = \"苹果树\";",
+          "",
+          "    @Override",
+          "    String info() {",
+          "        return \"Apple:\" + super.info() + \"/\" + name;",
+          "    }",
+          "}",
+          "",
+          "public class InheritQuiz {",
+          "    public static void main(String[] args) {",
+          "        Crop a = new AppleTree();",
+          "        AppleTree b = new AppleTree();",
+          "        System.out.println(a.name);",
+          "        System.out.println(b.name);",
+          "        System.out.println(a.info());",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行写出 3 行结果……",
+        "answer": [
+          "作物",
+          "苹果树",
+          "Apple:Crop:作物/苹果树"
+        ],
+        "hint": "`a.name` 和 `b.name` 各看谁的字段？`a.info()` 执行哪个类的方法？`super.info()` 中的 `name` 属于哪个类？",
+        "insight": "`a` 的编译类型是 Crop，`a.name` 取父类字段；`b` 的编译类型是 AppleTree，`b.name` 取子类字段。`a.info()` 分派到 AppleTree.info；其中 `super.info()` 调用 Crop.info，它读的是 Crop 的 `name`；最后的 `name` 读 AppleTree 的字段。",
+        "explanation": "三行依次是「作物」「苹果树」「Apple:Crop:作物/苹果树」。字段访问看引用类型：`a` 是 Crop 引用，取 Crop 的 name；`b` 是 AppleTree 引用，取 AppleTree 的 name。实例方法调用看运行时对象：`a.info()` 执行 AppleTree 的重写版本；`super.info()` 虽然运行在同一个 AppleTree 对象上，但 Crop.info 里的 `name` 在编译时绑定到 Crop 的字段。"
+      },
+      {
+        "id": "l13-bug",
+        "type": "find-bug",
+        "title": "找 Bug：把重写的访问权限写窄了",
+        "xp": 15,
+        "prompt": "这段代码想把 `info()` 重写成返回「苹果树」，但把访问权限写窄了。请点出导致编译失败的那一行。",
+        "filename": "OrchardCheck.java",
+        "codeLines": [
+          "class Crop {",
+          "    public String info() {",
+          "        return \"作物\";",
+          "    }",
+          "}",
+          "class AppleTree extends Crop {",
+          "    @Override",
+          "    protected String info() {",
+          "        return \"苹果树\";",
+          "    }",
+          "}",
+          "public class OrchardCheck {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(new AppleTree().info());",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          8
+        ],
+        "answer": "第 8 行：父类是 `public String info()`，子类不可改成 `protected String info()`；应改回 `public`。",
+        "hint": "父类的 `info()` 是 `public`，子类的 `protected` 比它更严；访问权限只能相同或更宽。",
+        "insight": "`protected` 比 `public` 更严，违反“重写不可缩小访问权限”的规则；即使 `@Override` 标着，`javac` 也会在方法声明处报错。正确写法是 `public String info()`。",
+        "explanation": "第 8 行把重写方法的访问权限从 `public` 缩小为 `protected`，编译器报“attempting to assign weaker access privileges”。其余行都合法；把访问权限改回 `public` 后，程序输出「苹果树」。注意 `private` 修饰符不可用来缩小重写方法的权限——那样它根本不构成重写。"
+      },
+      {
+        "id": "l13-fill",
+        "type": "fill-blank",
+        "title": "代码填空：super 构造、super 方法与继承字段",
+        "xp": 15,
+        "prompt": "从词库中选词填空，让 `TreeInfo` 能编译并输出 `红富士 / 作物：苹果树 / 苹果树`。",
+        "filename": "TreeInfo.java",
+        "template": [
+          "class Crop {",
+          "    protected String name;",
+          "",
+          "    Crop(String name) {",
+          "        this.name = name;",
+          "    }",
+          "",
+          "    String info() {",
+          "        return \"作物：\" + name;",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    private final String brand;",
+          "",
+          "    AppleTree(String brand) {",
+          "        {{1}}(\"苹果树\");",
+          "        this.brand = brand;",
+          "    }",
+          "",
+          "    @Override",
+          "    String info() {",
+          "        return brand + \" / \" + super.{{2}}() + \" / \" + this.{{3}};",
+          "    }",
+          "}",
+          "",
+          "public class TreeInfo {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(new AppleTree(\"红富士\").info());",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "super"
+          },
+          {
+            "id": "2",
+            "answer": "info"
+          },
+          {
+            "id": "3",
+            "answer": "name"
+          }
+        ],
+        "bank": [
+          "super",
+          "info",
+          "name",
+          "this",
+          "brand",
+          "Crop",
+          "toString"
+        ],
+        "answer": "`super`；`info`；`name`。",
+        "hint": "子类构造方法要调用父类有参构造，用 `__(\"苹果树\")`；想在子类里调用父类被重写前的 `info()`，用 `super.__()`；`brand` 是子类自己的，后面要读继承来的名字，用 `this.__`。",
+        "insight": "`super(\"苹果树\")` 调用父类构造方法初始化 name；`super.info()` 调用父类版本，得到「作物：苹果树」；`this.name` 访问继承来的 protected 字段「苹果树」；`brand` 是「红富士」。",
+        "explanation": "第一个空必须是 `super`，因为要调用父类带参数的构造方法，而且它必须位于构造方法第一条语句。第二个空填 `info`：`super.info()` 调用父类被子类重写的版本。第三个空填 `name`：AppleTree 继承了 Crop 的 protected 字段 `name`，它的值是父类构造方法传入的「苹果树」；`this.brand` 会再次得到「红富士」，不符合输出。填 `Crop` 或 `toString` 不可通过编译，`this` 也不可作为方法名。"
+      },
+      {
+        "id": "l13-order",
+        "type": "order-lines",
+        "title": "代码排序：父类、子类与测试类",
+        "xp": 15,
+        "prompt": "下面 16 行代码被打乱了。请按“父类 → 子类 → 测试类”的顺序点击，让 `TreeOrder.java` 能编译并输出 `苹果树`。",
+        "filename": "TreeOrder.java",
+        "lines": [
+          {
+            "id": "crop",
+            "text": "class Crop {"
+          },
+          {
+            "id": "crop-info",
+            "text": "    String info() {"
+          },
+          {
+            "id": "crop-return",
+            "text": "        return \"作物\";"
+          },
+          {
+            "id": "crop-info-close",
+            "text": "    }"
+          },
+          {
+            "id": "crop-close",
+            "text": "}"
+          },
+          {
+            "id": "apple",
+            "text": "class AppleTree extends Crop {"
+          },
+          {
+            "id": "override",
+            "text": "    @Override"
+          },
+          {
+            "id": "apple-info",
+            "text": "    String info() {"
+          },
+          {
+            "id": "apple-return",
+            "text": "        return \"苹果树\";"
+          },
+          {
+            "id": "apple-info-close",
+            "text": "    }"
+          },
+          {
+            "id": "apple-close",
+            "text": "}"
+          },
+          {
+            "id": "test",
+            "text": "public class TreeOrder {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(new AppleTree().info());"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "test-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "crop",
+          "crop-info",
+          "crop-return",
+          "crop-info-close",
+          "crop-close",
+          "apple",
+          "override",
+          "apple-info",
+          "apple-return",
+          "apple-info-close",
+          "apple-close",
+          "test",
+          "main",
+          "print",
+          "main-close",
+          "test-close"
+        ],
+        "answer": [
+          "class Crop {",
+          "    String info() {",
+          "        return \"作物\";",
+          "    }",
+          "}",
+          "class AppleTree extends Crop {",
+          "    @Override",
+          "    String info() {",
+          "        return \"苹果树\";",
+          "    }",
+          "}",
+          "public class TreeOrder {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(new AppleTree().info());",
+          "    }",
+          "}"
+        ],
+        "hint": "父类 Crop 在前，子类 AppleTree extends Crop 在后，最后是带 main 的测试类；每个类内部先方法签名、再 return、最后闭合花括号。",
+        "insight": "父类、子类、测试类依次排列；子类用 `@Override` 重写 `info()`，测试类里 `new AppleTree().info()` 得到子类版本，输出「苹果树」。",
+        "explanation": "父类 Crop 先声明 `info()`；子类 AppleTree 通过 `extends Crop` 继承它，并用 `@Override` 重写为返回「苹果树」；最后测试类 `TreeOrder` 的 main 创建 AppleTree 并调用 `info()`，输出「苹果树」。顺序错乱会导致花括号不配对或子类先于父类声明。"
+      },
+      {
+        "id": "l13-why",
+        "type": "short-answer",
+        "title": "解释为什么：p.x 与 p.show() 为什么不一样",
+        "xp": 15,
+        "prompt": "有同学写：`Parent p = new Child(); System.out.println(p.x); System.out.println(p.show());` 结果第一行是父类的 `x`，第二行却执行了子类的 `show()`。请用两三句话解释：为什么字段和方法的结果不一样？",
+        "placeholder": "写成完整的“因为……所以……”，再对照 3 条要点自评。",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出字段是隐藏（hiding），不是重写；通过引用访问字段时，取的是引用类型（编译类型）里的字段。",
+            "hint": "`p` 的编译类型是谁？`p.x` 在编译时绑定到哪个类的字段？"
+          },
+          {
+            "id": "r2",
+            "label": "指出实例方法是重写（overriding），调用时按运行时对象的实际类型分派。",
+            "hint": "`p` 实际指向的是哪个类的对象？"
+          },
+          {
+            "id": "r3",
+            "label": "点明结论：字段看引用类型，实例方法看运行时对象；这也说明不应该用同名字段去“扩展”父类。",
+            "hint": "这两种成员在 JVM 里的访问规则一样吗？"
+          }
+        ],
+        "referenceAnswer": "因为字段只会被隐藏，不会被重写：`p` 的编译类型是 `Parent`，所以 `p.x` 访问的是 `Parent` 中声明的字段，与运行时对象无关。实例方法则可以被子类重写，`p.show()` 在运行时根据 `p` 实际指向的 `Child` 对象分派到子类版本。字段看引用类型，实例方法看运行时对象，所以两者的结果不一样。",
+        "answer": "字段是隐藏、看引用类型；实例方法是重写、看运行时对象，所以 p.x 取父类字段，而 p.show() 执行子类版本。",
+        "hint": "分别回答“字段按什么类型解析”和“实例方法按什么分派”。",
+        "insight": "字段访问在编译期就绑定到引用类型声明的字段；实例方法调用则保留动态分派，运行时选择重写版本。二者机制不同，不可混用“重写”这个词。",
+        "explanation": "完整答案要覆盖：① 字段隐藏——`p.x` 由引用类型 `Parent` 决定，取父类字段；② 方法重写——`p.show()` 由运行时对象 `Child` 决定，执行子类版本；③ 结论——字段看引用类型、实例方法看运行时对象，实际项目中不要用同名字段扩展父类。只答“多态”而没有区分字段与方法，或者只说“字段是父类的”而没给出原因，都只掌握了一部分。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的继承代码能跑，为什么还要打回？",
+    "intro": "AI 说它继承和 Object 方法都处理好了。能编译、能输出只是起点；检查构造链和 equals 契约，才能发现隐藏的问题。",
+    "exercise": {
+      "id": "l13-ai",
+      "type": "multi-choice",
+      "title": "继承与 Object 契约审查",
+      "xp": 20,
+      "aiClaim": "继承和 Object 方法我都处理好了：父类构造时调用 describe 是标准做法，子类也重写了 equals；测试里 a.equals(b) 还是 true，肯定没问题。",
+      "filename": "FruitInheritReview.java",
+      "prompt": "AI 交来下面这份可编译、可运行的代码。关于它的行为和 Object 契约，哪些判断是正确的？选出所有正确选项。",
+      "code": [
+        "class Fruit {",
+        "    protected String name = \"水果\";",
+        "",
+        "    Fruit() {",
+        "        describe();",
+        "    }",
+        "",
+        "    void describe() {",
+        "        System.out.println(\"水果：\" + name);",
+        "    }",
+        "}",
+        "",
+        "class Apple extends Fruit {",
+        "    private String brand = \"红富士\";",
+        "",
+        "    @Override",
+        "    void describe() {",
+        "        System.out.println(\"苹果：\" + brand);",
+        "    }",
+        "",
+        "    public boolean equals(Apple other) {",
+        "        return other != null && brand.equals(other.brand);",
+        "    }",
+        "}",
+        "",
+        "public class FruitInheritReview {",
+        "    public static void main(String[] args) {",
+        "        Fruit f = new Apple();",
+        "        f.describe();",
+        "        Apple a = new Apple();",
+        "        Apple b = new Apple();",
+        "        System.out.println(a.equals(b));",
+        "        System.out.println(a.equals((Object) b));",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`Fruit()` 构造方法里调用 `describe()` 会分派到 `Apple.describe()`；此时 `brand` 还没初始化，所以每次创建 Apple 对象都会先打印 `苹果：null`。构造方法里调用可重写方法有风险。"
+        },
+        {
+          "id": "B",
+          "label": "`public boolean equals(Apple other)` 是重载，不是重写 `Object.equals(Object)`；所以 `a.equals((Object) b)` 走的是 Object 的身份比较，返回 false。应改为 `equals(Object)`、加 `@Override`，并同时重写 `hashCode()`。"
+        },
+        {
+          "id": "C",
+          "label": "`@Override` 标在 `Apple.describe()` 上会编译失败，因为父类的 `describe()` 返回 `void`，子类必须返回 `String`。"
+        },
+        {
+          "id": "D",
+          "label": "`Apple` 中的 `brand` 永远打印 `null`，因为子类不可用 `private` 字段保存状态。"
+        },
+        {
+          "id": "E",
+          "label": "`a.equals(b)` 返回 true，说明 `equals(Apple)` 已经正确重写了 `Object.equals`；Java 会自动把重载当成重写。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。父构造方法调用可重写方法导致 `苹果：null`；`equals(Apple)` 是重载，不是重写。",
+      "hint": "先按 new 的顺序写出 6 行输出；再想 `equals(Object)` 和 `equals(Apple)` 在 `a.equals((Object) b)` 时分别会选哪个。",
+      "insight": "创建 `Apple` 时，`Fruit()` 先执行，其中的 `describe()` 动态分派到子类版本，但 `Apple` 的字段初始化还没轮到，`brand` 是默认值 null，所以每次 new 都先打印 `苹果：null`；之后 `f.describe()` 才打印 `苹果：红富士`。`equals(Apple)` 参数类型不同，是重载；`a.equals(b)` 选它所以为 true，但 `a.equals((Object) b)` 只能走继承来的 `Object.equals`，按身份比较得 false。Object 的 equals 契约还要求重写 hashCode。",
+      "explanation": "这段代码能编译运行，实际输出六行：`苹果：null`、`苹果：红富士`、`苹果：null`、`苹果：null`、`true`、`false`。A 正确：父构造器里调用可重写方法，动态分派进入 `Apple.describe()`，此时 `brand` 尚未初始化，所以是 null；修复思路是在构造方法里避免调用可重写方法（改为 private/final 方法，或延迟到对象构造完成后再调用）。B 正确：`equals(Apple other)` 的参数类型与 `Object.equals(Object)` 不同，是重载；`a.equals(b)` 会选这个更具体的重载，但 `a.equals((Object) b)` 只能走 Object 的身份比较。正确做法是写 `public boolean equals(Object obj)`、加 `@Override`，并同时重写 `hashCode()`。C 错：`describe()` 在父类中是 void、子类也是 void，签名一致，`@Override` 合法。D 错：`brand` 在构造完成后是「红富士」，只有构造期间的第一次 describe 才看到 null。E 错：重载不会自动成为重写，`a.equals(b)` 的 true 来自 `equals(Apple)` 这个重载。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "果园继承体系的最后验收",
+    "intro": "AI 的“属性重写”已经被你识破。现在轮到你来守门：读构造顺序、拼继承代码、判断隐藏与重写的边界。三道门全过才算通关。",
+    "steps": [
+      {
+        "id": "l13-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：构造顺序与隐藏字段",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后的输出是什么？",
+        "filename": "BossOrder.java",
+        "code": [
+          "class Crop {",
+          "    String name = \"作物\";",
+          "",
+          "    Crop() {",
+          "        System.out.println(\"构造：\" + name);",
+          "    }",
+          "",
+          "    String info() {",
+          "        return \"Crop:\" + name;",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String name = \"苹果树\";",
+          "",
+          "    @Override",
+          "    String info() {",
+          "        return \"Apple:\" + name;",
+          "    }",
+          "}",
+          "",
+          "public class BossOrder {",
+          "    public static void main(String[] args) {",
+          "        Crop c = new AppleTree();",
+          "        System.out.println(c.name);",
+          "        System.out.println(c.info());",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "三行依次是 `构造：作物`、`作物`、`Apple:苹果树`。"
+          },
+          {
+            "id": "B",
+            "label": "三行依次是 `构造：苹果树`、`苹果树`、`Apple:苹果树`。"
+          },
+          {
+            "id": "C",
+            "label": "三行依次是 `构造：作物`、`苹果树`、`Crop:作物`。"
+          },
+          {
+            "id": "D",
+            "label": "三行依次是 `构造：null`、`作物`、`Apple:苹果树`。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "先执行父类字段初始化和父构造方法；`c` 是 Crop 类型，`c.name` 看引用类型；`c.info()` 看运行时对象。",
+        "insight": "创建 AppleTree：Crop 的 name 先初始化为「作物」，Crop() 打印 `构造：作物`；然后 AppleTree 的 name 初始化为「苹果树」。`c.name` 的编译类型是 Crop，取父类字段「作物」；`c.info()` 分派到 AppleTree.info，取子类字段「苹果树」，得到 `Apple:苹果树`。",
+        "explanation": "A 正确。构造顺序是先父后子，所以父类构造方法看到的是 Crop 自己的 `name`（已初始化为「作物」）。`c` 的编译类型是 Crop，字段访问看引用类型，得到「作物」；`c.info()` 是实例方法调用，运行时对象是 AppleTree，分派到子类重写版本，读取 AppleTree 的 name 得「苹果树」。B 错在父类构造时子类字段尚未初始化；C 错在字段隐藏的访问规则和方法重写弄反；D 错在父类字段有初始化器，不是 null。"
+      },
+      {
+        "id": "l13-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：拼出带 super 的重写",
+        "xp": 15,
+        "prompt": "下面 16 行代码被打乱了。请按“父类 → 子类 → 测试类”的顺序点击，让 `TreeBoss.java` 能编译并输出 `苹果-作物`。",
+        "filename": "TreeBoss.java",
+        "lines": [
+          {
+            "id": "crop",
+            "text": "class Crop {"
+          },
+          {
+            "id": "crop-info",
+            "text": "    String info() {"
+          },
+          {
+            "id": "crop-return",
+            "text": "        return \"作物\";"
+          },
+          {
+            "id": "crop-info-close",
+            "text": "    }"
+          },
+          {
+            "id": "crop-close",
+            "text": "}"
+          },
+          {
+            "id": "apple",
+            "text": "class AppleTree extends Crop {"
+          },
+          {
+            "id": "override",
+            "text": "    @Override"
+          },
+          {
+            "id": "apple-info",
+            "text": "    String info() {"
+          },
+          {
+            "id": "apple-return",
+            "text": "        return \"苹果-\" + super.info();"
+          },
+          {
+            "id": "apple-info-close",
+            "text": "    }"
+          },
+          {
+            "id": "apple-close",
+            "text": "}"
+          },
+          {
+            "id": "test",
+            "text": "public class TreeBoss {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(new AppleTree().info());"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "test-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "crop",
+          "crop-info",
+          "crop-return",
+          "crop-info-close",
+          "crop-close",
+          "apple",
+          "override",
+          "apple-info",
+          "apple-return",
+          "apple-info-close",
+          "apple-close",
+          "test",
+          "main",
+          "print",
+          "main-close",
+          "test-close"
+        ],
+        "answer": [
+          "class Crop {",
+          "    String info() {",
+          "        return \"作物\";",
+          "    }",
+          "}",
+          "class AppleTree extends Crop {",
+          "    @Override",
+          "    String info() {",
+          "        return \"苹果-\" + super.info();",
+          "    }",
+          "}",
+          "public class TreeBoss {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(new AppleTree().info());",
+          "    }",
+          "}"
+        ],
+        "hint": "父类 Crop 在前，子类 AppleTree extends Crop 在后，最后是测试类；子类里先写 @Override，再用 `super.info()` 调用父类版本。",
+        "insight": "`new AppleTree().info()` 执行子类重写的方法；`super.info()` 调用父类 Crop 的 `info()`，返回「作物」，拼起来得到「苹果-作物」。",
+        "explanation": "先声明父类 Crop 的 `info()`，再声明继承它的 AppleTree，并用 `@Override` 重写为 `\"苹果-\" + super.info()`；最后在 TreeBoss 的 main 中创建 AppleTree 并调用 `info()`，输出 `苹果-作物`。`super.info()` 不是构造方法调用，因此不要求位于第一句。"
+      },
+      {
+        "id": "l13-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：private、隐藏与 static",
+        "xp": 10,
+        "prompt": "下面程序在 Java 8 下运行。关于它的输出和 Java 继承规则，下列哪些说法正确？选出所有正确选项。",
+        "filename": "BossInherit.java",
+        "code": [
+          "class Base {",
+          "    private int secret = 1;",
+          "    int visible = 2;",
+          "",
+          "    private int hidden() {",
+          "        return secret;",
+          "    }",
+          "",
+          "    int readSecret() {",
+          "        return hidden();",
+          "    }",
+          "",
+          "    static String tag() {",
+          "        return \"Base\";",
+          "    }",
+          "}",
+          "",
+          "class Sub extends Base {",
+          "    int visible = 3;",
+          "",
+          "    static String tag() {",
+          "        return \"Sub\";",
+          "    }",
+          "}",
+          "",
+          "public class BossInherit {",
+          "    public static void main(String[] args) {",
+          "        Base b = new Sub();",
+          "        System.out.println(b.visible);",
+          "        System.out.println(b.readSecret());",
+          "        System.out.println(Base.tag() + \"/\" + Sub.tag());",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "程序输出 `2`、`1`、`Base/Sub` 三行。"
+          },
+          {
+            "id": "B",
+            "label": "即使 `Sub` 再写一个 `private int hidden()`，也不会重写 `Base.hidden()`；`b.readSecret()` 仍然返回 1。"
+          },
+          {
+            "id": "C",
+            "label": "如果 `Base.visible` 改成 `protected`，不同包中的子类可以在自己的代码里通过继承关系访问它；不同包的非子类仍然不可访问。"
+          },
+          {
+            "id": "D",
+            "label": "`Sub` 重新声明 `int visible` 会重写父类字段，`b.visible` 应取运行时对象的 3。"
+          },
+          {
+            "id": "E",
+            "label": "`static String tag()` 在 `Sub` 中重写了 `Base.tag()`，`b.tag()` 会按运行时类型返回 `Sub`。"
+          },
+          {
+            "id": "F",
+            "label": "`private` 的 `secret` 没有被继承，所以 `new Sub()` 对象里不包含它，`readSecret()` 也难以访问。"
+          },
+          {
+            "id": "G",
+            "label": "如果父类被重写的方法声明了 `throws java.io.IOException`，子类重写时不可改成抛出更宽的 `throws Exception`，但可以声明不抛或只抛它的子类。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C",
+          "G"
+        ],
+        "answer": "A、B、C、G。",
+        "hint": "逐行算：`b.visible` 看引用类型，`b.readSecret()` 调用的是继承来的方法；static、private 方法都不参与重写。再对照 protected 的跨包规则与检查异常的协变规则。",
+        "insight": "`b.visible` 的编译类型是 Base，取父类字段 2；`b.readSecret()` 是继承来的方法，里面调用的 `hidden()` 是 Base 的 private 方法，返回 1；`Base.tag()` 与 `Sub.tag()` 各调各的，输出 `Base/Sub`，A 对。private 方法不参与重写，B 对。protected 跨包时只有子类能按继承关系访问，C 对。字段是隐藏不是重写，D 错；static 方法是隐藏、没有动态分派，E 错；父类私有状态仍在子类对象中，F 错。检查异常不可比父方法更宽，可以更少或更窄，G 对。",
+        "explanation": "A 对：`b.visible` 取 Base.visible = 2；`b.readSecret()` 调用 Base 的 `readSecret()`，其中的 private `hidden()` 返回 1；两个静态方法分别通过类名调用，得到 Base/Sub。B 对：private 方法不参与重写，子类同名方法只是新方法。C 对：protected 的跨包访问限于子类代码中通过继承关系访问。D 错：字段隐藏看引用类型，不会取运行时对象的 3。E 错：static 方法只有隐藏，`b.tag()` 也会按引用类型 Base 解析（并且不推荐通过对象调用静态方法）。F 错：子类对象包含父类私有状态，父类方法可以访问。G 对：重写的检查异常不可比父方法更宽，可以更少或更窄。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 继承",
+    "intro": "如果你已经学过继承、重写与 Object 的约定，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 13 关学习。",
+    "exercises": [
+      {
+        "id": "l13-place-1",
+        "type": "single-choice",
+        "title": "父类没有无参构造方法",
+        "xp": 0,
+        "prompt": "父类 `Parent` 只定义了 `Parent(String name)`，子类 `Child` 的构造方法里既没有写 `super(...)`，也没有写 `this(...)`。结果会怎样？",
+        "options": [
+          {
+            "id": "A",
+            "label": "编译成功：编译器会自动把 `null` 传给父类构造方法。"
+          },
+          {
+            "id": "B",
+            "label": "编译成功，运行时抛 NullPointerException。"
+          },
+          {
+            "id": "C",
+            "label": "编译失败：编译器会自动插入 `super();`，但 `Parent` 没有无参构造方法。"
+          },
+          {
+            "id": "D",
+            "label": "编译失败，因为子类不可调用父类的有参构造方法，只能调用无参的。"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。",
+        "hint": "子类构造方法的第一条必须是 `super(...)` 或 `this(...)`；如果都没写，编译器补的是什么？",
+        "insight": "编译器补的是无参的 `super();`；父类只有带参数的构造方法，于是报“Parent 中没有可用的无参构造方法”。子类应显式写 `super(name)`。",
+        "explanation": "C 正确。子类构造方法的第一条语句必须是 `super(...)` 或 `this(...)`；如果都没有写，编译器会自动插入无参的 `super();`。当父类只声明了有参构造方法时，无参构造方法不存在，编译失败。A、B 以为会自动补 null 或运行时才出错；D 说子类不可调用父类有参构造，正好说反了——显式 `super(name)` 正是解决办法。"
+      },
+      {
+        "id": "l13-place-2",
+        "type": "single-choice",
+        "title": "重写的返回类型与访问权限",
+        "xp": 0,
+        "prompt": "父类有一个方法 `public Number price()`。下面哪个声明能成功重写它（方法名和参数列表都相同）？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`protected Integer price()`"
+          },
+          {
+            "id": "B",
+            "label": "`public Integer price()`"
+          },
+          {
+            "id": "C",
+            "label": "`public String price()`"
+          },
+          {
+            "id": "D",
+            "label": "`public int price()`"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。",
+        "hint": "返回类型可以协变（子类型），访问权限不可更严；int 不是 Number 的子类型。",
+        "insight": "`Integer` 是 `Number` 的子类型，且 `public` 不比 `public` 更严，B 合法；`protected` 比 `public` 更严，A 错；`String` 不是 `Number` 的子类型，C 错；`int` 是基本类型，返回类型不兼容，D 错。",
+        "explanation": "B 正确：返回类型 `Integer` 是父方法返回类型 `Number` 的子类（协变返回），访问权限同为 public。A 错在访问权限更严；C 的 String 与 Number 没有继承关系；D 的 int 是基本类型，不可作为 Number 的协变返回类型。注意协变返回是 Java 5+ 的特性，在 Java 8 中可用。"
+      },
+      {
+        "id": "l13-place-3",
+        "type": "single-choice",
+        "title": "Object 的常用方法",
+        "xp": 0,
+        "prompt": "关于 Object 的常用方法，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`toString()` 是 final 方法，子类不可重写，只能使用默认输出。"
+          },
+          {
+            "id": "B",
+            "label": "`clone()` 是 public 方法，任何类都可以直接调用并得到深拷贝，不需要实现 Cloneable。"
+          },
+          {
+            "id": "C",
+            "label": "`getClass()` 可以被子类重写，用来返回子类的类信息。"
+          },
+          {
+            "id": "D",
+            "label": "`equals` 的默认实现等价于 `==`（比较对象身份）；String 等类重写了它；重写 equals 时应同时重写 hashCode。"
+          }
+        ],
+        "correct": [
+          "D"
+        ],
+        "answer": "D。",
+        "hint": "逐个回忆：toString 能重写吗？clone 的访问权限是什么？getClass 是 final 吗？equals 与 hashCode 的契约是什么？",
+        "insight": "`toString` 可以且通常应该重写；`clone` 是 protected，需要实现 Cloneable 并处理 CloneNotSupportedException，默认还是浅拷贝；`getClass` 是 final；`equals` 默认身份比较，重写时必须同时重写 hashCode。所以 D 正确。",
+        "explanation": "D 正确：Object.equals 的默认实现就是 `this == obj`；String、Integer 等重写为内容比较；相等对象的 hashCode 必须相同，所以重写 equals 要配套重写 hashCode。A 错：toString 可重写。B 错：clone 是 protected，默认浅拷贝，不实现 Cloneable 会抛 CloneNotSupportedException。C 错：getClass 是 final，不可重写。"
+      }
+    ]
+  }
+}

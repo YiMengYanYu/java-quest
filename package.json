@@ -1,0 +1,41 @@
+{
+  "name": "java-quest",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Java 闯关学习网站 · 第 1 关完整样板",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "validate:content": "node scripts/validate-content.mjs",
+    "validate:java": "node scripts/validate-java.mjs",
+    "test:e2e": "node scripts/e2e-check.mjs",
+    "test:e2e:all": "node scripts/e2e-all-levels.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/space-grotesk": "5.3.1",
+    "@mantine/core": "8.3.18",
+    "@mantine/hooks": "8.3.18",
+    "@mantine/notifications": "8.3.18",
+    "lucide-react": "0.468.0",
+    "prism-react-renderer": "2.4.1",
+    "prismjs": "1.29.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8"
+  },
+  "devDependencies": {
+    "@types/prismjs": "^1.26.6",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

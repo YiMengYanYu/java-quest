@@ -1,0 +1,1406 @@
+{
+  "schemaVersion": 1,
+  "id": 9,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第九章",
+  "title": "方法",
+  "headline": "把一段能力，装进一个可复用的盒子。",
+  "intro": "一段代码写一次，却能随叫随到。这一关学会定义、调用、返回与退出方法，分清局部变量和成员变量，再用 JavaDoc 把方法的契约写清楚。",
+  "minutes": 35,
+  "xp": 150,
+  "difficulty": "基础",
+  "accent": "pink",
+  "objectives": [
+    {
+      "icon": "puzzle",
+      "title": "声明并调用方法",
+      "text": "看懂返回类型、方法名、参数列表和方法体"
+    },
+    {
+      "icon": "rotate-cw",
+      "title": "用对两种 return",
+      "text": "void 可提前 return；有返回值的方法每条路径都要返回"
+    },
+    {
+      "icon": "layers",
+      "title": "管理作用域与重名",
+      "text": "分清局部变量、成员变量与遮蔽规则"
+    },
+    {
+      "icon": "file-text",
+      "title": "写出可生成的 JavaDoc",
+      "text": "用 @param、@return、@throws 写清契约"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说，不满足优惠就不用 return",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要做一个“满 100 减 20”的折扣计算。AI 递来下面这段代码，信心十足地说：“不满足优惠条件时不需要返回，逻辑很干净。”"
+      },
+      {
+        "type": "code",
+        "filename": "FruitDiscount.java",
+        "language": "java",
+        "code": [
+          "public class FruitDiscount {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(discount(120));",
+          "        System.out.println(discount(80));",
+          "    }",
+          "",
+          "    static int discount(int price) {",
+          "        if (price >= 100) {",
+          "            return price - 20;",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 的理由是：价格小于 100 时没有优惠，所以不需要 return。"
+      },
+      {
+        "type": "paragraph",
+        "text": "你试着编译：`javac` 却报 `missing return statement`。没有优惠时，这个方法到底该交回什么？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先问：所有正常路径都有返回吗？",
+        "text": "有返回值的方法，不是“至少有一条 return”就算完。看这段代码：`price < 100` 时没有 return，编译器不知道应该返回什么。"
+      },
+      {
+        "type": "quote",
+        "text": "返回值是方法对调用者的承诺；void 也是一种承诺——只做事，不交结果。",
+        "source": "—— 这一关最想送给你的一句话"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关，我们把方法的声明、调用、return、作用域和 JavaDoc 一次拆开。先看路线："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的折扣方法"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "声明、return、作用域与文档"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出漏 return 与错标签"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "让方法模块上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都在 **Java 8** 下编译验证，并用 JDK 8 自带的 `javadoc` 工具验证文档示例。示例不使用 `var`、文本块等较新语法；参数传递的完整规则在下一关展开。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么值得认真写 JavaDoc？",
+        "badge": "补充",
+        "text": "AI 能替你写方法，但它不知道你的业务边界。把参数含义、返回条件、异常条件写进 JavaDoc，下一位读代码的人（包括未来的你）才知道怎么正确调用，也才能审查 AI 有没有兑现承诺。"
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，先别急着改代码。我们从“一个方法长什么样”开始拆。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "方法：声明、返回、作用域与契约",
+    "subtitle": "读短段、看代码、跟着调用走一遍。先理解，再记忆。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 方法：把一段能力装进盒子",
+        "anchor": "declaration"
+      },
+      {
+        "type": "paragraph",
+        "text": "方法是类中描述行为的基本单位：它把一段能完成特定任务的语句装进一个盒子，给它名字，需要时调用。普通方法声明在类体里，不可直接嵌套在另一个方法里。"
+      },
+      {
+        "type": "anatomy",
+        "title": "逐块认领：static int add(int a, int b)",
+        "items": [
+          {
+            "token": "static",
+            "label": "修饰符",
+            "desc": "这里先看到 static：它表示方法属于类，用类名调用。完整规则在第 12 关展开。"
+          },
+          {
+            "token": "int",
+            "label": "返回类型",
+            "desc": "方法交回的结果类型；void 表示不返回结果。"
+          },
+          {
+            "token": "add",
+            "label": "方法名",
+            "desc": "调用时用这个名字。"
+          },
+          {
+            "token": "(int a, int b)",
+            "label": "参数列表",
+            "desc": "声明时写类型和形参名；调用时把实参按位置传进来。"
+          },
+          {
+            "token": "{ ... }",
+            "label": "方法体",
+            "desc": "每次调用要执行的语句；return 负责交回结果。"
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "MethodDemo.java",
+        "language": "java",
+        "code": [
+          "public class MethodDemo {",
+          "    public static void main(String[] args) {",
+          "        MethodDemo demo = new MethodDemo();",
+          "        demo.sayHello();",
+          "        int total = demo.add(3, 5);",
+          "        System.out.println(total);",
+          "    }",
+          "",
+          "    void sayHello() {",
+          "        System.out.println(\"欢迎来到果香小铺！\");",
+          "    }",
+          "",
+          "    int add(int a, int b) {",
+          "        return a + b;",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · JDK 8",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 MethodDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java MethodDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "欢迎来到果香小铺！",
+              "8"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "一次方法调用的旅程",
+        "steps": [
+          {
+            "icon": "play",
+            "title": "调用 demo.add(3, 5)",
+            "subtitle": "从 main 这一行发出请求"
+          },
+          {
+            "icon": "target",
+            "title": "按名字和参数找到方法",
+            "subtitle": "准备执行 add 的方法体"
+          },
+          {
+            "icon": "cog",
+            "title": "计算 a + b",
+            "subtitle": "实参 3、5 分别进入形参 a、b"
+          },
+          {
+            "icon": "rotate-cw",
+            "title": "return 交回结果",
+            "subtitle": "8 返回到调用点"
+          },
+          {
+            "icon": "monitor",
+            "title": "继续执行 main",
+            "subtitle": "把结果赋给 total 并打印"
+          }
+        ],
+        "caption": "方法被调用时才开始执行；调用结束后，执行权回到调用它的地方，调用处拿到返回结果。"
+      },
+      {
+        "type": "paragraph",
+        "text": "调用实例方法时要有对象（如 `demo.add(3, 5)`）；调用静态方法时用类名（如 `Math.max(3, 5)`）。同一个类里的实例方法之间可以直接调用另一个实例方法，相当于用 `this` 调用。普通方法的声明不可嵌套：不可在 main 里再写一个 `void helper() { ... }`；局部类可以有自己的方法，那是补充知识。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "实例方法 vs static 方法",
+        "badge": "补充",
+        "text": "`demo.add(3, 5)` 通过对象调用实例方法；`Math.max(3, 5)` 通过类名调用静态方法。static 方法属于类，不需要对象，也没有 this，不可直接访问实例字段；实例方法中可以访问实例字段，也可以直接调用同类实例方法。第 12 关系统展开 static。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "四种基本形态，本关一次看全",
+        "text": "按“有没有参数 × 有没有返回值”组合：无参无返回 `sayHello()`、有参有返回 `add(int a, int b)`，另外还有有参无返回、无参有返回。`ReturnDemo` 里会看到无参无返回、有参无返回与有参有返回；第 10 关继续练有参方法。"
+      },
+      {
+        "type": "heading",
+        "text": "2. return 的两种形式",
+        "anchor": "return"
+      },
+      {
+        "type": "paragraph",
+        "text": "`return` 有两个任务：结束当前方法的执行；有返回值时，把结果交给调用者。写法分两种：`return;` 用于 void 方法提前结束；`return 表达式;` 用于有返回值的方法。"
+      },
+      {
+        "type": "code",
+        "filename": "ReturnDemo.java",
+        "language": "java",
+        "code": [
+          "public class ReturnDemo {",
+          "    public static void main(String[] args) {",
+          "        ReturnDemo demo = new ReturnDemo();",
+          "        demo.welcome(\"小桃\");",
+          "        demo.greet(\"小梨\", false);",
+          "        System.out.println(demo.abs(8));",
+          "        System.out.println(demo.abs(-8));",
+          "    }",
+          "",
+          "    void welcome(String name) {",
+          "        System.out.println(\"欢迎，\" + name);",
+          "        if (name == null) {",
+          "            return;",
+          "        }",
+          "        System.out.println(\"果筐已经备好\");",
+          "    }",
+          "",
+          "    void greet(String name, boolean member) {",
+          "        if (!member) {",
+          "            System.out.println(name + \"，先看看今日价格\");",
+          "            return;",
+          "        }",
+          "        System.out.println(name + \"，会员价已生效\");",
+          "    }",
+          "",
+          "    int abs(int n) {",
+          "        if (n < 0) {",
+          "            return -n;",
+          "        }",
+          "        return n;",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · 运行 ReturnDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 ReturnDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java ReturnDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "欢迎，小桃",
+              "果筐已经备好",
+              "小梨，先看看今日价格",
+              "8",
+              "8"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "适用方法",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`return;`",
+            "`void` 方法（构造方法中也允许，第 12 关展开）",
+            "立即结束当前方法，交回执行权，不带结果。void 方法也可以完全省略 return。"
+          ],
+          [
+            "`return 表达式;`",
+            "有返回值的方法",
+            "结束方法并把值交给调用者；返回类型必须兼容声明类型。"
+          ],
+          [
+            "省略 return",
+            "仅 `void` 方法",
+            "执行到方法体末尾自然返回。"
+          ],
+          [
+            "只有部分路径 return",
+            "有返回值的方法",
+            "编译失败：每条正常路径都必须返回值，或抛出异常（异常第 16 关）。"
+          ],
+          [
+            "`return 值;` 写在 void 方法里",
+            "`void` 方法",
+            "编译失败：void 方法不返回结果。"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "“至少一条 return”不够",
+        "text": "有返回值的方法，每一条可能正常执行到末尾的路径都必须 return 一个兼容类型的值；如果某个分支没有返回，javac 会报 `missing return statement`。如果某条路径不返回结果而是抛出异常，也是合法的，因为那条路径不会正常结束。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "void 方法也可以有 return",
+        "badge": "笔记纠错",
+        "text": "原笔记写“void 方法里不得出现 return 语句”“没有返回值就不用加 return”，都过于绝对。void 方法可以完全省略 return，也可以写 `return;` 提前结束；只是不可写 `return 值;`。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 参数与 JavaDoc：把契约写清楚",
+        "anchor": "javadoc"
+      },
+      {
+        "type": "paragraph",
+        "text": "方法声明里的参数叫形参，调用时传入的值叫实参（第 10 关会深入）。在方法签名和 JavaDoc 里说明每个参数的含义、返回值和可能抛出的异常，调用者才知道怎么用。"
+      },
+      {
+        "type": "code",
+        "filename": "JavaDocDemo.java",
+        "language": "java",
+        "code": [
+          "/**",
+          " * 果香小铺的折后价计算示例。",
+          " *",
+          " * @author 果香小铺技术组",
+          " * @version 1.0",
+          " */",
+          "public class JavaDocDemo {",
+          "    /**",
+          "     * 计算打折后的金额。",
+          "     *",
+          "     * @param price 原价，必须大于等于 0",
+          "     * @param rate 折扣率，例如 0.9 表示九折",
+          "     * @return 折后金额，四舍五入到分",
+          "     * @throws IllegalArgumentException 当 price 小于 0 或 rate 不在 0 到 1 之间时抛出",
+          "     */",
+          "    public double finalPrice(double price, double rate) {",
+          "        if (price < 0 || rate < 0 || rate > 1) {",
+          "            throw new IllegalArgumentException(\"价格或折扣率不合法\");",
+          "        }",
+          "        return Math.round(price * rate * 100.0) / 100.0;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        JavaDocDemo demo = new JavaDocDemo();",
+          "        System.out.println(demo.finalPrice(120.0, 0.9));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "anatomy",
+        "title": "JavaDoc 标签怎么用",
+        "items": [
+          {
+            "token": "@param 名称 说明",
+            "label": "参数说明",
+            "desc": "每个参数一条；没有 @parameter 这个标签。写错标签，javadoc 不会识别。"
+          },
+          {
+            "token": "@return 说明",
+            "label": "返回值",
+            "desc": "有返回值的方法说明返回内容；void 方法省略返回值说明。"
+          },
+          {
+            "token": "@throws 异常类型 说明",
+            "label": "异常说明",
+            "desc": "说明什么条件下抛出哪种异常；它是文档标签，不是 throw 语句。"
+          },
+          {
+            "token": "@author / @version",
+            "label": "类或作者信息",
+            "desc": "常写在类注释里；@since、@see、@deprecated 也可用。"
+          },
+          {
+            "token": "@deprecated",
+            "label": "已过时",
+            "desc": "标记不推荐使用的 API，最好再用 @see 或文字给出替代方案。"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "标签",
+          "放在哪里",
+          "作用"
+        ],
+        "rows": [
+          [
+            "`@param 参数名 说明`",
+            "方法注释",
+            "说明每个形参的含义和约束"
+          ],
+          [
+            "`@return 说明`",
+            "有返回值的方法注释",
+            "说明返回结果的含义与条件"
+          ],
+          [
+            "`@throws 异常类型 说明`",
+            "方法注释",
+            "说明什么情况下抛出哪种异常"
+          ],
+          [
+            "`@author` / `@version`",
+            "类注释",
+            "作者与版本；不是运行必需"
+          ],
+          [
+            "`@since` / `@see` / `@deprecated`",
+            "类或方法注释",
+            "起始版本、参见内容、不推荐使用"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "生成文档：命令行与旧 GUI 对照",
+        "badge": "补充",
+        "text": "JDK 8 自带 `javadoc` 命令。在源文件目录运行 `javadoc -d docs -encoding UTF-8 -charset UTF-8 JavaDocDemo.java`，会在 `docs` 文件夹生成 HTML。原笔记的“File → Export”是老 IDE 的操作，今天用命令行或 IDE 的 Generate JavaDoc 都可以。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "标签写错，javadoc 会提醒",
+        "text": "参数标签是 `@param`，不是 `@parameter`；返回值是 `@return`，不是 `@returns`。`javadoc` 的 doclint 会检查标签拼写和缺失情况，生成文档前先看清输出。`javac` 编译源码时会忽略注释，所以标签错误不一定阻止编译，但会让文档生成失败或丢失说明。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 局部变量、成员变量与作用域",
+        "anchor": "scope"
+      },
+      {
+        "type": "paragraph",
+        "text": "变量声明在哪里，决定了它的归属、默认值和使用范围。成员变量在类体中声明（实例字段属于对象，static 字段属于类）；局部变量在方法、构造方法或代码块中声明，方法形参也算局部变量。局部变量没有默认值，必须先赋值再读。"
+      },
+      {
+        "type": "code",
+        "filename": "ScopeDemo.java",
+        "language": "java",
+        "code": [
+          "public class ScopeDemo {",
+          "    int count = 100;",
+          "",
+          "    public static void main(String[] args) {",
+          "        ScopeDemo demo = new ScopeDemo();",
+          "        demo.show();",
+          "        demo.blocks();",
+          "        System.out.println(demo.count);",
+          "    }",
+          "",
+          "    void show() {",
+          "        int count = 3;",
+          "        System.out.println(count);",
+          "        System.out.println(this.count);",
+          "        {",
+          "            int inner = count + 1;",
+          "            System.out.println(inner);",
+          "        }",
+          "    }",
+          "",
+          "    void blocks() {",
+          "        {",
+          "            int local = 10;",
+          "            System.out.println(local);",
+          "        }",
+          "        {",
+          "            int local = 20;",
+          "            System.out.println(local);",
+          "        }",
+          "        for (int i = 0; i < 2; i++) {",
+          "            System.out.println(\"i=\" + i);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · 运行 ScopeDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 ScopeDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java ScopeDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "3",
+              "100",
+              "4",
+              "10",
+              "20",
+              "i=0",
+              "i=1",
+              "100"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "局部变量 vs 成员变量：先看作用域",
+        "steps": [
+          {
+            "icon": "play",
+            "title": "进入 show()",
+            "subtitle": "局部 count = 3 从声明处开始生效"
+          },
+          {
+            "icon": "eye",
+            "title": "直接写 count",
+            "subtitle": "优先找到局部变量，输出 3"
+          },
+          {
+            "icon": "target",
+            "title": "写 this.count",
+            "subtitle": "跳过局部变量，取对象的字段 100"
+          },
+          {
+            "icon": "refresh",
+            "title": "离开 show()",
+            "subtitle": "局部变量失效；对象字段还在，值为 100"
+          }
+        ],
+        "caption": "作用域是“名字在源码里的可见范围”；生命周期是“变量实际存在多久”。两者相关但不是一回事。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比项",
+          "局部变量",
+          "成员变量（实例字段）"
+        ],
+        "rows": [
+          [
+            "声明位置",
+            "方法、构造方法、代码块内；形参也算",
+            "类体中，方法外"
+          ],
+          [
+            "默认值",
+            "没有，使用前必须赋值",
+            "有默认值：数值 0/0.0、boolean false、char `'\\u0000'`、引用 null"
+          ],
+          [
+            "作用域",
+            "从声明处到所在代码块结束",
+            "整个类中（通过对象或 this 访问）"
+          ],
+          [
+            "同名时",
+            "局部变量遮蔽字段",
+            "用 `this.字段名` 访问被遮蔽的字段"
+          ],
+          [
+            "生命周期（示意）",
+            "每次进入代码块/调用时创建，离开后失效",
+            "随对象创建；对象不再被使用时才可能被回收"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "同名规则：重叠不行，先后可以",
+        "badge": "笔记纠错",
+        "text": "同一个方法里，作用域重叠的两处局部变量不可同名；但前后两个互不重叠的 `{ }` 块可以各自声明同名局部变量。方法形参也是局部变量，不可再在方法体中用同名局部变量重复声明。字段与局部变量可以同名：局部变量遮蔽字段，用 `this.字段` 访问字段；第 12 关还会用 this 区分构造方法参数。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "“成员变量在堆、局部变量在栈”只是示意",
+        "badge": "补充",
+        "text": "入门时可以把对象和实例字段画在堆、方法调用中的局部变量画在栈，方便理解；这不是 JVM 规范对每个变量存储位置的硬性规定（例如被内部类或 lambda 捕获的局部量、优化后的对象都可能不同）。本关不考内存位置，只考作用域、默认值和遮蔽规则。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 方法设计与调用栈：让代码更好读",
+        "anchor": "design"
+      },
+      {
+        "type": "paragraph",
+        "text": "方法不只看语法，还要好读。一个方法最好只承担一件清楚的事：`printReport()` 负责输出，`calculateTotal()` 负责计算，不要把什么都塞进 main。把重复代码提取成方法叫过程抽象；面向对象则用类与对象、封装、继承、多态来组织整个程序。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "方法调用栈（示意）",
+        "badge": "补充",
+        "text": "main 调用 `demo.add(3, 5)` 时，JVM 会为 add 分配一次调用记录，执行完 `return` 后回到 main 的下一句。方法一层层调用就形成调用栈；递归会在后续关卡接触，本关只要理解“调用会回来”。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 新手高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "rotate-cw",
+            "title": "有返回值的方法漏了分支 return",
+            "text": "只在 if 里 return，其他路径没有返回值，javac 报 missing return statement。",
+            "fix": "每条正常路径都 return；或让每条分支都返回一个合理的值。"
+          },
+          {
+            "icon": "keyboard",
+            "title": "void 方法里写 return 值",
+            "text": "void 表示不返回结果，`return 1;` 会编译失败。",
+            "fix": "用 `return;` 提前结束；或者把方法改成有返回值的方法。"
+          },
+          {
+            "icon": "file-text",
+            "title": "JavaDoc 写成 @parameter",
+            "text": "`@parameter` 不是 JavaDoc 标签，javadoc 不会把它识别为参数说明。",
+            "fix": "参数写 `@param 名称 说明`；返回值 `@return`，异常 `@throws`。"
+          },
+          {
+            "icon": "layers",
+            "title": "在重叠作用域里重名局部变量",
+            "text": "`int x = 1; { int x = 2; }` 编译失败；方法形参也不可与方法体中的同名局部变量重复声明。",
+            "fix": "换名字；先后不重叠的两个块可以各自使用同一个名字。"
+          },
+          {
+            "icon": "square-code",
+            "title": "把方法声明写进另一个方法",
+            "text": "普通方法必须声明在类体里，main 里再写一个普通方法声明会编译失败。",
+            "fix": "把方法移到类体；局部类可以带方法，但属于补充知识。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "审查 AI 生成的方法时，可以按这个顺序看："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "有返回值吗？每条正常路径都返回了兼容类型的值吗？",
+          "void 方法的 return 是否没有带值？JavaDoc 标签写对了吗？",
+          "局部变量是否先赋值？同名变量是不是在重叠作用域里重复声明？",
+          "方法有没有做超出名字承诺的事，异常和边界在 JavaDoc 里说清了吗？"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "7. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "方法 = 修饰符 + 返回类型 + 方法名 + 参数列表 + 方法体；普通方法声明在类体里，不嵌套在另一个方法里。",
+          "`return;` 提前结束 void 方法；`return 值;` 交回结果。有返回值的方法每条正常路径都要返回，void 方法不可返回值。",
+          "局部变量无默认值、必须先赋值；作用域重叠的同名局部变量不允许，前后不重叠的块可以同名；局部变量与字段同名时用 `this.` 访问字段。",
+          "JavaDoc 标签：@param、@return、@throws、@author、@version；不是 @parameter。用 `javadoc -d docs -encoding UTF-8 -charset UTF-8 文件名` 生成文档。",
+          "实例方法通过对象调用，静态方法通过类名调用；同类实例方法之间可直接调用；方法调用结束后，执行权回到调用点。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，去小练习里试一试：这次不只猜输出，还要检查每一条返回路径和每一个文档标签。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把方法变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l09-predict",
+        "type": "predict-output",
+        "title": "预测输出：三次 buy，三次不同的返回",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出结果（行末空格可忽略）。",
+        "filename": "ReturnQuiz.java",
+        "code": [
+          "public class ReturnQuiz {",
+          "    int stock = 10;",
+          "",
+          "    public static void main(String[] args) {",
+          "        ReturnQuiz quiz = new ReturnQuiz();",
+          "        System.out.println(quiz.buy(3));",
+          "        quiz.buy(8);",
+          "        System.out.println(quiz.stock);",
+          "        System.out.println(quiz.buy(-1));",
+          "    }",
+          "",
+          "    int buy(int count) {",
+          "        if (count <= 0) {",
+          "            return -1;",
+          "        }",
+          "        if (count > stock) {",
+          "            System.out.println(\"库存不足\");",
+          "            return 0;",
+          "        }",
+          "        stock = stock - count;",
+          "        return count;",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "3",
+          "库存不足",
+          "7",
+          "-1"
+        ],
+        "hint": "`quiz.buy(8);` 的返回值被丢弃了，但它仍会执行方法体并打印；`stock` 只在成功卖出时减少。",
+        "insight": "`buy(3)`：count>0、没超过库存，stock 从 10 变 7，返回 3，被打印。`buy(8)`：8>7，打印“库存不足”并返回 0，返回值被丢弃，库存不变。随后打印 stock 得 7。`buy(-1)`：count<=0，返回 -1 并被打印。",
+        "explanation": "输出依次为 3、库存不足、7、-1。注意：丢弃返回值不代表不执行方法；方法体里的打印和字段修改照样发生。`buy(8)` 因为库存不足，没有执行 `stock = stock - count;`，所以库存仍是 7。"
+      },
+      {
+        "id": "l09-bug",
+        "type": "find-bug",
+        "title": "找 Bug：有返回值的方法写了空的 return",
+        "xp": 15,
+        "prompt": "文件已经正确命名为 `BonusBug.java`。下面代码会编译失败，请点出导致失败的那一行。",
+        "filename": "BonusBug.java",
+        "codeLines": [
+          "public class BonusBug {",
+          "    static int bonus(int score) {",
+          "        if (score >= 90) {",
+          "            return;",
+          "        }",
+          "        return 5;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        System.out.println(bonus(95));",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          4
+        ],
+        "answer": "第 4 行：`bonus` 声明返回 int，不可写不带值的 `return;`；应改成 `return 10;` 之类的 int 值。",
+        "hint": "看 `bonus` 的返回类型是 int 还是 void；`return;` 能用于哪种方法？",
+        "insight": "`static int bonus` 承诺返回一个 int；第 4 行的 `return;` 没有值，编译器报“缺少返回值”。void 方法才能用不带值的 return。",
+        "explanation": "第 4 行的 `return;` 出现在有返回值的方法里，javac 会报 return 后面缺少返回值。应改成 `return 10;` 或其他 int 表达式。main 里的调用与输出、其他行都合法。"
+      },
+      {
+        "id": "l09-fill",
+        "type": "fill-blank",
+        "title": "代码填空：给方法补上规范 JavaDoc",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。填完后 `label(\"桃子\")` 输出 `桃子果篮`，`label(null)` 输出 `未知水果`。",
+        "filename": "LabelFill.java",
+        "template": [
+          "/**",
+          " * 生成带水果名的果篮标签。",
+          " *",
+          " * @{{1}} fruit 水果名称，可以为 null",
+          " * @{{2}} 果篮标签",
+          " */",
+          "public class LabelFill {",
+          "    public static void main(String[] args) {",
+          "        LabelFill fill = new LabelFill();",
+          "        System.out.println(fill.label(\"{{3}}\"));",
+          "        System.out.println(fill.label(null));",
+          "    }",
+          "",
+          "    String label(String fruit) {",
+          "        if (fruit == null || fruit.isEmpty()) {",
+          "            return \"未知水果\";",
+          "        }",
+          "        return fruit + \"果篮\";",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "param"
+          },
+          {
+            "id": "2",
+            "answer": "return"
+          },
+          {
+            "id": "3",
+            "answer": "桃子"
+          }
+        ],
+        "bank": [
+          "param",
+          "return",
+          "桃子",
+          "throws",
+          "void",
+          "class"
+        ],
+        "answer": "`@param fruit 水果名称，可以为 null`；`@return 果篮标签`；`fill.label(\"桃子\")`",
+        "hint": "JavaDoc 的参数标签是 `@param`，返回值标签是 `@return`；第三处要让第一次调用打印 `桃子果篮`。",
+        "insight": "第一个空位于 `@` 后且跟参数名，补 `param`；第二个空位于 `@` 后且说明返回内容，补 `return`；第三个空是字符串实参，要让返回结果成为“桃子果篮”，填“桃子”。",
+        "explanation": "`@parameter` 不是标准标签，`@throws` 用于异常说明，`void` 是返回类型关键词，`class` 是声明类的关键字。填对后程序输出 `桃子果篮` 与 `未知水果`；`fruit` 为 null 时 `fruit == null` 先成立，不会对 null 调用 `isEmpty()`，所以不会抛出空指针异常。"
+      },
+      {
+        "id": "l09-order",
+        "type": "order-lines",
+        "title": "代码排序：让 grade 方法交回结果",
+        "xp": 15,
+        "prompt": "下面 12 行被打乱了。请按正确顺序点击，让 `GradeOrder.java` 编译通过，并输出 `及格` 和 `待提升` 两行。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class GradeOrder {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "print-85",
+            "text": "        System.out.println(grade(85));"
+          },
+          {
+            "id": "print-59",
+            "text": "        System.out.println(grade(59));"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "method",
+            "text": "    static String grade(int score) {"
+          },
+          {
+            "id": "if",
+            "text": "        if (score >= 60) {"
+          },
+          {
+            "id": "return-pass",
+            "text": "            return \"及格\";"
+          },
+          {
+            "id": "close-if",
+            "text": "        }"
+          },
+          {
+            "id": "return-other",
+            "text": "        return \"待提升\";"
+          },
+          {
+            "id": "close-method",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "print-85",
+          "print-59",
+          "close-main",
+          "method",
+          "if",
+          "return-pass",
+          "close-if",
+          "return-other",
+          "close-method",
+          "close-class"
+        ],
+        "answer": [
+          "public class GradeOrder {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(grade(85));",
+          "        System.out.println(grade(59));",
+          "    }",
+          "    static String grade(int score) {",
+          "        if (score >= 60) {",
+          "            return \"及格\";",
+          "        }",
+          "        return \"待提升\";",
+          "    }",
+          "}"
+        ],
+        "hint": "类包住 main 和 grade；grade 必须在类体里、main 之外。if 里的 return 处理及格路径，if 结束后还要有一条 return 处理另一条路径。",
+        "insight": "main 先打印 grade(85) 的结果，再打印 grade(59) 的结果；grade 方法中，85>=60 走 `return \"及格\"`；59<60 跳过 if，执行最后的 `return \"待提升\"`。两个方法各有一个右花括号，最后闭合类。",
+        "explanation": "按顺序拼好后程序输出“及格”和“待提升”。如果漏掉最后的 `return \"待提升\";`，编译器会报 missing return statement，因为有返回值的方法必须覆盖每条正常路径。"
+      },
+      {
+        "id": "l09-why",
+        "type": "short-answer",
+        "title": "解释为什么：折扣方法为什么编译不过？",
+        "xp": 15,
+        "prompt": "下面的方法为什么编译失败？请指出错误，并给出两种不同的修改方案：`static int discount(int price) { if (price >= 100) { return price - 20; } }`",
+        "placeholder": "先指出哪条路径没有返回，再写两种修法……",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出方法声明返回 int，但 price < 100 时没有执行 return，可能走到方法末尾不返回值，编译器会报 missing return statement。",
+            "hint": "当 if 不成立时，程序会执行到哪？那条路径有没有 return？"
+          },
+          {
+            "id": "r2",
+            "label": "给出一种修法：在 if 后补 `return price;`，或用 if/else 让两条路径都返回 int，保证每条正常路径都有返回值。",
+            "hint": "让“没有优惠”的路径也明确交回一个 int。"
+          },
+          {
+            "id": "r3",
+            "label": "给出另一种不同思路：把返回类型改为 void 并直接打印（同时去掉 `return 值;`，调用处不再把结果当返回值用），或说明用抛出异常处理另一条路径等其他可行方案。",
+            "hint": "如果不打算交回结果，方法的返回类型和 return 写法都要一起改。"
+          }
+        ],
+        "referenceAnswer": "编译失败原因：discount 声明返回 int，但只有 price >= 100 时才 return；price < 100 时会走到方法末尾，没有任何返回值，javac 报 missing return statement。修改方案一：在 if 后补 `return price;`（或用 if/else 让两个分支都 return），保证每条正常路径都返回 int。修改方案二：把返回类型改成 void，在方法里直接打印折扣结果；此时不可写 `return price - 20;`，调用方也不可把它当作 int 返回值使用。",
+        "answer": "discount 的 price < 100 路径没有返回值，编译器报 missing return statement。修法一：在 if 后补 `return price;`；修法二：把返回类型改为 void 并直接打印，或让另一条路径抛出异常。",
+        "hint": "先看方法声明的返回类型，再沿着 price < 100 这条路径走到方法末尾。",
+        "insight": "javac 会检查控制流：int 方法必须保证每条能正常走到末尾的路径都返回值。price >= 100 的路径 return 了；price < 100 的路径直接落到末尾，所以报错。修法可以补一条 return，或把方法改成 void 直接打印。",
+        "explanation": "有返回值的方法不是“至少有一条 return”就行，而是每条正常路径都要返回兼容类型的值。补 `return price;` 后，两条路径分别返回 price - 20 与 price。若改用 void，方法不再返回值，`return price - 20;` 也要改成打印或其他语句；如果选择在另一条路径抛出异常，那条路径不会正常结束，也能满足编译器的检查。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次，AI 交来一个“折扣计算”方法，还说 JavaDoc 已经写得很规范。请把审查员模式打开：先看标签，再沿每条返回路径走一遍。",
+    "exercise": {
+      "id": "l09-ai",
+      "type": "multi-choice",
+      "title": "折扣方法事故调查：标签和返回路径",
+      "xp": 20,
+      "aiClaim": "我用 `@parameter` 标好了参数，也在优惠分支里写了 `return`，所以这段代码既能编译，JavaDoc 也完全规范。",
+      "filename": "PriceReview.java",
+      "prompt": "AI 的保证至少有两处不成立。以下哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "/**",
+        " * 计算折后价。",
+        " * @parameter price 原价",
+        " * @return 折后价",
+        " */",
+        "public class PriceReview {",
+        "    public static void main(String[] args) {",
+        "        PriceReview review = new PriceReview();",
+        "        System.out.println(review.discount(120));",
+        "        System.out.println(review.discount(80));",
+        "    }",
+        "",
+        "    double discount(int price) {",
+        "        if (price >= 100) {",
+        "            return price - 20;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`@parameter` 不是合法的 JavaDoc 标签，应改为 `@param price 原价`；生成文档时它不会被识别为参数说明。"
+        },
+        {
+          "id": "B",
+          "label": "`discount` 声明返回 double，但 price < 100 时没有 return，javac 会报 missing return statement，代码编译失败。"
+        },
+        {
+          "id": "C",
+          "label": "`return price - 20;` 返回 int，而方法声明 double，Java 不允许 int 自动转成 double，必须写 `(double)` 强制转换。"
+        },
+        {
+          "id": "D",
+          "label": "类注释缺少 `@author`，javac 会因此判为编译错误。"
+        },
+        {
+          "id": "E",
+          "label": "把 `discount` 的返回类型改成 `void` 就能让原代码通过编译。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。`@parameter` 应改为 `@param`；`price < 100` 的分支缺少返回值。",
+      "hint": "先看方法声明的返回类型，再沿每条路径检查有没有 return；JavaDoc 标签要逐字对照 `@param`。",
+      "insight": "`@parameter` 不是标准标签，参数说明是 `@param`。`discount` 返回 double，但 price < 100 时没有 return，编译器会报 missing return statement。int 表达式返回 double 是合法的拓宽转换，不需要强转；@author 是文档标签，不影响 javac；只把返回类型改成 void 仍然会留下 `return 值;` 和调用处把方法调用当 double 用的问题，难以让原代码通过编译。",
+      "explanation": "A、B 正确：JavaDoc 不识别 `@parameter`，应使用 `@param`；折扣方法缺少 price < 100 路径的 return，编译失败。C 错：int 到 double 是自动拓宽转换；D 错：@author 不影响 javac；E 错：void 方法不可 `return price - 20;`，main 里也难以把它当返回值打印，需要连同方法体和调用一起改。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把方法模块送上线",
+    "intro": "果香小铺的等级与折扣工具要今天上线。你是最后一道关卡：先读懂返回路径，再亲手拼出能编译的方法类，最后判断作用域和静态规则。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l09-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：返回值和打印要分清",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？",
+        "code": [
+          "public class BossReturn {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(level(85));",
+          "        level(40);",
+          "        System.out.println(level(59));",
+          "    }",
+          "",
+          "    static String level(int score) {",
+          "        if (score >= 90) {",
+          "            return \"优秀\";",
+          "        }",
+          "        if (score >= 60) {",
+          "            return \"及格\";",
+          "        }",
+          "        System.out.println(\"继续努力\");",
+          "        return \"待提升\";",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "四行：`及格`、`继续努力`、`继续努力`、`待提升`"
+          },
+          {
+            "id": "B",
+            "label": "三行：`及格`、`继续努力`、`待提升`"
+          },
+          {
+            "id": "C",
+            "label": "四行：`及格`、`继续努力`、`及格`、`待提升`"
+          },
+          {
+            "id": "D",
+            "label": "编译失败，因为 `level(40)` 的返回值没有接收"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出四行：`及格`、`继续努力`、`继续努力`、`待提升`。",
+        "hint": "`level(85)` 的返回值被打印；`level(40)` 的返回值被丢弃，但方法体照样执行；`level(59)` 也会进入打印“继续努力”的那条路径。",
+        "insight": "`level(85)`：85 >= 60 但 < 90，返回“及格”，由外层 println 打印。`level(40)`：两个 if 都不成立，先执行 `System.out.println(\"继续努力\")`，再 return “待提升”；返回值没有被接收，程序忽略它。`level(59)`：也不满足前两个 if，同样先打印“继续努力”，再返回“待提升”，由外层 println 打印。",
+        "explanation": "输出依次为“及格”“继续努力”“继续努力”“待提升”，共四行。Java 允许忽略有返回值方法的返回值，把那行调用当作语句执行；方法内部的打印仍会发生。`level(40)` 的返回值被丢弃，但它的“继续努力”打印不会消失；`level(59)` 也走同一条低分路径，所以“继续努力”出现两次。"
+      },
+      {
+        "id": "l09-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：拼出带提前返回的总价方法",
+        "xp": 15,
+        "prompt": "下面代码行被打乱了。请按正确顺序点击，让 `BossMethod.java` 编译通过，并输出 `36` 和 `0` 两行。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class BossMethod {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "print-36",
+            "text": "        System.out.println(total(3, 12));"
+          },
+          {
+            "id": "print-zero",
+            "text": "        System.out.println(total(-1, 12));"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "method",
+            "text": "    static int total(int count, int price) {"
+          },
+          {
+            "id": "if",
+            "text": "        if (count <= 0) {"
+          },
+          {
+            "id": "return-zero",
+            "text": "            return 0;"
+          },
+          {
+            "id": "close-if",
+            "text": "        }"
+          },
+          {
+            "id": "return-total",
+            "text": "        return count * price;"
+          },
+          {
+            "id": "close-method",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "print-36",
+          "print-zero",
+          "close-main",
+          "method",
+          "if",
+          "return-zero",
+          "close-if",
+          "return-total",
+          "close-method",
+          "close-class"
+        ],
+        "answer": [
+          "public class BossMethod {",
+          "    public static void main(String[] args) {",
+          "        System.out.println(total(3, 12));",
+          "        System.out.println(total(-1, 12));",
+          "    }",
+          "    static int total(int count, int price) {",
+          "        if (count <= 0) {",
+          "            return 0;",
+          "        }",
+          "        return count * price;",
+          "    }",
+          "}"
+        ],
+        "hint": "main 先打印两次调用；total 中数量不合法时提前 return 0，否则执行最后的 `return count * price;`。两个方法的右花括号要分别闭合。",
+        "insight": "`total(3, 12)` 中 count > 0，跳过 if，返回 3*12=36；`total(-1, 12)` 中 count <= 0，提前 return 0。两次结果分别被 main 中的 println 打印。",
+        "explanation": "按顺序拼好后程序输出 36 和 0。total 的两条返回路径分别处理 count<=0 与正常数量；如果去掉最后的 `return count * price;`，编译器会报 missing return statement。"
+      },
+      {
+        "id": "l09-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：同名变量与 this",
+        "xp": 10,
+        "prompt": "阅读程序，选出所有正确的说法。",
+        "code": [
+          "public class BossScope {",
+          "    int stock = 10;",
+          "",
+          "    public static void main(String[] args) {",
+          "        BossScope shop = new BossScope();",
+          "        shop.restock(5);",
+          "        System.out.println(shop.stock);",
+          "    }",
+          "",
+          "    void restock(int count) {",
+          "        int stock = 3;",
+          "        System.out.println(stock);",
+          "        this.stock += count;",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "第一行输出 3，因为方法内的 `int stock = 3;` 遮蔽了同名字段；要访问字段需用 `this.stock`。"
+          },
+          {
+            "id": "B",
+            "label": "第二行输出 15，`this.stock += count` 修改的是对象字段（10 + 5）。"
+          },
+          {
+            "id": "C",
+            "label": "两个 stock 同名，所以该程序编译失败。"
+          },
+          {
+            "id": "D",
+            "label": "把 `restock` 改成 `static void restock(int count)` 后，现有的 `this.stock += count;` 仍然合法。"
+          },
+          {
+            "id": "E",
+            "label": "方法内局部变量 stock 的作用域包括整个 BossScope 类，所以 main 里也能直接使用它。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B"
+        ],
+        "answer": "A、B。",
+        "hint": "先看两个 stock 分别在哪个作用域；`this.` 指谁；static 方法里有没有 this。",
+        "insight": "`int stock = 3;` 是 restock 方法里的局部变量，作用域在方法体；它遮蔽了同名字段，所以 `println(stock)` 打印 3。`this.stock` 明确指向对象字段，初值 10，加上 count=5 后为 15；main 里通过 `shop.stock` 看到 15。字段与局部变量同名是允许的；把方法改成 static 后，方法内没有 this，`this.stock` 会编译失败；局部变量 stock 在 main 中不可见。",
+        "explanation": "A、B 正确。C 错：字段与局部变量可以同名，局部变量遮蔽字段。D 错：static 方法没有 this，不可写 `this.stock`。E 错：局部变量 stock 的作用域只在 restock 方法内，main 难以直接使用。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 方法",
+    "intro": "如果你已经掌握方法声明、return、作用域和 JavaDoc，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到本关学习。",
+    "exercises": [
+      {
+        "id": "l09-place-1",
+        "type": "single-choice",
+        "title": "void 方法里的提前返回",
+        "xp": 0,
+        "prompt": "下面程序运行后，控制台会输出什么？",
+        "filename": "PlaceTicket.java",
+        "code": [
+          "public class PlaceTicket {",
+          "    static void show(int n) {",
+          "        if (n <= 0) {",
+          "            return;",
+          "        }",
+          "        System.out.println(n);",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        show(0);",
+          "        show(2);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "只输出 `2`"
+          },
+          {
+            "id": "B",
+            "label": "输出 `0` 和 `2`"
+          },
+          {
+            "id": "C",
+            "label": "编译失败：void 方法中不可写 return"
+          },
+          {
+            "id": "D",
+            "label": "运行时抛异常，因为 show(0) 提前返回"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。只输出 `2`。",
+        "hint": "`show(0)` 进入方法后，n <= 0 为真，会执行 `return;`，后面的 println 还会执行吗？",
+        "insight": "show(0)：0 <= 0，执行 `return;` 立即结束方法，不打印。show(2)：2 <= 0 为假，执行 println 输出 2。void 方法允许 `return;`，不需要返回值。",
+        "explanation": "`return;` 在 void 方法中合法，作用是把控制权交回调用处并结束本次方法调用。所以只输出 2。"
+      },
+      {
+        "id": "l09-place-2",
+        "type": "single-choice",
+        "title": "作用域与同名局部变量",
+        "xp": 0,
+        "prompt": "假设下面各段代码都位于一个 void 方法体内。哪一段能通过编译？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`{ { int x = 1; } { int x = 2; } }`"
+          },
+          {
+            "id": "B",
+            "label": "`{ int x = 1; { int x = 2; } }`"
+          },
+          {
+            "id": "C",
+            "label": "`{ int x; System.out.println(x); }`"
+          },
+          {
+            "id": "D",
+            "label": "`{ int x = 1; int x = 2; }`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "看每个 x 的作用域是否重叠；局部变量是否先赋值；同一个块里能否重复声明。",
+        "insight": "A 的两个 x 位于前后两个互不重叠的块中，各自有效，合法。B 的内层块试图在外层 x 仍可见时再声明 x，非法；C 的 x 没有赋值就读取，编译失败；D 在同一个块里重复声明同名的 x，非法。",
+        "explanation": "局部变量的作用域从声明处开始到所在块结束。前后不重叠的块可以复用同一个名字；重叠范围里不可重新声明，也不可读取未赋值的局部变量。"
+      },
+      {
+        "id": "l09-place-3",
+        "type": "single-choice",
+        "title": "JavaDoc 标签",
+        "xp": 0,
+        "prompt": "下面关于 JavaDoc 的说法，哪一项正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "参数说明用 `@param 名称 说明`；返回值用 `@return`；异常用 `@throws 异常类型 说明`。"
+          },
+          {
+            "id": "B",
+            "label": "参数说明的标准标签是 `@parameter`，`@param` 只是缩写。"
+          },
+          {
+            "id": "C",
+            "label": "`@return` 也应当用于没有返回值的 void 方法，用来注明“没有返回值”。"
+          },
+          {
+            "id": "D",
+            "label": "JavaDoc 注释会被编译进 .class，并由 JVM 在运行时提供给调用者。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "参数、返回值和异常各有标准标签；JavaDoc 是给人和 javadoc 工具看的源级文档。",
+        "insight": "`@param` 说明参数，`@return` 说明返回值，`@throws` 说明异常；没有 `@parameter` 标签。void 方法没有返回值，省略 `@return` 说明；JavaDoc 注释不会被编译进 .class 供 JVM 运行时读取。",
+        "explanation": "A 是标准的标签用法。B 的 `@parameter` 不存在；C 把 `@return` 用在没有返回值的方法上不符合语义；D 混淆了源码文档与编译后的字节码。"
+      }
+    ]
+  }
+}

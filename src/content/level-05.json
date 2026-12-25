@@ -1,0 +1,1130 @@
+{
+  "schemaVersion": 1,
+  "id": 5,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第五章",
+  "title": "循环结构（一）",
+  "headline": "把重复交给循环，把“停下来”握在自己手里。",
+  "intro": "有些事做一次就够，有些事要重复到条件满足为止。这一关用 while 与 do-while，学会让程序重复却不失控。",
+  "minutes": 30,
+  "xp": 150,
+  "difficulty": "入门",
+  "accent": "blue",
+  "objectives": [
+    {
+      "icon": "repeat",
+      "title": "分清两种循环",
+      "text": "说清 while 先判后做与 do-while 先做后判的差别"
+    },
+    {
+      "icon": "list-checks",
+      "title": "补齐循环四要素",
+      "text": "用初始化、条件、循环体、迭代检查每一段循环"
+    },
+    {
+      "icon": "shield-check",
+      "title": "守住 null 安全",
+      "text": "用常量在前或 Objects.equals 避开空指针"
+    },
+    {
+      "icon": "bug",
+      "title": "学会调试循环",
+      "text": "用断点、单步、观察变量找到死循环的原因"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“循环五次”，屏幕却停不下来",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺开张第一天，你想给顾客做一块“集章进度牌”：每集一枚章，屏幕报一次进度，集满五枚就换购。AI 很快发来一段“检查过”的代码："
+      },
+      {
+        "type": "code",
+        "filename": "StampDesk.java",
+        "language": "java",
+        "code": [
+          "public class StampDesk {",
+          "    public static void main(String[] args) {",
+          "        int stamp = 0;",
+          "        while (stamp < 5) {",
+          "            System.out.println(\"已集章：\" + stamp);",
+          "        }",
+          "        System.out.println(\"集满五枚，换购成功！\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 在旁边补了一句：“`stamp` 从 0 开始，每次小于 5 就继续，正好打印五次。”"
+      },
+      {
+        "type": "paragraph",
+        "text": "你盯着循环体看了一会儿：`stamp` 的值从头到尾都没有变过。屏幕真的会乖乖打印五次吗？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别运行，先找循环里少的零件",
+        "text": "这段代码有初始化（`int stamp = 0`）、有条件（`stamp < 5`）、有循环体（那句打印），却少了让 `stamp` 增长的**迭代**。如果直接运行，它会一直打印“已集章：0”，永远到不了“集满五枚”。学完这一关，你不仅能修好它，还能说清为什么。"
+      },
+      {
+        "type": "quote",
+        "text": "循环不是“把同一段话多写几遍”，而是“用同一个规则，重复到该停为止”。",
+        "source": "—— 这一关的思考方式"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关会沿着下面这条路线走。每到一处，都拿刚才的“集章事故”对照一下："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住停不下来的代码"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "while、do-while 与调试"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型练手感"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "看穿“== 判断内容”"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把循环安全送上岗"
+          }
+        ],
+        "caption": "5 个阶段全部完成就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "全程按 Java 8 验证",
+        "badge": "补充 · 版本",
+        "text": "本关代码统一用 **Java 8** 编译运行。`java.util.Objects.equals` 在 Java 7 就已加入，Java 8 可以直接使用；`var` 自动推断类型是 Java 10+ 的写法，本关不会用到。代码块可以复制到本地 JDK 8 里亲手试跑。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先记住这个画面：循环像一台自动运转的榨汁机，初始化是放料，条件是“还要不要继续”，循环体是榨汁，迭代是让下一轮和上一轮不同。少了迭代，机器只会原地转。下面把它拆开看。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "while、do-while 与停下来的办法",
+    "subtitle": "先看流程，再读代码，最后追问一句：循环变量什么时候变？",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 循环四要素：写之前先问四个问题",
+        "anchor": "four-parts"
+      },
+      {
+        "type": "paragraph",
+        "text": "循环让同一段代码重复执行。分析一段循环，先找四样东西：**循环变量从哪里开始**（初始化）、**满足什么条件继续**（循环条件）、**每次重复做什么**（循环体）、**什么东西在改变**（迭代）。四样对上了，循环通常就好读、好改、也好停。"
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "**初始化**：循环变量一开始是多少？例如 `int cups = 3;`。",
+          "**循环条件**：什么情况下继续？它必须是 `boolean` 结果，例如 `cups > 0`。",
+          "**循环体**：每一轮真正要做的事，例如打印或累加。",
+          "**迭代**：一轮结束时改变循环变量，例如 `cups--;`，让条件最终能变成 `false`。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "四要素是分析模型，不是语法的硬性要求",
+        "badge": "笔记纠错",
+        "text": "原文把四要素说成“无论哪种循环都必不可少”，更准确地说：它是**帮助我们读懂和写对循环的分析模型**。Java 允许 `while (true)` 这样没有显式条件和迭代的写法，但它必须靠 `break`、`return` 或抛出异常离开循环，否则会永远运行。写学习阶段的循环时，仍建议让四要素清楚可见。"
+      },
+      {
+        "type": "heading",
+        "text": "2. while：先判断，再决定要不要执行",
+        "anchor": "while"
+      },
+      {
+        "type": "paragraph",
+        "text": "`while` 的形状是 `while (条件) { 循环体; 迭代 }`。每轮先算条件：为 `true` 才进入循环体；为 `false` 就跳过整个循环。因此，**条件第一次就是 false 时，循环体一次也不执行**。"
+      },
+      {
+        "type": "flow",
+        "title": "while 的走法",
+        "steps": [
+          {
+            "icon": "circle-help",
+            "title": "判断条件",
+            "subtitle": "条件为 false 就跳过整个循环"
+          },
+          {
+            "icon": "repeat",
+            "title": "执行循环体",
+            "subtitle": "做这一轮要完成的事"
+          },
+          {
+            "icon": "refresh",
+            "title": "执行迭代",
+            "subtitle": "改变循环变量，让条件有变化"
+          },
+          {
+            "icon": "rotate-cw",
+            "title": "回到条件",
+            "subtitle": "再判断一次，直到条件为 false"
+          }
+        ],
+        "caption": "先判后做：判断在循环体之前，迭代在循环体之后。"
+      },
+      {
+        "type": "code",
+        "filename": "WhileDemo.java",
+        "language": "java",
+        "code": [
+          "public class WhileDemo {",
+          "    public static void main(String[] args) {",
+          "        int cups = 3;",
+          "        while (cups > 0) {",
+          "            System.out.println(\"还有 \" + cups + \" 杯\");",
+          "            cups--;",
+          "        }",
+          "        System.out.println(\"售罄，cups=\" + cups);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "WhileDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "还有 3 杯",
+              "还有 2 杯",
+              "还有 1 杯",
+              "售罄，cups=0"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先检查，再执行",
+        "text": "条件第一次为 `false` 时，`while` 循环体一次也不执行。例如 `int cups = 0; while (cups > 0) { ... }` 不会输出任何“还有……杯”。另外，条件必须是 `boolean`：`while (cups)`（`cups` 是 `int`）在 Java 里会编译失败，不可像某些语言那样把数字当真假。"
+      },
+      {
+        "type": "heading",
+        "text": "3. do-while：至少先做一次",
+        "anchor": "do-while"
+      },
+      {
+        "type": "paragraph",
+        "text": "`do-while` 把循环体写在前面：先执行一次，再判断条件；条件为 `true` 才回到循环体。固定写法是 `do { ... } while (条件);`，末尾的**分号不可省**。它的准确特点是“**至少执行一次**”，不是“条件不起作用”。"
+      },
+      {
+        "type": "code",
+        "filename": "DoWhileDemo.java",
+        "language": "java",
+        "code": [
+          "public class DoWhileDemo {",
+          "    public static void main(String[] args) {",
+          "        String stock = \"售罄\";",
+          "        do {",
+          "            System.out.println(\"欢迎光临果香小铺\");",
+          "        } while (\"有货\".equals(stock));",
+          "        System.out.println(\"今天的营业结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "DoWhileDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "欢迎光临果香小铺",
+              "今天的营业结束"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`stock` 是“售罄”，条件一开始就是 `false`，但 `do-while` 仍然先输出了一次欢迎语。若换成 `while`，同样的条件一次都不会输出。两者的差别只有一处：**判断发生在循环体之前，还是之后**。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比点",
+          "while",
+          "do-while"
+        ],
+        "rows": [
+          [
+            "判断时机",
+            "先判断，后执行",
+            "先执行一次，再判断"
+          ],
+          [
+            "条件一开始为 false",
+            "循环体执行 0 次",
+            "循环体恰好执行 1 次"
+          ],
+          [
+            "典型场景",
+            "次数未知，而且可能一次都不做",
+            "至少要先做一次，例如先输入再检查"
+          ],
+          [
+            "语法收尾",
+            "`while (条件) { ... }`",
+            "`do { ... } while (条件);`（分号不可省）"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "do-while 的条件变量要在外面声明",
+        "badge": "笔记纠错",
+        "text": "条件里用到的变量必须在 `do` 之前声明。若把 `int count = 0;` 写在 `do { ... }` 里面，出了右花括号就超出作用域，`while (count < 3)` 会编译失败；即使能访问，每轮重新从 0 开始也会让循环到不了终点。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 循环为什么会停不下来？",
+        "anchor": "debug"
+      },
+      {
+        "type": "paragraph",
+        "text": "死循环不一定是语法错误。常见原因有：忘记写迭代、迭代方向写反、边界条件永远不成立、在 `while` 里执行 `continue` 前没有更新变量。先在心里跟踪每一轮结束时循环变量变成了什么，再用调试工具一轮轮看。"
+      },
+      {
+        "type": "code",
+        "filename": "DebugDemo.java",
+        "language": "java",
+        "code": [
+          "public class DebugDemo {",
+          "    public static void main(String[] args) {",
+          "        int total = 0;",
+          "        int i = 1;",
+          "        while (i <= 4) {",
+          "            total += i;",
+          "            System.out.println(\"i=\" + i + \", total=\" + total);",
+          "            i++;",
+          "        }",
+          "        System.out.println(\"final=\" + total);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "DebugDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "i=1, total=1",
+              "i=2, total=3",
+              "i=3, total=6",
+              "i=4, total=10",
+              "final=10"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "调试三步：断点、单步、看变量",
+        "badge": "补充",
+        "text": "在 IDE 里给循环条件或循环体第一行设置**断点**；用“单步进入/单步跳过”一轮轮执行；打开**变量窗口**观察 `i`、`total` 的变化，必要时设置条件断点。旧教程围绕 MyEclipse 的按钮不必照搬，IntelliJ IDEA、VS Code 的操作思路一致。调试的目的不是背按钮，而是找到“从哪一轮开始和预期不一样”。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "rotate-cw",
+            "title": "忘了迭代，while 永远为真",
+            "text": "`int cups = 3; while (cups > 0) { System.out.println(cups); }` 中 `cups` 从未改变，屏幕会一直打印 3。",
+            "fix": "在循环体末尾写 `cups--;`（或其他能改变条件的语句），并确认改变方向正确。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "把 `=` 写进条件",
+            "text": "`while (running = false)` 在 `running` 为 `boolean` 时能编译，却会把 `running` 赋成 `false` 并直接结束循环；本意通常是 `==`。",
+            "fix": "比较用 `==`，或直接写 `while (running)`；条件里尽量只放判断，不做赋值。"
+          },
+          {
+            "icon": "split",
+            "title": "do-while 末尾漏分号",
+            "text": "`} while (count < 3)` 后面没有分号时，`javac` 会报错，程序根本编译不出来。",
+            "fix": "固定写成 `} while (条件);`，把分号当成 do-while 语法的一部分。"
+          },
+          {
+            "icon": "eye",
+            "title": "在 do-while 里重新定义条件变量",
+            "text": "把 `int count = 0;` 写进 `do { ... }` 的花括号里，`while (count < 3)` 访问不到它；即使能访问，每轮重置也会让循环停不下来。",
+            "fix": "循环变量声明在 `do` 之前，循环体内只更新它。"
+          },
+          {
+            "icon": "target",
+            "title": "把 `<` 和 `<=` 混着用",
+            "text": "`int i = 0; while (i <= 5) { ...; i++; }` 会执行 6 次，不是 5 次；想要 0 到 4 共五次，应该写 `i < 5`。",
+            "fix": "先写清起点和终点，再决定用 `<` 还是 `<=`；拿不准就把次数打印出来核对。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "5. String 比较：equals 与 null 安全",
+        "anchor": "equals"
+      },
+      {
+        "type": "paragraph",
+        "text": "`==` 比较两个引用是否指向同一个对象；`equals` 比较内容。`String` 的 `equals` 不抛异常的前提是：**调用它的那个对象不是 null**。所以“常量放前面”不是为了好看，而是为了让调用者一定非 null。"
+      },
+      {
+        "type": "code",
+        "filename": "EqualsSafeDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.Objects;",
+          "",
+          "public class EqualsSafeDemo {",
+          "    public static void main(String[] args) {",
+          "        String input = null;",
+          "        System.out.println(\"open\".equals(input));",
+          "        System.out.println(Objects.equals(input, \"open\"));",
+          "        System.out.println(Objects.equals(input, null));",
+          "        String typed = new String(\"open\");",
+          "        String expected = \"open\";",
+          "        System.out.println(typed.equals(expected));",
+          "        System.out.println(typed == expected);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "EqualsSafeDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "false",
+              "false",
+              "true",
+              "true",
+              "false"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "当 code 为 null 时",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`code.equals(\"open\")`",
+            "抛出 NullPointerException",
+            "在 null 上调用实例方法会失败"
+          ],
+          [
+            "`\"open\".equals(code)`",
+            "返回 false",
+            "字面量一定不是 null，常量在前更安全"
+          ],
+          [
+            "`Objects.equals(code, \"open\")`",
+            "返回 false",
+            "两边都允许为 null；`Objects.equals(null, null)` 返回 true"
+          ],
+          [
+            "`code == null`",
+            "返回 true",
+            "用于判空可以，但它不是内容比较"
+          ],
+          [
+            "`code == \"open\"`",
+            "返回 false",
+            "比较引用身份，内容相同也不保证为 true"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：常量放前面，防的是 NPE",
+        "badge": "笔记纠错",
+        "text": "原文“能够确定不是空值的放前面，可能为空值的放后面”语序不严谨。准确说法是：**调用 `equals` 的那个对象必须非 null**，所以把确定非 null 的字面量或常量放前面，写成 `\"open\".equals(code)`。若两边都可能为 null，用 `Objects.equals(a, b)`；`==` 比较引用，不比较内容。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "输入校验里的循环",
+        "badge": "补充",
+        "text": "`hasNextInt()` 只预判下一个 token 能否解析成整数，不消费它。要跳过无效输入，可以用 `while (!input.hasNextInt()) { input.next(); }`，跳出后再调用 `input.nextInt()`。如果只判断却不消费，下一次判断看到的还是同一个无效 token，循环就停不下来了。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "循环四要素是分析工具：初始化、条件、循环体、迭代。写之前问一遍，写完再核对一遍。",
+          "`while` 先判后做，可能 0 次；`do-while` 先做后判，至少 1 次；`do { ... } while (条件);` 末尾有分号。",
+          "死循环先查迭代：有没有改变循环变量？方向对吗？条件最终会变成 false 吗？",
+          "`code.equals(\"x\")` 在 code 为 null 时会抛 NPE；常量在前写 `\"x\".equals(code)`，两边都可能为 null 用 `Objects.equals`。",
+          "调试循环用“断点 → 单步 → 观察变量”，不要只靠打印和猜。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，去练习里让循环按你的节奏停下来。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把循环变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l05-predict",
+        "type": "predict-output",
+        "title": "预测输出：while 与 do-while 的分岔",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出来（行末空格可忽略）。",
+        "filename": "LoopPredict.java",
+        "code": [
+          "public class LoopPredict {",
+          "    public static void main(String[] args) {",
+          "        int left = 3;",
+          "        while (left > 0) {",
+          "            System.out.println(\"while \" + left);",
+          "            left--;",
+          "        }",
+          "        int ticket = 0;",
+          "        do {",
+          "            ticket++;",
+          "            System.out.println(\"do-while \" + ticket);",
+          "        } while (ticket < 0);",
+          "        System.out.println(\"left=\" + left + \", ticket=\" + ticket);",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "while 3",
+          "while 2",
+          "while 1",
+          "do-while 1",
+          "left=0, ticket=1"
+        ],
+        "hint": "`while` 在进入前先看 `left > 0`；`do-while` 先执行一次，再检查 `ticket < 0`。",
+        "insight": "`while` 从 3 开始，每轮先打印再减 1，所以打印 3、2、1，结束时 `left` 为 0。`do-while` 不管条件如何都先执行：`ticket` 从 0 变成 1，打印 `do-while 1`；再判断 `1 < 0` 为 false，退出。最后拼出 `left=0, ticket=1`。",
+        "explanation": "`while (left > 0)` 依次执行三次，输出 `while 3`、`while 2`、`while 1`，`left` 变为 0。之后 `do` 先执行：`ticket` 变为 1，输出 `do-while 1`；接着判断 `1 < 0` 为 false，不再重复。最后一行把两个变量拼在一起输出 `left=0, ticket=1`。注意 do-while 至少执行一次，不可因为条件最后为 false 就跳过它。"
+      },
+      {
+        "id": "l05-bug",
+        "type": "find-bug",
+        "title": "找 Bug：永远卖不完的果茶",
+        "xp": 15,
+        "prompt": "文件已经命名为 `CountdownBug.java`。程序运行后不但没有打印“卖完了”，反而一直刷“剩余 3”。问题出在哪一行？",
+        "filename": "CountdownBug.java",
+        "codeLines": [
+          "public class CountdownBug {",
+          "    public static void main(String[] args) {",
+          "        int cups = 3;",
+          "        while (cups > 0) {",
+          "            System.out.println(\"剩余 \" + cups);",
+          "            cups++;",
+          "        }",
+          "        System.out.println(\"卖完了\");",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          6
+        ],
+        "answer": "第 6 行：`cups++;` 让 `cups` 越来越大，`cups > 0` 永远为真；应改为 `cups--;`。",
+        "hint": "盯住循环变量 `cups` 在每轮末尾的变化：它离 0 更近了，还是更远了？",
+        "insight": "初始 `cups` 是 3，条件 `3 > 0` 为真，进入循环；打印后执行 `cups++`，变成 4。下一轮条件 `4 > 0` 仍为真，如此循环，永远不会到达 0。问题不在条件写法，而在迭代方向。",
+        "explanation": "第 6 行的 `cups++` 本意应是 `cups--`。递增会让 `cups` 远离终止条件，形成死循环。代码能通过编译，所以 `javac` 不会提醒；要发现这类问题，必须像调试那样跟踪循环变量。除此之外，类名、文件名、条件和打印语句都正确。"
+      },
+      {
+        "id": "l05-fill",
+        "type": "fill-blank",
+        "title": "代码填空：输入 0 就收工",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。程序读入若干整数，输入 0 结束，并输出它们的合计。把文件保存为 `SumUntilZero.java`，用输入 `5 7 8 0` 运行时，应输出 `合计：20`。",
+        "filename": "SumUntilZero.java",
+        "template": [
+          "import java.util.Scanner;",
+          "",
+          "public class SumUntilZero {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        int total = 0;",
+          "        int number = input.nextInt();",
+          "        while (number != 0) {",
+          "            total = total + {{1}};",
+          "            number = {{2}};",
+          "        }",
+          "        System.out.println(\"合计：\" + {{3}});",
+          "        input.close();",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "number"
+          },
+          {
+            "id": "2",
+            "answer": "input.nextInt()"
+          },
+          {
+            "id": "3",
+            "answer": "total"
+          }
+        ],
+        "bank": [
+          "number",
+          "input.nextInt()",
+          "total",
+          "input.next()",
+          "count"
+        ],
+        "answer": "`number`；`input.nextInt()`；`total`。",
+        "hint": "`total` 要累加“当前这个数”；循环末尾要读入下一个数；最后打印累加结果。",
+        "insight": "循环体拿到的是当前 `number`，所以累加时应写 `total = total + number;`；下一轮开始前，要用 `input.nextInt()` 把下一个数读进 `number`；循环结束后输出 `total`。`input.next()` 读的是字符串，不可直接赋给 `int`。",
+        "explanation": "完整的循环是：先读入第一个数并赋给 `number`；只要 `number != 0`，就把它加到 `total`，再读下一个数；读到 0 时条件为 false，跳出。最后输出 `total`。三个空依次是 `number`、`input.nextInt()`、`total`。填充后的程序在输入 `5 7 8 0` 时，`total` 依次变成 5、12、20，输出 `合计：20`。"
+      },
+      {
+        "id": "l05-order",
+        "type": "order-lines",
+        "title": "代码排序：让 do-while 跑满三次",
+        "xp": 15,
+        "prompt": "下面 10 行代码被打乱了。请按正确顺序点击，让 `FirstTry.java` 能通过编译，并依次输出“第 1 次尝试”“第 2 次尝试”“第 3 次尝试”，最后输出“尝试结束”。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class FirstTry {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "init",
+            "text": "        int attempts = 0;"
+          },
+          {
+            "id": "do",
+            "text": "        do {"
+          },
+          {
+            "id": "inc",
+            "text": "            attempts++;"
+          },
+          {
+            "id": "print",
+            "text": "            System.out.println(\"第 \" + attempts + \" 次尝试\");"
+          },
+          {
+            "id": "cond",
+            "text": "        } while (attempts < 3);"
+          },
+          {
+            "id": "done",
+            "text": "        System.out.println(\"尝试结束\");"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "init",
+          "do",
+          "inc",
+          "print",
+          "cond",
+          "done",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class FirstTry {",
+          "    public static void main(String[] args) {",
+          "        int attempts = 0;",
+          "        do {",
+          "            attempts++;",
+          "            System.out.println(\"第 \" + attempts + \" 次尝试\");",
+          "        } while (attempts < 3);",
+          "        System.out.println(\"尝试结束\");",
+          "    }",
+          "}"
+        ],
+        "hint": "`do {` 要在循环体之前，`} while (attempts < 3);` 要把循环体收住；`attempts` 必须在 `do` 之前声明。",
+        "insight": "先声明类和 `main`，再初始化 `attempts`。`do` 里面依次是 `attempts++` 和打印，这样第一次进入时就是“第 1 次”。右花括号后面紧跟 `while (attempts < 3);`，构成 do-while 的收尾。“尝试结束”在循环之后、`main` 结束之前。",
+        "explanation": "正确顺序是：类声明 → `main` → 初始化 `attempts = 0` → `do {` → 自增并打印 → `} while (attempts < 3);` → 输出“尝试结束” → 关闭 `main` → 关闭类。执行时 `attempts` 依次为 1、2、3；3 不满足 `< 3`，循环结束。"
+      },
+      {
+        "id": "l05-why",
+        "type": "short-answer",
+        "title": "解释为什么：null 与 equals 的先后顺序",
+        "xp": 15,
+        "prompt": "AI 写了 `if (code.equals(\"FRUIT\")) { ... }`，其中 `code = System.getenv(\"COUPON\")` 可能为 `null`。请解释：为什么这行可能抛出 `NullPointerException`，怎样改更稳？",
+        "placeholder": "写成一段完整的“因为……所以……可以改为……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "说明 `code` 为 null 时，调用 `code.equals(...)` 会抛 `NullPointerException`。",
+            "hint": "谁在调用 `equals`？它可能是 null 吗？"
+          },
+          {
+            "id": "r2",
+            "label": "说明字面量 `\"FRUIT\"` 一定不是 null，`\"FRUIT\".equals(code)` 在 code 为 null 时返回 false、不会抛异常。",
+            "hint": "把调用者和参数换个位置试试。"
+          },
+          {
+            "id": "r3",
+            "label": "给出至少一种稳妥写法：`\"FRUIT\".equals(code)` 或 `Objects.equals(code, \"FRUIT\")`。",
+            "hint": "常量在前，或者使用两边都允许为 null 的工具方法。"
+          }
+        ],
+        "referenceAnswer": "因为 `code` 可能为 null，`code.equals(\"FRUIT\")` 相当于在 null 上调用实例方法，会抛出 NullPointerException。可以改成 `\"FRUIT\".equals(code)`：字面量保证非 null，`code` 为 null 时返回 false。若两边都可能为 null，用 `Objects.equals(code, \"FRUIT\")`，它两边都为 null 时返回 true，只有一边为 null 时返回 false。",
+        "answer": "`code` 可能为 null，在 null 上调用 `equals` 会抛 NPE；改成 `\"FRUIT\".equals(code)` 或 `Objects.equals(code, \"FRUIT\")` 更稳。",
+        "hint": "先看 null 出现在“调用者”还是“参数”的位置，再想哪种写法保证调用者非 null。",
+        "insight": "`equals` 是实例方法，调用它之前必须先有一个对象。`code` 为 null 时，根本没有对象可以调用 `equals`，所以抛 NPE。把字面量 `\"FRUIT\"` 放前面后，调用者是字面量，一定非 null；它接收 `null` 参数只会返回 false。`Objects.equals` 内部还会先判空，所以两边都可能为 null 时也安全。",
+        "explanation": "`code` 来自环境变量，没有设置时就是 null。`code.equals(\"FRUIT\")` 会在 null 上调用实例方法，立刻抛出 NullPointerException。常量在前的 `\"FRUIT\".equals(code)` 调用者确定非 null，因此安全；`Objects.equals(code, \"FRUIT\")` 也安全，适合两边都可能为 null 的场景。注意 `==` 比较的是引用身份，不可代替内容比较；`Objects.equals(null, null)` 返回 true，这是它的语义。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的“最稳写法”，真的稳吗？",
+    "intro": "这次 AI 负责判断优惠码，还特意强调自己用了“最稳妥”的比较方式。请打开审查员模式：看它比的是什么，也看 null 走到每一步会发生什么。",
+    "exercise": {
+      "id": "l05-ai",
+      "type": "multi-choice",
+      "title": "优惠码判断事故调查",
+      "xp": 20,
+      "aiClaim": "我用 `==` 比较字符串内容，而且环境变量没设置也不会抛异常，所以这行最稳、可以直接上线。",
+      "filename": "CouponCheck.java",
+      "prompt": "下面程序想做到：当环境变量 `SHOP_CODE` 的内容是 `FRUIT` 时输出“兑换成功”，否则输出“兑换失败”。AI 的保证里，哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "public class CouponCheck {",
+        "    public static void main(String[] args) {",
+        "        String code = System.getenv(\"SHOP_CODE\");",
+        "        if (code == \"FRUIT\") {",
+        "            System.out.println(\"兑换成功\");",
+        "        } else {",
+        "            System.out.println(\"兑换失败\");",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`==` 比较引用身份；`System.getenv` 返回的字符串与字面量 `\"FRUIT\"` 通常不是同一个对象，即使内容是 `FRUIT`，也可能输出“兑换失败”。"
+        },
+        {
+          "id": "B",
+          "label": "要比较内容且对 null 安全，可以写 `\"FRUIT\".equals(code)`，或 `Objects.equals(code, \"FRUIT\")`。"
+        },
+        {
+          "id": "C",
+          "label": "环境变量 `SHOP_CODE` 没设置时，`code` 为 null，`code == \"FRUIT\"` 会抛出 NullPointerException。"
+        },
+        {
+          "id": "D",
+          "label": "把条件改成 `code.equals(\"FRUIT\")`，既能正确比较内容，也能避免 `code` 为 null 时的异常。"
+        },
+        {
+          "id": "E",
+          "label": "把条件改成 `!code.equals(\"FRUIT\")`，就能在 `code` 为 null 时安全地进入“兑换失败”分支。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。`==` 比较引用身份，比较字符串内容要用 `equals`，并保证调用者非 null。",
+      "hint": "先分清 `==` 和 `equals` 各比什么，再分别假设 `code` 为 null、以及 `code` 内容为 `FRUIT`，看会发生什么。",
+      "insight": "`code == \"FRUIT\"` 比较的是两个引用是否指向同一个字符串对象；`System.getenv` 返回的是运行时创建的字符串，通常与字面量不是同一对象，所以内容对了也可能走 else。但 `null == \"FRUIT\"` 本身不会抛异常，只会得到 false。`.equals` 才是内容比较，可它的调用者 `code` 为 null 就会抛 NPE；加 `!` 也救不了。",
+      "explanation": "A 正确：`==` 对引用比较身份，字符串内容相等不代表引用相同。B 正确：`\"FRUIT\".equals(code)` 让一定非 null 的字面量做调用者；`Objects.equals(code, \"FRUIT\")` 两边都允许为 null。C 错误：`null == \"FRUIT\"` 返回 false，不会抛 NPE。D、E 错误：`code.equals(...)` 和 `!code.equals(...)` 都要先在 `code` 上调用方法，`code` 为 null 时都会抛 NullPointerException。AI 关于“没设置也不抛异常”的半句碰巧对了，但 `==` 并没有正确比较内容，整体保证不成立。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把集章进度牌送上线",
+    "intro": "果香小铺的集章进度牌今天必须上线。你是最后一道关卡：先追踪循环变量，再拼回一段安全的 do-while 输入，最后识破关于循环的似是而非。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l05-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：追踪两种循环",
+        "xp": 15,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "public class TraceBoss {",
+          "    public static void main(String[] args) {",
+          "        int n = 0;",
+          "        while (n < 3) {",
+          "            n++;",
+          "        }",
+          "        do {",
+          "            n++;",
+          "        } while (n < 3);",
+          "        System.out.println(n);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "3"
+          },
+          {
+            "id": "B",
+            "label": "4"
+          },
+          {
+            "id": "C",
+            "label": "5"
+          },
+          {
+            "id": "D",
+            "label": "6"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。输出 `4`。",
+        "hint": "先看 `while` 把 `n` 加到几才停；再看 `do-while` 在条件为 false 时是否还会执行一次。",
+        "insight": "`while (n < 3)` 在 n 从 0 增加到 3 后停止。接着 `do` 先执行 `n++`，n 变成 4；再判断 `4 < 3` 为 false，退出循环。最后输出 4。",
+        "explanation": "`while` 的条件在循环体之前判断，所以 n 到 3 就停。`do-while` 先执行循环体再判断：n 从 3 变为 4 后才检查条件，因此即使条件已经为 false，也会多执行一次。结果是 4，而不是 3。"
+      },
+      {
+        "id": "l05-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：排好“安全输入”的 do-while",
+        "xp": 15,
+        "prompt": "源文件已经命名为 `SafeInput.java`。请按顺序点击，拼出一段可编译的程序：反复询问杯数并读入，直到输入正数才结束，然后输出 `下单：N 杯`。用输入 `0`、再输入 `2` 运行，最终应输出 `下单：2 杯`。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.util.Scanner;"
+          },
+          {
+            "id": "class",
+            "text": "public class SafeInput {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "scanner",
+            "text": "        Scanner input = new Scanner(System.in);"
+          },
+          {
+            "id": "declare",
+            "text": "        int cups;"
+          },
+          {
+            "id": "do",
+            "text": "        do {"
+          },
+          {
+            "id": "ask",
+            "text": "            System.out.println(\"要几杯？\");"
+          },
+          {
+            "id": "read",
+            "text": "            cups = input.nextInt();"
+          },
+          {
+            "id": "cond",
+            "text": "        } while (cups <= 0);"
+          },
+          {
+            "id": "order",
+            "text": "        System.out.println(\"下单：\" + cups + \" 杯\");"
+          },
+          {
+            "id": "close-input",
+            "text": "        input.close();"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class",
+          "main",
+          "scanner",
+          "declare",
+          "do",
+          "ask",
+          "read",
+          "cond",
+          "order",
+          "close-input",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "import java.util.Scanner;",
+          "public class SafeInput {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        int cups;",
+          "        do {",
+          "            System.out.println(\"要几杯？\");",
+          "            cups = input.nextInt();",
+          "        } while (cups <= 0);",
+          "        System.out.println(\"下单：\" + cups + \" 杯\");",
+          "        input.close();",
+          "    }",
+          "}"
+        ],
+        "hint": "`cups` 在条件里也要用，所以必须在 `do` 之前声明；`do {` 和 `} while (...);` 要夹住提问与读取。",
+        "insight": "`import` 在类外、类上面；`Scanner` 和 `int cups;` 在进入 do 之前准备好。先问、再读，右边花括号后用 `while (cups <= 0);` 收尾：输入 0 或负数就继续问。输入 2 后条件为 false，才执行下单和关闭输入。",
+        "explanation": "do-while 适合“至少先问一次”的输入校验：先读入 `cups`，再用 `cups <= 0` 判断要不要重问。`cups` 声明在 do 外面，所以 while 条件能访问它；如果声明在 do 里，条件处会编译失败。输入 0 时条件为 true 重问，输入 2 时条件为 false 结束，输出 `下单：2 杯`。"
+      },
+      {
+        "id": "l05-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：关于 while 和 do-while，哪些说法正确？",
+        "xp": 10,
+        "prompt": "阅读下面程序，选出所有正确的说法。",
+        "code": [
+          "public class LoopCheck {",
+          "    public static void main(String[] args) {",
+          "        int cups = 0;",
+          "        while (cups > 0) {",
+          "            cups--;",
+          "        }",
+          "        do {",
+          "            cups++;",
+          "        } while (cups < 0);",
+          "        System.out.println(cups);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "程序最终输出 `1`，因为 `while` 一次没执行，而 `do-while` 至少执行一次。"
+          },
+          {
+            "id": "B",
+            "label": "`do { ... } while (条件);` 末尾的分号不可省略。"
+          },
+          {
+            "id": "C",
+            "label": "如果删掉 do-while 末尾的分号，程序仍能编译，只是循环体不再执行。"
+          },
+          {
+            "id": "D",
+            "label": "把 `do { cups++; } while (cups < 0);` 改成 `while (cups < 0) { cups++; }` 后，程序输出不变。"
+          },
+          {
+            "id": "E",
+            "label": "在 do-while 的循环体里声明的 `int count = 0;`，可以在 `while` 条件里直接使用 `count < 3`。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B"
+        ],
+        "answer": "A、B。程序输出 1；do-while 末尾必须有分号。",
+        "hint": "先用四要素走一遍程序；再检查每个选项里的语法与作用域说法。",
+        "insight": "开头 `cups = 0`，`while (cups > 0)` 条件为 false，一次也不执行。`do` 先执行 `cups++` 得 1，再判断 `1 < 0` 为 false，结束，输出 1。do-while 的 `while (...)` 后必须有分号；删掉会编译失败。换成 `while (cups < 0)` 后，条件一开始就是 false，第二段一次也不执行，输出会变成 0。循环体内声明的变量，出了花括号就超出作用域。",
+        "explanation": "A 正确：`while` 先判后做，这里条件一开始为 false；`do-while` 先做后判，至少执行一次，所以 `cups` 从 0 变成 1。B 正确：do-while 的固定语法就是 `} while (条件);`。C 错误：漏分号是编译错误。D 错误：改成 while 后，第二段循环一次也不执行，输出 0，与原来的 1 不同。E 错误：在 do 的循环体内声明 `count`，离开右花括号后就访问不到，`while` 条件里会报找不到符号。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 循环结构（一）",
+    "intro": "如果你已经掌握 while、do-while 与 String 判空，可以用 3 道题测试本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以重试或回到本关学习。",
+    "exercises": [
+      {
+        "id": "l05-place-1",
+        "type": "single-choice",
+        "title": "追踪 while 与 do-while",
+        "xp": 0,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "public class PlacementOne {",
+          "    public static void main(String[] args) {",
+          "        int cups = 0;",
+          "        while (cups < 2) {",
+          "            cups++;",
+          "        }",
+          "        do {",
+          "            cups--;",
+          "        } while (cups > 2);",
+          "        System.out.println(cups);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "0"
+          },
+          {
+            "id": "B",
+            "label": "1"
+          },
+          {
+            "id": "C",
+            "label": "2"
+          },
+          {
+            "id": "D",
+            "label": "3"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。输出 `1`。",
+        "hint": "`while` 结束时 `cups` 是几？`do-while` 即使条件已经是 false，也要先做一次。",
+        "insight": "`while (cups < 2)` 从 0 加到 2 后结束，此时 `cups = 2`。`do` 先执行 `cups--`，变成 1；再判断 `1 > 2` 为 false，退出。输出 1。",
+        "explanation": "`while` 先判断 `cups < 2`，所以 0 → 1 → 2 后停止。`do-while` 先执行再判断，`cups` 从 2 减到 1 后才检查 `1 > 2`，条件为 false 结束。最终输出 1，而不是 2。"
+      },
+      {
+        "id": "l05-place-2",
+        "type": "single-choice",
+        "title": "null 时也安全",
+        "xp": 0,
+        "prompt": "已知 `code` 可能为 `null`。下面哪个表达式在 `code` 为 null 时不会抛异常，并且当 `code` 的内容为 `open` 时返回 true（内容不是 `open` 或为 null 时返回 false）？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`code.equals(\"open\")`"
+          },
+          {
+            "id": "B",
+            "label": "`\"open\".equals(code)`"
+          },
+          {
+            "id": "C",
+            "label": "`code == \"open\"`"
+          },
+          {
+            "id": "D",
+            "label": "`code.charAt(0) == 'o'`"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。`\"open\".equals(code)`。",
+        "hint": "谁在调用 `equals`？谁保证一定不是 null？`==` 又在比什么？",
+        "insight": "A 和 D 都先在 `code` 上调用方法，`code` 为 null 时会抛 NPE。C 比较引用身份，即使 `code` 内容为 `open`，只要不是同一个对象也可能返回 false。B 让字面量调用 `equals`，调用者非 null，内容比较正确，null 参数返回 false。",
+        "explanation": "`\"open\".equals(code)` 把一定非 null 的字面量放在调用者位置，既比较内容又避开 NPE。`code.equals(...)` 与 `code.charAt(...)` 都需要 `code` 非 null；`code == \"open\"` 比较的是引用，不保证内容相等。因此 B 唯一满足要求。"
+      },
+      {
+        "id": "l05-place-3",
+        "type": "single-choice",
+        "title": "找出停不下来的原因",
+        "xp": 0,
+        "prompt": "下面循环为什么可能一直运行？",
+        "code": [
+          "public class PlacementThree {",
+          "    public static void main(String[] args) {",
+          "        int stock = 3;",
+          "        while (stock > 0) {",
+          "            System.out.println(\"还剩 \" + stock);",
+          "            stock = stock + 1;",
+          "        }",
+          "        System.out.println(\"售罄\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`stock` 没有初始化。"
+          },
+          {
+            "id": "B",
+            "label": "`while` 的条件不是 `boolean`。"
+          },
+          {
+            "id": "C",
+            "label": "每轮迭代让 `stock` 变大，`stock > 0` 永远为 true。"
+          },
+          {
+            "id": "D",
+            "label": "`System.out.println` 写在循环里，应该移到循环外。"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。迭代方向错了，`stock` 越来越大。",
+        "hint": "看迭代：`stock` 是离 0 更近了，还是更远了？",
+        "insight": "`stock` 初始化为 3，条件 `stock > 0` 为 true；每轮打印后执行 `stock = stock + 1`，值从 3 变成 4、5、6……条件永远为 true，循环停不下来。",
+        "explanation": "代码已经初始化了 `stock`，条件也是合法的 boolean 表达式，打印语句放在循环里正是为了每轮输出。真正的问题是迭代方向：应该让 `stock` 递减，例如 `stock--;`，才能最终使 `stock > 0` 为 false。"
+      }
+    ]
+  }
+}

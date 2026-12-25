@@ -1,0 +1,1192 @@
+{
+  "schemaVersion": 1,
+  "id": 6,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第六章",
+  "title": "循环结构（二）",
+  "headline": "计数有节奏，跳转有边界。",
+  "intro": "当循环次数可以数出来，for 会把初始化、条件和迭代排成一条清晰的线。这一关还要练一种更重要的能力：知道 break、continue、return 各自结束到哪一层。",
+  "minutes": 35,
+  "xp": 150,
+  "difficulty": "入门",
+  "accent": "violet",
+  "objectives": [
+    {
+      "icon": "rotate-cw",
+      "title": "读懂 for 三段式",
+      "text": "说清初始化、条件、迭代与循环体的执行顺序"
+    },
+    {
+      "icon": "shuffle",
+      "title": "分清三种跳转",
+      "text": "知道 break、continue、return 分别结束什么范围"
+    },
+    {
+      "icon": "layers",
+      "title": "看清嵌套与增强 for",
+      "text": "区分最内层循环、外层循环与只读循环变量的边界"
+    },
+    {
+      "icon": "shield-check",
+      "title": "选对循环",
+      "text": "按次数是否已知、是否至少执行一次来选 while、do-while 或 for"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 的“五天销量”，怎么只打印了三天？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要连续五天播报新品试饮。AI 说用 for 最合适，保证把第 1 天到第 5 天都打印出来："
+      },
+      {
+        "type": "code",
+        "filename": "SalesDays.java",
+        "language": "java",
+        "code": [
+          "public class SalesDays {",
+          "    public static void main(String[] args) {",
+          "        for (int day = 1; day <= 5; day++) {",
+          "            System.out.println(\"第 \" + day + \" 天\");",
+          "            day++;",
+          "        }",
+          "        System.out.println(\"统计完成\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 补充：“for 的第三段会自动 `day++`，正好打印 1 到 5 天。”你运行一看，屏幕只出现第 1 天、第 3 天、第 5 天，然后就是“统计完成”。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "两个地方都在改 day",
+        "text": "for 的第三段 `day++` 已经负责迭代，循环体里又写了一次，等于每轮跳两格。for 的顺序是：**初始化一次 → 判断条件 → 执行循环体 → 执行迭代 → 再判断**。多写的那 `day++` 不在 for 的控制里，却实实在在改变了 `day`。学完这关，你会一眼看出它为什么只打印奇数天。"
+      },
+      {
+        "type": "quote",
+        "text": "循环的三段式不是装饰：初始化只做一次，条件每轮先问，迭代在循环体之后。",
+        "source": "—— 这一关的读代码口诀"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关还会遇到更“会跳”的语句：break、continue、return，以及能自动遍历一排数据的增强 for。先看路线："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住只打印三天的 for"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "三段式、跳转与嵌套"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型练手感"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "continue 和 break 分不清"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "排好价格遍历程序"
+          }
+        ],
+        "caption": "5 个阶段全部完成就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 里的 for 与增强 for",
+        "badge": "补充 · 版本",
+        "text": "本关使用经典 for 三段式和 `for (元素类型 变量 : 数组或 Iterable)`。增强 for 从 Java 5 就已存在，Java 8 完全支持。Java 10+ 才有的 `var` 局部变量类型推断不会作为本关考点；`for (var price : prices)` 这类写法请留给更高版本。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先把故事里的两个 `day++` 分开看：一个在 for 的第三段，一个在循环体里。弄懂谁先谁后，再去认识 break 和 continue 的边界。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "for 的节奏，break 与 continue 的边界",
+    "subtitle": "计数交给 for；跳转前先问一句：我结束的是哪一层？",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. for：把计数型循环写在一行",
+        "anchor": "for-syntax"
+      },
+      {
+        "type": "paragraph",
+        "text": "当循环次数事先能确定，或者能用一个计数器表达，`for` 往往最顺手。三段式写作 `for (初始化; 条件; 迭代) { 循环体 }`，三段之间用**英文分号**分隔，外面是小括号。"
+      },
+      {
+        "type": "anatomy",
+        "title": "拆开 for (int i = 0; i < 5; i++)",
+        "items": [
+          {
+            "token": "for",
+            "label": "关键字",
+            "desc": "声明一个计数循环；后面必须紧跟小括号，再跟循环体。"
+          },
+          {
+            "token": "int i = 0",
+            "label": "初始化",
+            "desc": "只在进入循环前执行一次；这里声明的 i 只在 for 的范围内可见。"
+          },
+          {
+            "token": "i < 5",
+            "label": "循环条件",
+            "desc": "每一轮开始前判断一次；为 true 才进入循环体。"
+          },
+          {
+            "token": "i++",
+            "label": "迭代",
+            "desc": "循环体执行完后、下一次判断前执行；continue 也会先走到这里。"
+          },
+          {
+            "token": "{ ... }",
+            "label": "循环体",
+            "desc": "每一轮要重复的代码。循环体可以为空语句，但初学阶段建议始终写花括号。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：for 不是“次数不确定时用”",
+        "badge": "笔记纠错",
+        "text": "原文开头说 for 在“循环次数固定”时使用最合适，章末总结却写成“循环次数不确定时使用最合适”，前后矛盾，后者是错的。准确说法是：**for 最适合计数型、事先能确定次数的循环**；while 适合次数未知、依赖状态或输入的循环；do-while 适合至少执行一次的场景。for 当然也能写出次数未知的循环（例如条件里放 `true`、靠 `break` 提前结束），只是计数型最顺手。"
+      },
+      {
+        "type": "heading",
+        "text": "2. for 的执行顺序：1 → 2 → 4 → 3 → 2……",
+        "anchor": "for-order"
+      },
+      {
+        "type": "flow",
+        "title": "for (① 初始化; ② 条件; ③ 迭代) { ④ 循环体 }",
+        "steps": [
+          {
+            "icon": "play",
+            "title": "① 初始化",
+            "subtitle": "只执行一次：int i = 0"
+          },
+          {
+            "icon": "circle-help",
+            "title": "② 判断条件",
+            "subtitle": "i < 5？为 false 就结束整个 for"
+          },
+          {
+            "icon": "repeat",
+            "title": "④ 执行循环体",
+            "subtitle": "这一轮真正要做的事"
+          },
+          {
+            "icon": "refresh",
+            "title": "③ 执行迭代",
+            "subtitle": "i++，然后回到 ② 再判断"
+          }
+        ],
+        "caption": "初始化只在最前面执行一次，绝不会每轮把 i 重置；迭代在循环体之后、下一次判断之前。"
+      },
+      {
+        "type": "code",
+        "filename": "ForTrace.java",
+        "language": "java",
+        "code": [
+          "public class ForTrace {",
+          "    public static void main(String[] args) {",
+          "        for (int i = 0; i < 5; i++) {",
+          "            System.out.println(\"第 \" + (i + 1) + \" 轮，i=\" + i);",
+          "        }",
+          "        System.out.println(\"循环结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ForTrace 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "第 1 轮，i=0",
+              "第 2 轮，i=1",
+              "第 3 轮，i=2",
+              "第 4 轮，i=3",
+              "第 5 轮，i=4",
+              "循环结束"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`i` 依次是 0、1、2、3、4，共 5 轮；当 `i` 变成 5 时，条件 `i < 5` 为 false，循环结束。注意 `i` 是在 for 的小括号里声明的，出了这个大括号之后它就看不见了。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "部分",
+          "什么时候执行",
+          "常见误解"
+        ],
+        "rows": [
+          [
+            "初始化",
+            "进入循环前仅一次",
+            "以为每轮都会重新执行 `int i = 0`"
+          ],
+          [
+            "循环条件",
+            "每轮循环体之前判断",
+            "以为 for 至少执行一次"
+          ],
+          [
+            "循环体",
+            "条件为 true 时执行",
+            "以为循环体里的修改不影响迭代"
+          ],
+          [
+            "迭代",
+            "循环体执行完后、下一次判断前",
+            "以为 continue 会跳过它（for 中不会）"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "for 里声明的 i，出了循环就看不见",
+        "text": "写 `for (int i = 0; i < 5; i++) { ... }` 之后，在循环外使用 `i` 会编译失败（找不到符号）。如果循环后还需要这个值，要在 for 之前声明：`int i; for (i = 0; i < 5; i++) { ... }`。反过来说，正因为作用域短，同样的 `i` 才可以在多个并列的 for 里分别声明。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "pencil-line",
+            "title": "for 后面多写了一个分号",
+            "text": "`for (int i = 0; i < 3; i++); { System.out.println(i); }` 中，紧跟在 `for (...)` 后的分号表示“空循环体”；后面的花括号只会执行一次，而且 `i` 已经超出作用域。",
+            "fix": "删掉 `for (...)` 后多余的分号，把 `{` 直接接在 `for` 的小括号后面。"
+          },
+          {
+            "icon": "rotate-cw",
+            "title": "循环体里又写了一遍 i++",
+            "text": "for 的第三段已经负责迭代，循环体里再自增会让计数跳着走。开头故事里“只打印 1、3、5 天”就是这个原因。",
+            "fix": "迭代只写一处；如果需要在某轮提前跳过，用 continue，而不要在循环体里随意改计数器。"
+          },
+          {
+            "icon": "refresh",
+            "title": "把初始化当成每轮重置",
+            "text": "`for (int i = 0; i < 3; i++)` 的 `int i = 0` 只在进入循环前执行一次，不会每轮把 i 变回 0；循环变量能增长，靠的是迭代。",
+            "fix": "需要每轮重新赋值的变量，在循环体里显式赋值；不要把初始化段当循环体的一部分。"
+          },
+          {
+            "icon": "eye",
+            "title": "在循环外使用 for 里声明的 i",
+            "text": "`for (int i = 0; i < 3; i++) { } System.out.println(i);` 会编译失败，因为 i 的作用域只到 for 的右花括号。",
+            "fix": "若循环后还要用 i，把 `int i;` 声明在 for 之前，初始化写成 `i = 0`。"
+          },
+          {
+            "icon": "split",
+            "title": "while 里 continue 跳过了迭代",
+            "text": "`while (i < 5) { if (i == 2) continue; System.out.println(i); i++; }` 中，i 到 2 时 continue 直接回到条件，后面的 i++ 永远轮不到，循环停不下来。",
+            "fix": "把迭代放到 continue 之前，或改用 for，让迭代固定写在第三段。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "3. while、do-while、for 怎么选？",
+        "anchor": "choose"
+      },
+      {
+        "type": "paragraph",
+        "text": "三种循环可以互相改写，选哪一种主要看“读起来是否直白”。判断顺序可以很简单：先看次数能否数出来；再看是不是必须先做一次；剩下的交给 while。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "循环",
+          "适合的场景",
+          "一句话记忆"
+        ],
+        "rows": [
+          [
+            "`while`",
+            "次数未知、可能一次都不做、依赖输入或状态",
+            "先判后做，0 次起"
+          ],
+          [
+            "`do-while`",
+            "至少先做一次，例如先输入再校验",
+            "先做后判，至少 1 次"
+          ],
+          [
+            "`for`",
+            "计数型，次数事先能确定或能用一个计数器表达",
+            "三段式把初始化、条件、迭代放在一起"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`for (;;)` 与 `while (true)` 都是合法的无限循环写法，需要配合 `break`、`return` 等离开；不要因为它们省略了某一段就以为 Java 语法不严谨。"
+      },
+      {
+        "type": "heading",
+        "text": "4. break、continue 与 return：各结束什么？",
+        "anchor": "jump"
+      },
+      {
+        "type": "paragraph",
+        "text": "`break` 结束最近的一层 `switch` 或循环；`continue` 只跳过当前这一轮循环剩下的语句，接着进入下一轮；`return` 则直接结束整个方法。范围一层比一层大，记住这一点就不容易混。"
+      },
+      {
+        "type": "code",
+        "filename": "JumpDemo.java",
+        "language": "java",
+        "code": [
+          "public class JumpDemo {",
+          "    public static void main(String[] args) {",
+          "        for (int i = 1; i <= 6; i++) {",
+          "            if (i == 2) {",
+          "                continue;",
+          "            }",
+          "            if (i == 5) {",
+          "                break;",
+          "            }",
+          "            System.out.println(\"处理 \" + i);",
+          "        }",
+          "        System.out.println(\"循环结束\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "JumpDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "处理 1",
+              "处理 3",
+              "处理 4",
+              "循环结束"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`i == 2` 时，`continue` 跳过本轮后面的打印，for 先执行迭代 `i++`，再进入 `i == 3` 的判断；`i == 5` 时，`break` 结束 for，但循环后面的 `System.out.println(\"循环结束\");` 仍在同一个方法里，所以照常执行。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "语句",
+          "作用范围",
+          "关键细节"
+        ],
+        "rows": [
+          [
+            "`break`",
+            "最近一层循环或 `switch`",
+            "在嵌套循环中默认只结束最内层；带标签可以结束指定外层（补充）"
+          ],
+          [
+            "`continue`",
+            "当前这一轮循环",
+            "跳过本轮剩余语句；在 for 中跳到迭代，在 while/do-while 中跳到条件"
+          ],
+          [
+            "`return`",
+            "整个方法",
+            "`return;` 用于 void 方法，`return 值;` 用于有返回值的方法；方法中其后的语句不再执行"
+          ],
+          [
+            "带标签的 `break` / `continue`",
+            "标签所贴的那一层循环",
+            "补充语法：`outer: for (...) { break outer; }`，标签必须贴在循环前"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "continue 在 while 里可能造成死循环",
+        "text": "在 while 中，continue 会直接跳到条件判断，不会自动执行循环体后面的迭代语句。如果 `i++` 写在 continue 后面，就会被跳过。for 把迭代写在第三段，continue 后仍会执行它，这是 for 和 while 的一个重要差别。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "return 不是“更厉害的 break”",
+        "badge": "笔记纠错",
+        "text": "原文说 return“一般用于带返回值的方法”，不够准确。`return;` 可以用于 `void` 方法，立刻结束整个方法；`return 值;` 只用于有返回值的方法。在循环里写 return，循环和循环之后属于同一个方法的语句都不会再执行。构造方法里也可以用 `return;`；静态初始化块和实例初始化块中则不可出现 return，这些细节后文再展开。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "带标签的 break 与 continue",
+        "badge": "补充",
+        "text": "当需要直接结束或跳过外层循环时，可以给外层循环贴标签：`outer: for (int i = 0; i < 3; i++) { ... break outer; }`。标签只影响它贴住的那一层；日常代码通常优先拆成小方法或用 return，避免跳转绕得难读。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 增强 for：把每个元素挨个拿出来",
+        "anchor": "foreach"
+      },
+      {
+        "type": "paragraph",
+        "text": "增强 for（也叫 for-each）用来从头到尾遍历数组或实现了 `Iterable` 的集合，写法是 `for (元素类型 变量 : 数组或集合) { ... }`。数组第 7 关会系统学，这里先把它看成“一排同类型的数据”。"
+      },
+      {
+        "type": "code",
+        "filename": "ForEachDemo.java",
+        "language": "java",
+        "code": [
+          "public class ForEachDemo {",
+          "    public static void main(String[] args) {",
+          "        int[] prices = {8, 12, 6};",
+          "        int total = 0;",
+          "        for (int price : prices) {",
+          "            total += price;",
+          "            System.out.println(\"单价：\" + price);",
+          "        }",
+          "        System.out.println(\"合计：\" + total);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ForEachDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "单价：8",
+              "单价：12",
+              "单价：6",
+              "合计：26"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "每轮开始时，循环变量 `price` 会拿到当前元素的**副本**：基本类型复制值，对象则复制引用。所以可以放心用 `price` 做计算，但给 `price` 重新赋值并不可改掉数组里的元素。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "增强 for 的四个边界",
+        "badge": "补充",
+        "text": "① 没有显式下标，拿不到“第几个”；② 给循环变量赋值不会修改基本类型数组的元素；③ 遍历过程中不要对集合做结构性增删，否则可能抛 `ConcurrentModificationException`（集合关再展开）；④ Map 不可直接用于增强 for，需要遍历 `entrySet()`、`keySet()` 或 `values()`。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 嵌套循环：内层跑完，再跑外层下一轮",
+        "anchor": "nested"
+      },
+      {
+        "type": "paragraph",
+        "text": "循环里还能再写循环。外层每取一个值，内层都要从头到尾完整跑一遍；没有提前跳转时，总执行次数等于外层次数 × 内层次数。`break` 和 `continue` 默认只作用于最内层。"
+      },
+      {
+        "type": "code",
+        "filename": "NestedDemo.java",
+        "language": "java",
+        "code": [
+          "public class NestedDemo {",
+          "    public static void main(String[] args) {",
+          "        for (int row = 1; row <= 3; row++) {",
+          "            for (int col = 1; col <= 4; col++) {",
+          "                System.out.print(\"*\");",
+          "            }",
+          "            System.out.println(\" 第 \" + row + \" 行\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "NestedDemo 的运行结果",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "**** 第 1 行",
+              "**** 第 2 行",
+              "**** 第 3 行"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "嵌套里的 break：先确认你要结束哪一层",
+        "badge": "补充",
+        "text": "`break` 写在哪个循环里，就只结束哪个循环。如果内层 break 之后发现外层还在继续，先加打印观察 `row`、`col`，或者用标签 `break outer;` 明确跳出外层；也可以在找到目标后直接 `return` 结束方法。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "for 的初始化只执行一次，条件每轮先判断，循环体执行完再迭代；在小括号里声明的 i 出了 for 就看不见。",
+          "for 最适合计数型循环；while 适合次数未知；do-while 适合至少执行一次。三者可以互相改写，按可读性选择。",
+          "break 结束最近一层循环（或 switch），continue 只跳过本轮；for 中 continue 后仍执行迭代，while 中 continue 会直接回到条件。",
+          "return 结束整个方法；在循环里 return，循环后的语句也不会执行。",
+          "增强 for 遍历数组或 Iterable，拿不到下标，给循环变量赋值不会改基本类型元素；嵌套循环默认只跳最内层。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在去练习：先看清 for 的三段如何接力，再让 break 和 continue 各归其位。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把跳转的边界跑通",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l06-predict",
+        "type": "predict-output",
+        "title": "预测输出：for、continue 与 break 的接力",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出来（行末空格可忽略）。",
+        "filename": "ForFlow.java",
+        "code": [
+          "public class ForFlow {",
+          "    public static void main(String[] args) {",
+          "        int total = 0;",
+          "        for (int i = 1; i <= 5; i++) {",
+          "            if (i == 3) {",
+          "                continue;",
+          "            }",
+          "            if (i == 5) {",
+          "                break;",
+          "            }",
+          "            total += i;",
+          "            System.out.println(\"i=\" + i + \", total=\" + total);",
+          "        }",
+          "        System.out.println(\"最后 total=\" + total);",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "i=1, total=1",
+          "i=2, total=3",
+          "i=4, total=7",
+          "最后 total=7"
+        ],
+        "hint": "`i == 3` 时 `continue` 会去哪里？`i == 5` 时 `break` 之后，循环外的语句还执行吗？",
+        "insight": "i=1：累加得 1，打印；i=2：累加得 3，打印；i=3：`continue` 跳过本轮剩余语句，for 执行迭代后到 i=4；i=4：累加得 7，打印；i=5：`break` 结束循环，不打印。循环后的语句仍执行，输出最后一行。",
+        "explanation": "`continue` 在 for 中会先跳到迭代表达式，所以 i=3 不会卡住，也不会打印；`break` 在 i=5 时结束整个 for，因此 5 不参与累加。最终 `total` 是 1 + 2 + 4 = 7。`break` 只结束循环，循环后面的 `System.out.println(\"最后 total=\" + total);` 仍在方法中，会正常执行。"
+      },
+      {
+        "id": "l06-bug",
+        "type": "find-bug",
+        "title": "找 Bug：卡在 3 的 while",
+        "xp": 15,
+        "prompt": "文件已经命名为 `CountBug.java`。程序运行后只打印 0、1、2，随后就卡住不再输出。问题出在哪一行？",
+        "filename": "CountBug.java",
+        "codeLines": [
+          "public class CountBug {",
+          "    public static void main(String[] args) {",
+          "        int i = 0;",
+          "        while (i < 5) {",
+          "            if (i == 3) {",
+          "                continue;",
+          "            }",
+          "            System.out.println(i);",
+          "            i++;",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          6
+        ],
+        "answer": "第 6 行：`continue;` 跳过了后面的 `i++;`，i 一直是 3，应把迭代放到 continue 之前。",
+        "hint": "当 i 等于 3 时，`continue` 会跳回哪里？`i++` 在它的上面还是下面？",
+        "insight": "i=3 时进入 if，执行 `continue`，直接回到 `while (i < 5)` 的条件判断；后面的 `System.out.println(i); i++;` 都没有执行，i 仍然是 3，条件永远为 true。",
+        "explanation": "在 while 中，`continue` 跳到条件判断，不会自动执行循环体后面的迭代。这里 `i++` 写在 continue 之后，一到 i=3 就被跳过，于是无限循环。把 `i++;` 挪到 `if` 之前，或把循环改写成 `for (int i = 0; i < 5; i++)`，都可以让迭代在 continue 后仍被 for 的第三段执行。其余行没有语法错误。"
+      },
+      {
+        "id": "l06-fill",
+        "type": "fill-blank",
+        "title": "代码填空：算出一到十的偶数和",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。程序用 for 循环求 1 到 10 之间所有偶数的和，运行后应输出 `total=30`。",
+        "filename": "SumEven.java",
+        "template": [
+          "public class SumEven {",
+          "    public static void main(String[] args) {",
+          "        int total = 0;",
+          "        for (int i = {{1}}; i <= {{2}}; i++) {",
+          "            if (i % 2 == {{3}}) {",
+          "                total += i;",
+          "            }",
+          "        }",
+          "        System.out.println(\"total=\" + total);",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "1"
+          },
+          {
+            "id": "2",
+            "answer": "10"
+          },
+          {
+            "id": "3",
+            "answer": "0"
+          }
+        ],
+        "bank": [
+          "1",
+          "10",
+          "0",
+          "2",
+          "5",
+          "i"
+        ],
+        "answer": "`1`；`10`；`0`。",
+        "hint": "从 1 开始，要包含 10 所以条件用 `<=`；偶数除以 2 的余数是 0。",
+        "insight": "for 的初始化决定 i 的起点（1），条件决定 i 最大能到几（`i <= 10` 才包含 10），if 条件是取余结果：`i % 2 == 0` 表示偶数。",
+        "explanation": "`for` 的第三段会从 i=1 走到 i=10，i=11 时 `i <= 10` 为 false；偶数判断是 `i % 2 == 0`，于是累加 2、4、6、8、10，得到 30。三个空依次为 `1`、`10`、`0`。如果填 `2` 作起点虽然结果一样，但题目写的是 1 到 10，起点按 `1` 填；条件若用 `i < 10` 会漏掉 10，结果为 20。"
+      },
+      {
+        "id": "l06-order",
+        "type": "order-lines",
+        "title": "代码排序：跳过 3，求其余数的和",
+        "xp": 15,
+        "prompt": "下面 12 行代码被打乱了。请按正确顺序点击，让 `SkipThree.java` 能编译并输出 `sum=18`。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class SkipThree {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "init",
+            "text": "        int sum = 0;"
+          },
+          {
+            "id": "for",
+            "text": "        for (int i = 1; i <= 6; i++) {"
+          },
+          {
+            "id": "if",
+            "text": "            if (i == 3) {"
+          },
+          {
+            "id": "continue",
+            "text": "                continue;"
+          },
+          {
+            "id": "close-if",
+            "text": "            }"
+          },
+          {
+            "id": "add",
+            "text": "            sum += i;"
+          },
+          {
+            "id": "close-for",
+            "text": "        }"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(\"sum=\" + sum);"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "init",
+          "for",
+          "if",
+          "continue",
+          "close-if",
+          "add",
+          "close-for",
+          "print",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class SkipThree {",
+          "    public static void main(String[] args) {",
+          "        int sum = 0;",
+          "        for (int i = 1; i <= 6; i++) {",
+          "            if (i == 3) {",
+          "                continue;",
+          "            }",
+          "            sum += i;",
+          "        }",
+          "        System.out.println(\"sum=\" + sum);",
+          "    }",
+          "}"
+        ],
+        "hint": "`if` 包住 `continue`，`continue` 之后才轮到 `sum += i;`；两个右花括号分别关闭 `if` 和 `for`。",
+        "insight": "外层结构是类 → main → 初始化 → for。for 内部先判断 `i == 3`，成立就 `continue`；所以 `continue` 要在 `sum += i;` 之前，并由一对花括号包在 if 里。最后关闭 for、打印、关闭 main、关闭类。",
+        "explanation": "按顺序拼接后，for 从 1 到 6；i=3 时 continue 跳过累加，其余 1、2、4、5、6 相加：1+2+4+5+6=18。`continue` 之后会执行 for 的迭代 i++，不会卡死；若把 `sum += i;` 误放进 if 里，结果会完全不同。"
+      },
+      {
+        "id": "l06-why",
+        "type": "short-answer",
+        "title": "解释为什么：break、continue、return 到底结束什么？",
+        "xp": 15,
+        "prompt": "AI 说：“break 和 continue 都是跳过本次循环，return 和 break 差不多，只是写法不同。”请指出这句话的问题，并说明三者在 for 循环中的差别。",
+        "placeholder": "写成一段完整的“break 会……continue 会……return 会……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 `break` 结束最近一层循环（或 `switch`），不是只跳过本次；嵌套时默认只结束最内层。",
+            "hint": "break 之后，同一层循环的下一轮还会继续吗？"
+          },
+          {
+            "id": "r2",
+            "label": "指出 `continue` 只跳过当前这一轮的剩余语句，继续下一轮；在 for 中会先执行迭代表达式再判断条件。",
+            "hint": "continue 之后，for 的 i++ 还会执行吗？"
+          },
+          {
+            "id": "r3",
+            "label": "指出 `return` 结束整个方法；循环里一旦 return，循环和该方法后续语句都不会执行。",
+            "hint": "return 之后，循环外、同一个方法里的语句还会执行吗？"
+          }
+        ],
+        "referenceAnswer": "AI 把三者混为一谈，说法不对。break 结束最近一层循环（在 switch 中结束 switch），不是只跳过本次，嵌套时默认只结束最内层；continue 只跳过当前这一轮的剩余语句，继续下一轮，在 for 中会先执行迭代表达式（如 i++）再判断条件；return 结束整个方法，循环中一旦 return，循环后的语句也不会执行。",
+        "answer": "break 结束最近一层循环（或 switch），continue 只跳过本轮剩余语句，return 结束整个方法；三者的范围不同。",
+        "hint": "按“结束一轮 / 结束一层循环 / 结束整个方法”三档来区分。",
+        "insight": "`break` 让循环本身结束，控制流到循环后的下一条语句；`continue` 让当前这一轮结束，控制流回到循环的下一轮入口（for 先走迭代）；`return` 让整个方法结束，返回值（或 void）交回调用者。所以 return 之后，循环外的后续代码也不会执行。",
+        "explanation": "AI 的错误在于把 break 和 continue 都说成“跳过本次”，还把 return 等同于 break。准确地说：break 终止它所在的最内层循环或 switch；continue 只终止当前这一轮，for 中继续下一轮前会先执行迭代；return 终止整个方法。三者都可能改变控制流，但范围完全不同。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "“遇到 4 就停”，为什么没有停？",
+    "intro": "AI 说它在 4 处用了“跳过”，在 8 处用了“结束”。请打开审查员模式：continue 和 break 各自会结束什么？循环后的那句 done 又会怎样？",
+    "exercise": {
+      "id": "l06-ai",
+      "type": "multi-choice",
+      "title": "StopAtFour 事故调查",
+      "xp": 20,
+      "aiClaim": "当 i 等于 4 时用 continue 跳过，到 8 用 break 结束整个程序，所以只会打印 1、2、3、5、6、7，并且不会打印 done。",
+      "filename": "StopAtFour.java",
+      "prompt": "下面程序想做到：从 1 数到 10，遇到 4 就停止，并打印 `done`。AI 的解释里，哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "public class StopAtFour {",
+        "    public static void main(String[] args) {",
+        "        for (int i = 1; i <= 10; i++) {",
+        "            if (i == 4) {",
+        "                continue;",
+        "            }",
+        "            if (i == 8) {",
+        "                break;",
+        "            }",
+        "            System.out.println(i);",
+        "        }",
+        "        System.out.println(\"done\");",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`i == 4` 分支里的 `continue` 只会跳过 4 这一轮，循环仍会继续；如果目标是遇到 4 就停止，应把这里改成 `break`。"
+        },
+        {
+          "id": "B",
+          "label": "即使把 `continue` 改成 `break`，循环后面的 `System.out.println(\"done\");` 仍会执行；`break` 只结束循环，不结束方法。"
+        },
+        {
+          "id": "C",
+          "label": "`i == 8` 的 `break` 会让 `done` 也不打印，所以最终只输出 1、2、3、5、6、7。"
+        },
+        {
+          "id": "D",
+          "label": "`continue` 会让 for 回到初始化 `int i = 1` 重新开始，从而形成死循环。"
+        },
+        {
+          "id": "E",
+          "label": "这段程序实际会打印 1、2、3、4、5、6、7 和 done；`continue` 只是让 4 晚一点打印。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。实际会打印 1、2、3、5、6、7 和 done；continue 不是“停止”，break 也不结束方法。",
+      "hint": "把 `continue` 和 `break` 分别代回“跳过本轮”和“结束最近一层循环”；再想想 `done` 在不在循环里。",
+      "insight": "`i == 4` 时 continue 跳到 for 的迭代 i++，i 变成 5，循环继续；`i == 8` 时 break 结束 for，控制流到循环后的下一条语句，也就是打印 `done`。`continue` 不会回到初始化，初始化只执行一次。",
+      "explanation": "实际输出是 1、2、3、5、6、7、done。A 正确：continue 只是跳过本轮，想让 4 处停止必须用 break。B 正确：break 只结束循环，循环后的 `done` 仍在方法中，会继续执行。C 错误：break 不会让循环后的语句消失。D 错误：continue 在 for 中跳到迭代，初始化只执行一次。E 错误：4 被 continue 跳过了，不会打印。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把价格遍历程序送上线",
+    "intro": "果香小铺要打印四种水果的单价和合计。你是最后一道关卡：先追踪嵌套 for 的 continue 与 break，再拼回增强 for 遍历，最后判断那些“差一点就对”的说法。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l06-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：追踪嵌套里的 continue 与 break",
+        "xp": 15,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "public class BossTrace {",
+          "    public static void main(String[] args) {",
+          "        int count = 0;",
+          "        for (int i = 0; i < 4; i++) {",
+          "            if (i == 1) {",
+          "                continue;",
+          "            }",
+          "            for (int j = 0; j < 3; j++) {",
+          "                if (j == i) {",
+          "                    break;",
+          "                }",
+          "                count++;",
+          "            }",
+          "        }",
+          "        System.out.println(count);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "3"
+          },
+          {
+            "id": "B",
+            "label": "4"
+          },
+          {
+            "id": "C",
+            "label": "5"
+          },
+          {
+            "id": "D",
+            "label": "6"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。输出 `5`。",
+        "hint": "逐个外层 i 列出内层 j 会走几步：i=0 立刻 break，i=1 被 continue 跳过，i=2、3 呢？",
+        "insight": "i=0：内层 j=0 时 `j == i` 成立，break，count 不变。i=1：外层 continue，不进入内层。i=2：j=0、1 各 count++，j=2 时 break，共加 2。i=3：j=0、1、2 各 count++，然后 j 变成 3 不满足 `j < 3`，内层正常结束，共加 3。合计 0+0+2+3=5。",
+        "explanation": "continue 作用于外层 for，跳过 i=1 的整轮；内层的 break 只结束内层 for，外层还会继续。i=0 因 `j == i` 在第一次就 break；i=2 加 2；i=3 时 `j == i` 在 j=3 才成立，但内层条件是 `j < 3`，j=3 不会进入循环，所以加 3。总计 5。"
+      },
+      {
+        "id": "l06-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：排好增强 for 价格单",
+        "xp": 15,
+        "prompt": "源文件已经命名为 `FruitPrices.java`。请按顺序点击，拼出一段可编译的程序：用增强 for 遍历数组 `prices`，依次输出每一行的“单价：N”，最后输出“合计：36”。数组这一关先认识，第 7 关会系统学。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class FruitPrices {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "arr",
+            "text": "        int[] prices = {8, 12, 6, 10};"
+          },
+          {
+            "id": "total",
+            "text": "        int total = 0;"
+          },
+          {
+            "id": "foreach",
+            "text": "        for (int price : prices) {"
+          },
+          {
+            "id": "add",
+            "text": "            total += price;"
+          },
+          {
+            "id": "print-price",
+            "text": "            System.out.println(\"单价：\" + price);"
+          },
+          {
+            "id": "close-foreach",
+            "text": "        }"
+          },
+          {
+            "id": "print-total",
+            "text": "        System.out.println(\"合计：\" + total);"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "arr",
+          "total",
+          "foreach",
+          "add",
+          "print-price",
+          "close-foreach",
+          "print-total",
+          "close-main",
+          "close-class"
+        ],
+        "answer": [
+          "public class FruitPrices {",
+          "    public static void main(String[] args) {",
+          "        int[] prices = {8, 12, 6, 10};",
+          "        int total = 0;",
+          "        for (int price : prices) {",
+          "            total += price;",
+          "            System.out.println(\"单价：\" + price);",
+          "        }",
+          "        System.out.println(\"合计：\" + total);",
+          "    }",
+          "}"
+        ],
+        "hint": "数组和 `total` 要在增强 for 之前准备好；累加和打印单价在循环里，打印合计在循环外。",
+        "insight": "先声明类和 main，再准备 `prices` 与 `total`。`for (int price : prices) {` 依次取出 8、12、6、10，循环体里累加并打印单价，右花括号关闭增强 for。合计要在循环结束后打印，然后关闭 main 和类。",
+        "explanation": "增强 for 每轮把当前元素复制给 `price`，依次是 8、12、6、10；`total` 累加得 36。循环内打印四个单价，循环外打印合计。注意 `for (int price : prices)` 用的是冒号，而不是分号；也不要试图用 `price` 当数组下标，因为它拿到的已经是元素值。"
+      },
+      {
+        "id": "l06-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法经得起编译和运行？",
+        "xp": 10,
+        "prompt": "关于 for、break、continue、return 和增强 for，选出所有正确的说法。",
+        "options": [
+          {
+            "id": "A",
+            "label": "在嵌套循环中，未加标签的 `break` 只结束它所在的最内层循环。"
+          },
+          {
+            "id": "B",
+            "label": "在 `for (int i = 0; i < 5; i++)` 中执行 `continue` 后，会先执行 `i++`，再判断条件。"
+          },
+          {
+            "id": "C",
+            "label": "增强 for 的循环变量可以拿到当前元素的下标，所以 `for (int price : prices)` 里能写 `price.index` 来取下标。"
+          },
+          {
+            "id": "D",
+            "label": "在增强 for 中执行 `price = 0;`，会把原数组里对应元素的数值也改成 0。"
+          },
+          {
+            "id": "E",
+            "label": "在循环中执行 `return;` 只结束当前这一层循环，方法里循环后面的语句仍会执行。"
+          },
+          {
+            "id": "F",
+            "label": "给外层循环贴标签 `outer:` 后，内层的 `break outer;` 可以结束外层循环（补充语法）。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "F"
+        ],
+        "answer": "A、B、F。",
+        "hint": "逐项问：这句话说的是“最内层”还是“所有层”？增强 for 的循环变量是元素还是下标？return 结束的是循环还是方法？",
+        "insight": "A 对：不带标签的 break 只作用于最内层。B 对：for 的 continue 先跳到更新表达式，再判断条件。C 错：增强 for 没有提供下标。D 错：循环变量是元素副本，给基本类型变量赋新值不会改数组。E 错：return 会结束整个方法，后续语句不执行。F 对：带标签的 break 可指定跳出外层循环，属于补充语法。",
+        "explanation": "A、B、F 正确。C 把增强 for 当成了“带下标的 for”，它只给元素值。D 混淆了“复制引用/值”和“修改对象本身”：`price = 0;` 只是让局部变量指向新值，不修改原数组。E 把 return 说成了 break，实际上 return 结束方法，循环后的语句也不会执行。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 循环结构（二）",
+    "intro": "如果你已经能读懂 for 的执行顺序、分清 break、continue 与 return，可以用 3 道题测试本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以重试或回到本关学习。",
+    "exercises": [
+      {
+        "id": "l06-place-1",
+        "type": "single-choice",
+        "title": "追踪 continue 与迭代",
+        "xp": 0,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "public class PlaceOne {",
+          "    public static void main(String[] args) {",
+          "        int sum = 0;",
+          "        for (int i = 0; i < 5; i++) {",
+          "            if (i % 2 == 0) {",
+          "                continue;",
+          "            }",
+          "            sum += i;",
+          "        }",
+          "        System.out.println(sum);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "4"
+          },
+          {
+            "id": "B",
+            "label": "6"
+          },
+          {
+            "id": "C",
+            "label": "9"
+          },
+          {
+            "id": "D",
+            "label": "10"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `4`。",
+        "hint": "偶数会被 `continue` 跳过，但 `i++` 仍由 for 的第三段执行；把没被跳过的 i 列出来。",
+        "insight": "i 取 0、1、2、3、4。0、2、4 是偶数，continue 跳过累加；1 和 3 被累加，和为 4。",
+        "explanation": "`continue` 跳过的是本轮剩余的 `sum += i;`，不是整个 for；随后仍执行 `i++`，所以循环正常前进。只有 1 和 3 参与累加，结果 4。"
+      },
+      {
+        "id": "l06-place-2",
+        "type": "single-choice",
+        "title": "跳转的范围",
+        "xp": 0,
+        "prompt": "关于 break、continue、return，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "在嵌套循环中，未加标签的 `break` 会一次结束所有外层和内层循环。"
+          },
+          {
+            "id": "B",
+            "label": "在 `for` 循环中执行 `continue` 后，会先执行迭代表达式，再判断循环条件。"
+          },
+          {
+            "id": "C",
+            "label": "`return;` 只结束当前循环，方法中循环后面的语句仍会执行。"
+          },
+          {
+            "id": "D",
+            "label": "`continue` 可以用于不属于任何循环的 `switch` 中，用来跳过当前 case。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。",
+        "hint": "分别问：break 默认结束几层？continue 在 for 中下一步去哪里？return 结束循环还是方法？",
+        "insight": "A 错：不带标签的 break 只结束最内层循环。B 对：continue 在 for 中跳到迭代表达式，迭代完再判断条件。C 错：return 结束整个方法，后续语句不执行。D 错：continue 只能出现在循环里，不可单独用于 switch。",
+        "explanation": "未加标签的 break 只作用于最近一层循环；continue 必须处于循环中，在 for 里会先执行更新表达式；return 直接结束方法。因此只有 B 正确。"
+      },
+      {
+        "id": "l06-place-3",
+        "type": "single-choice",
+        "title": "嵌套循环里的 break",
+        "xp": 0,
+        "prompt": "下面程序运行后输出什么？",
+        "code": [
+          "public class PlaceThree {",
+          "    public static void main(String[] args) {",
+          "        int count = 0;",
+          "        for (int i = 0; i < 3; i++) {",
+          "            for (int j = 0; j < 3; j++) {",
+          "                if (j == 1) {",
+          "                    break;",
+          "                }",
+          "                count++;",
+          "            }",
+          "        }",
+          "        System.out.println(count);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "3"
+          },
+          {
+            "id": "B",
+            "label": "6"
+          },
+          {
+            "id": "C",
+            "label": "9"
+          },
+          {
+            "id": "D",
+            "label": "0"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `3`。",
+        "hint": "内层 break 只能结束内层；外层每次进入内层时，`count++` 会执行几次？",
+        "insight": "每轮外层开始时，内层 j=0：`j == 1` 不成立，count++；j=1：break，结束内层。内层回到外层，外层一共 3 轮，所以 count 为 3。",
+        "explanation": "内层循环只在 j=0 时给 count 加 1，j=1 时被 break 结束；外层 i 从 0 到 2 共 3 轮，因此 count 为 3。如果误以为 break 会结束所有循环，就会错选 0 或其他值。"
+      }
+    ]
+  }
+}

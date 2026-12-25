@@ -1,0 +1,1509 @@
+{
+  "schemaVersion": 1,
+  "id": 19,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第八章",
+  "title": "IO 流",
+  "headline": "数据要过河，先选对桥。",
+  "intro": "字节还是字符？覆盖还是追加？读到哪里才算结束？这一关把 IO 流里最容易写反的几件事一次讲清。",
+  "minutes": 55,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "blue",
+  "objectives": [
+    {
+      "icon": "network",
+      "title": "看懂流的分类",
+      "text": "方向、字节 / 字符、节点 / 处理，先选对基类"
+    },
+    {
+      "icon": "languages",
+      "title": "写对编码与缓冲",
+      "text": "显式 UTF-8、BufferedReader / Writer 与 try-with-resources"
+    },
+    {
+      "icon": "layers",
+      "title": "成对读写数据",
+      "text": "Data 流顺序一致，序列化声明 serialVersionUID"
+    },
+    {
+      "icon": "folder",
+      "title": "稳妥遍历目录",
+      "text": "File 的相对路径、listFiles 判空与递归三要素"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“追加日志”，旧订单却不见了",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺的订单日志记在 `orders.txt` 里。AI 交来一段“保存订单日志”的代码，说每次运行都会把新订单接到文件末尾："
+      },
+      {
+        "type": "code",
+        "filename": "OrderLog.java",
+        "language": "java",
+        "code": [
+          "import java.io.FileOutputStream;",
+          "import java.nio.charset.StandardCharsets;",
+          "",
+          "public class OrderLog {",
+          "    public static void main(String[] args) throws Exception {",
+          "        FileOutputStream out = new FileOutputStream(\"orders.txt\");",
+          "        out.write(\"新订单：苹果 3 斤\\n\".getBytes(StandardCharsets.UTF_8));",
+          "        out.close();",
+          "        System.out.println(\"订单日志已保存\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 还特意解释：“我用了 `FileOutputStream`，文件没有会自动创建，有就继续写；字符串也按 UTF-8 转成了字节，肯定没问题。”"
+      },
+      {
+        "type": "paragraph",
+        "text": "你翻了翻上一版日志——昨天的订单全都不见了。问题不在 `getBytes`，而在那个看起来最普通的构造器上。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别点运行，先当一次审查员",
+        "text": "这行 `new FileOutputStream(\"orders.txt\")` 到底会新建文件、追加内容，还是清空文件？学完这一关，你就能一眼判断，还会顺手认出字符集、EOF 和关闭资源里的坑。"
+      },
+      {
+        "type": "quote",
+        "text": "写入之前，先确认你要的是“覆盖”还是“追加”。",
+        "source": "—— 这一关想陪你练的事"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关路线如下："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的日志代码"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "从字节到对象"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出隐藏问题"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把数据安全送到磁盘"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 写法基线",
+        "badge": "补充 · 版本",
+        "text": "本关代码全部按 **Java 8** 验证。`Files.newBufferedReader(path, StandardCharsets.UTF_8)` 与 `Files.newBufferedWriter(...)` 在 Java 8 已可用（Java 7 引入）；`Files.readString` / `Files.writeString` 是 **Java 11+** 的写法，只作补充。显式指定字符集是本关的必答内容。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么先学 IO？",
+        "badge": "补充",
+        "text": "程序退出时内存里的数据会消失；要保存订单、读取配置、复制文件、把对象存到磁盘，都要跨过内存与外部设备之间的边界。IO 流就是这条边界上的搬运规则。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先把“肯定没问题”放一边，我们从 IO 的地图开始。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "从字节到对象：把 IO 流走一遍",
+    "subtitle": "读短段、看代码、亲手跑一遍。先理解方向与单位，再记 API。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. IO 地图：方向、单位与角色",
+        "anchor": "map"
+      },
+      {
+        "type": "paragraph",
+        "text": "I/O 是 Input / Output。这里的方向以**内存（程序）**为基准：输入流把数据从文件、键盘、网络等外部设备读进内存；输出流把内存中的数据写到外部设备。可以记成“读进来、写出去”。"
+      },
+      {
+        "type": "flow",
+        "title": "读一个文本文件要经过哪些环节？",
+        "steps": [
+          {
+            "icon": "folder",
+            "title": "orders.txt",
+            "subtitle": "磁盘上的 UTF-8 字节"
+          },
+          {
+            "icon": "file-text",
+            "title": "FileInputStream",
+            "subtitle": "按字节读取（节点流）"
+          },
+          {
+            "icon": "refresh",
+            "title": "InputStreamReader",
+            "subtitle": "按 UTF-8 把字节解码成字符（处理流）"
+          },
+          {
+            "icon": "layers",
+            "title": "BufferedReader",
+            "subtitle": "缓冲并按行读取（处理流）"
+          },
+          {
+            "icon": "monitor",
+            "title": "程序里的 String",
+            "subtitle": "readLine() 拿到一行文本"
+          }
+        ],
+        "caption": "写出去时方向相反：String → BufferedWriter → OutputStreamWriter → FileOutputStream → 文件。处理流包装节点流，关闭外层会级联关闭底层流。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "体系",
+          "数据单位",
+          "输入基类",
+          "输出基类",
+          "常用文件类"
+        ],
+        "rows": [
+          [
+            "字节流",
+            "8 位字节（byte）",
+            "`InputStream`",
+            "`OutputStream`",
+            "`FileInputStream` / `FileOutputStream`"
+          ],
+          [
+            "字符流",
+            "16 位 char（文本）",
+            "`Reader`",
+            "`Writer`",
+            "`FileReader` / `FileWriter`、`InputStreamReader` / `OutputStreamWriter`"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "节点流直接连数据源（如 `FileInputStream`），处理流包装已有流（如 `BufferedReader`、`DataInputStream`）。处理流不直接认识磁盘，却能在字节与字符之间做转换、加缓冲或读写基本类型。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "try-with-resources：本关推荐写法",
+        "badge": "补充",
+        "text": "下面代码统一用 Java 7+ 的 try-with-resources：`try (FileInputStream in = new FileInputStream(file)) { ... }`。代码块结束时自动调用 `close()`，即使中途抛异常也会关闭；多个资源用分号分隔，按声明逆序关闭。关掉最外层处理流，会级联关闭它包装的底层流。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "原笔记的术语纠正",
+        "badge": "笔记纠错",
+        "text": "`OutputStream.write(int b)` 不是“将指定的字节输出流”，而是“向输出流写出一个字节（取 `b` 的低 8 位）”。`Writer` 不是“字节输出流”，而是**字符输出流**的基类。`flush()` 是强制把缓冲区内容写出；`close()` 通常会先刷新缓冲，再释放资源。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 字节流：FileOutputStream 的覆盖与追加",
+        "anchor": "bytes"
+      },
+      {
+        "type": "paragraph",
+        "text": "`OutputStream` 是字节输出流的抽象基类，`FileOutputStream` 是写文件的节点流。构造时如果文件不存在会创建；如果文件已存在，**默认会截断（清空）再写**——这是初学者最容易误删数据的地方。"
+      },
+      {
+        "type": "code",
+        "filename": "AppendDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "import java.nio.charset.StandardCharsets;",
+          "",
+          "public class AppendDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        File file = new File(\"orders-demo.txt\");",
+          "",
+          "        try (FileOutputStream first = new FileOutputStream(file)) {",
+          "            first.write(\"苹果\\n\".getBytes(StandardCharsets.UTF_8));",
+          "        }",
+          "",
+          "        try (FileOutputStream append = new FileOutputStream(file, true)) {",
+          "            append.write(\"蛋糕\\n\".getBytes(StandardCharsets.UTF_8));",
+          "        }",
+          "",
+          "        try (FileInputStream in = new FileInputStream(file)) {",
+          "            byte[] buffer = new byte[1024];",
+          "            int len = in.read(buffer);",
+          "            System.out.print(new String(buffer, 0, len, StandardCharsets.UTF_8));",
+          "        }",
+          "",
+          "        System.out.println(\"删除临时文件：\" + file.delete());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AppendDemo 先用单参数构造器写入“苹果”，这个动作清空了原文件（无论原来有没有内容）；再用 `new FileOutputStream(file, true)` 以追加模式写入“蛋糕”；最后把文件读回来打印，并删除临时文件。示例使用相对路径 `orders-demo.txt`，文件会出现在你启动 java 的当前目录。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "行为"
+        ],
+        "rows": [
+          [
+            "`write(int b)`",
+            "写出一个字节，只取 `b` 的低 8 位（其余位会被忽略）"
+          ],
+          [
+            "`write(byte[] b)`",
+            "把整个字节数组写出"
+          ],
+          [
+            "`write(byte[] b, int off, int len)`",
+            "从 `b[off]` 开始写出 `len` 个字节"
+          ],
+          [
+            "`flush()`",
+            "强制把缓冲区里尚未写出的内容写到目的地；`FileOutputStream` 的每次写入通常直接到文件，缓冲流才更需要它"
+          ],
+          [
+            "`close()`",
+            "先写出 / 刷新必要的内容，再关闭流并释放文件句柄；之后不可再写"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "文件末尾在哪里？这由 `FileInputStream` 决定：`read()` 读一个字节，返回 0–255 的 int，到达文件末尾（EOF）返回 **-1**；它不会返回 0 来表示结束，因为 0 是合法的字节值，判断循环写 `while ((b = in.read()) != -1)`。`read(byte[] b)` 尽量把多个字节读进数组，返回**实际读到的字节数**，到达末尾返回 **-1**；单次返回的字节数可能小于数组长度，不要假设一定读满。文件不存在时，创建 `FileInputStream` 会抛 `FileNotFoundException`（`IOException` 的子类）。"
+      },
+      {
+        "type": "code",
+        "filename": "ReadBytesDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "",
+          "public class ReadBytesDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        try (FileOutputStream out = new FileOutputStream(\"bytes-demo.bin\")) {",
+          "            out.write(new byte[] {65, 66, 67});",
+          "        }",
+          "",
+          "        try (FileInputStream in = new FileInputStream(\"bytes-demo.bin\")) {",
+          "            int next = in.read();",
+          "            while (next != -1) {",
+          "                System.out.print((char) next);",
+          "                next = in.read();",
+          "            }",
+          "        }",
+          "        System.out.println(\" / 读到 -1 结束\");",
+          "        System.out.println(\"删除临时文件：\" + new File(\"bytes-demo.bin\").delete());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "CopyBufferDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "",
+          "public class CopyBufferDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        try (FileOutputStream out = new FileOutputStream(\"copy-source.bin\")) {",
+          "            out.write(new byte[] {72, 101, 108, 108, 111});",
+          "        }",
+          "",
+          "        int total = 0;",
+          "        try (FileInputStream in = new FileInputStream(\"copy-source.bin\")) {",
+          "            byte[] buffer = new byte[2];",
+          "            int n;",
+          "            while ((n = in.read(buffer)) != -1) {",
+          "                total += n;",
+          "                System.out.print(n + \" \");",
+          "            }",
+          "        }",
+          "        System.out.println(\"total=\" + total);",
+          "        System.out.println(\"删除临时文件：\" + new File(\"copy-source.bin\").delete());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "ReadBytesDemo 每次 `read()` 一个字节，读到 `-1` 停止；CopyBufferDemo 用长度为 2 的数组调用 `read(buffer)`，依次返回 2、2、1，最后一次读取只拿到 1 个字节，下一次才返回 -1。两段代码都把临时文件放在当前目录，并在最后删除。字节流处理的是原始字节，像图片、压缩包这种二进制数据不要转成 `char` 或 `String` 来打印。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "选择缓冲数组的大小",
+        "badge": "补充",
+        "text": "用 `read(byte[])` 循环复制比逐个 `read()` 快得多，缓冲数组常见取 4KB、8KB；示例用 2 字节只是为了让返回值看得清楚。循环时把每次返回的 `n` 累加，就能得到总字节数；不要用数组的 `length` 当实际读取量。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 字符流与显式字符集",
+        "anchor": "charset"
+      },
+      {
+        "type": "paragraph",
+        "text": "字符流以字符为单位，适合处理文本。`Writer` 写字符、`Reader` 读字符。`FileReader` 与 `FileWriter` 是便捷类，但在 Java 8 中它们使用**平台默认字符集**：同一个文件、同一段代码，在中文 Windows 上可能按 GBK 解码，在 Linux 上可能按 UTF-8 解码，中文就可能乱码。"
+      },
+      {
+        "type": "code",
+        "filename": "CharsetDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "import java.io.InputStreamReader;",
+          "import java.io.OutputStreamWriter;",
+          "import java.io.Reader;",
+          "import java.io.Writer;",
+          "import java.nio.charset.StandardCharsets;",
+          "",
+          "public class CharsetDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        File file = new File(\"menu-charset.txt\");",
+          "        try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {",
+          "            writer.write(\"果香小铺\");",
+          "        }",
+          "",
+          "        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {",
+          "            char[] buffer = new char[4];",
+          "            int n = reader.read(buffer);",
+          "            System.out.println(new String(buffer, 0, n));",
+          "        }",
+          "        System.out.println(\"删除临时文件：\" + file.delete());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "显式指定字符集的两种常见 Java 8 写法：在字节流与字符流之间架桥，`new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)` 与 `new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)`（CharsetDemo 的写法）；或者直接用 NIO.2 的 `Files.newBufferedReader(path, StandardCharsets.UTF_8)` 与 `Files.newBufferedWriter(path, StandardCharsets.UTF_8)`（下一段代码）。"
+      },
+      {
+        "type": "code",
+        "filename": "BufferedCopyDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.BufferedReader;",
+          "import java.io.BufferedWriter;",
+          "import java.io.IOException;",
+          "import java.nio.charset.StandardCharsets;",
+          "import java.nio.file.Files;",
+          "import java.nio.file.Path;",
+          "import java.nio.file.Paths;",
+          "import java.util.Arrays;",
+          "",
+          "public class BufferedCopyDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        Path source = Paths.get(\"menu-source.txt\");",
+          "        Path target = Paths.get(\"menu-copy.txt\");",
+          "        Files.write(source, Arrays.asList(\"苹果派\", \"草莓蛋糕\"), StandardCharsets.UTF_8);",
+          "",
+          "        try (BufferedReader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8);",
+          "             BufferedWriter writer = Files.newBufferedWriter(target, StandardCharsets.UTF_8)) {",
+          "            String line;",
+          "            while ((line = reader.readLine()) != null) {",
+          "                writer.write(line);",
+          "                writer.newLine();",
+          "            }",
+          "        }",
+          "",
+          "        System.out.println(Files.readAllLines(target, StandardCharsets.UTF_8));",
+          "        Files.deleteIfExists(source);",
+          "        Files.deleteIfExists(target);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "BufferedCopyDemo 先用 `Files.write(...)` 写入两行 UTF-8 文本；再用 `BufferedReader` 逐行读取，`readLine()` 读到文件末尾返回 **null**，并会去掉行终止符；用 `BufferedWriter.write` 写内容、`newLine()` 写平台行分隔符（Windows 上是 `\\r\\n`）。`BufferedWriter` 默认先把内容攒在缓冲区里，`flush()` 或 `close()` 时才真正写出；例子靠 try-with-resources 在结束时自动关闭并刷新，所以写完后马上能读到。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "类 / 方法",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`BufferedWriter(Writer out)`",
+            "包装一个字符输出流，增加缓冲；提高效率的是这层包装，不是 `FileWriter` 本身"
+          ],
+          [
+            "`BufferedWriter.write(String)` / `newLine()`",
+            "写字符串 / 写平台行分隔符；攒够缓冲或 flush/close 才真正落地"
+          ],
+          [
+            "`BufferedReader(Reader in)`",
+            "包装一个字符输入流，增加缓冲"
+          ],
+          [
+            "`BufferedReader.readLine()`",
+            "读一行，去掉行终止符；到文件末尾返回 `null`"
+          ],
+          [
+            "`Files.newBufferedReader(path, UTF_8)`",
+            "Java 8 可用：按指定字符集打开缓冲字符输入流"
+          ],
+          [
+            "`Files.readAllLines(path, UTF_8)`",
+            "Java 8 可用：一次读回所有行（大文件慎用）"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "读取文本，先把字符集写出来",
+        "text": "Java 8 到 Java 17 的默认字符集随平台变化；**Java 18+** 默认使用 UTF-8（JEP 400，补充 · 版本）。不要因为本机运行正常就省略字符集：`FileReader` / `FileWriter` 尤其在跨平台时容易出问题。读取外部文本文件时，明确写 `StandardCharsets.UTF_8`（或与文件实际编码一致的字符集）。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "`Files.newBufferedReader` 不是 Java 11 才有的",
+        "badge": "补充 · 版本",
+        "text": "原笔记和部分资料把 `Files.newBufferedReader(Path, Charset)` 当成新 API，其实它自 **Java 7** 就已存在，Java 8 可用，本关示例已用 JDK 8 验证。真正属于 **Java 11+** 的是 `Files.readString` 与 `Files.writeString`（补充 · 版本）；它们写起来更短，但不属于本关的 Java 8 必答写法。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 数据流与序列化",
+        "anchor": "data"
+      },
+      {
+        "type": "paragraph",
+        "text": "`DataOutputStream` / `DataInputStream` 是处理流，包装在 `FileOutputStream` / `FileInputStream` 外面，用与平台无关的格式读写 `int`、`double`、`boolean`、字符串等。写进去什么类型、什么顺序，读的时候就要按同样的类型和顺序读出来；顺序错位可能导致 `EOFException`、`IOException` 或读出一堆错误的数据。"
+      },
+      {
+        "type": "code",
+        "filename": "DataDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.DataInputStream;",
+          "import java.io.DataOutputStream;",
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "",
+          "public class DataDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        File file = new File(\"order-data.bin\");",
+          "        try (DataOutputStream out = new DataOutputStream(new FileOutputStream(file))) {",
+          "            out.writeInt(3);",
+          "            out.writeUTF(\"苹果\");",
+          "            out.writeDouble(12.5);",
+          "        }",
+          "        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {",
+          "            int count = in.readInt();",
+          "            String name = in.readUTF();",
+          "            double price = in.readDouble();",
+          "            System.out.println(count + \" \" + name + \" \" + price);",
+          "        }",
+          "        System.out.println(\"删除临时文件：\" + file.delete());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "DataDemo 依次写 `int`、UTF 字符串、`double`，再按相同顺序读回。`writeUTF` / `readUTF` 使用 modified UTF-8，并在前面写入长度；字符串编码后的字节数最多 65535，超过会出问题，所以它适合短字符串，不是任意长度文本的通用编码（补充）。"
+      },
+      {
+        "type": "paragraph",
+        "text": "序列化（Serialization）把内存中的对象转成字节序列，以便存文件或经网络传输；反序列化再把字节序列恢复成对象。一个类只要实现 `java.io.Serializable`（一个标记接口，没有抽象方法），它的对象就可以被 `ObjectOutputStream.writeObject` 写出，并由 `ObjectInputStream.readObject` 读回。"
+      },
+      {
+        "type": "code",
+        "filename": "SaveOrderDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "import java.io.ObjectInputStream;",
+          "import java.io.ObjectOutputStream;",
+          "import java.io.Serializable;",
+          "",
+          "public class SaveOrderDemo {",
+          "    static class Order implements Serializable {",
+          "        private static final long serialVersionUID = 1L;",
+          "        String name;",
+          "        int count;",
+          "        transient String note;",
+          "",
+          "        Order(String name, int count, String note) {",
+          "            this.name = name;",
+          "            this.count = count;",
+          "            this.note = note;",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) throws IOException, ClassNotFoundException {",
+          "        File file = new File(\"order-demo.ser\");",
+          "        Order order = new Order(\"苹果\", 3, \"加急\");",
+          "",
+          "        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(file))) {",
+          "            out.writeObject(order);",
+          "        }",
+          "",
+          "        Order loaded;",
+          "        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(file))) {",
+          "            loaded = (Order) in.readObject();",
+          "        }",
+          "",
+          "        System.out.println(loaded.name + \" \" + loaded.count + \" \" + loaded.note);",
+          "        System.out.println(\"删除临时文件：\" + file.delete());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "SaveOrderDemo 里的 `Order` 实现了 `Serializable`，声明了 `private static final long serialVersionUID = 1L;`，字段 `note` 被 `transient` 修饰。序列化后读回，`name` 与 `count` 正常恢复，`note` 为 `null`。`readObject()` 返回 `Object`，需要强转成 `Order`，并处理 `IOException` 与 `ClassNotFoundException`。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "要点",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`Serializable` 是标记接口",
+            "没有方法；不实现的类序列化时抛 `NotSerializableException`"
+          ],
+          [
+            "`serialVersionUID`",
+            "不是接口里定义的字段；显式声明一个 `private static final long` 可固定版本号，降低类改动后旧数据读不回来的风险"
+          ],
+          [
+            "未声明 UID 时",
+            "序列化机制按类签名计算默认值；改动字段 / 方法后值可能变化，读旧流时可能抛 `InvalidClassException`"
+          ],
+          [
+            "`static` / `transient` 字段",
+            "`static` 属于类，不随对象序列化；`transient` 明确排除字段，读回时得到默认值（对象为 null、数值为 0、boolean 为 false）"
+          ],
+          [
+            "对象的反序列化与构造器",
+            "实现 `Serializable` 的类反序列化时**不调用它自己的构造器**；若父类不可序列化，则第一个不可序列化的父类需要有无参构造器且可访问"
+          ],
+          [
+            "异常",
+            "类找不到抛 `ClassNotFoundException`；版本号不匹配等抛 `InvalidClassException`；数据不完整可能抛 `EOFException` / `IOException`"
+          ],
+          [
+            "安全提醒",
+            "`readObject()` 遇到恶意构造的字节流可能带来风险；不要对不可信来源的字节流直接反序列化（补充）"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "别把 serialVersionUID 当成万能钥匙",
+        "text": "`serialVersionUID` 一致并不保证字段语义兼容：删掉字段、改变字段类型后，旧数据读回可能丢失或得到默认值甚至报错。它主要解决版本号的判定问题。新增字段时通常可以让旧数据读回后新字段取默认值；但涉及不兼容改动时，应显式做数据迁移。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充：哪些字段会写进字节流？",
+        "badge": "补充",
+        "text": "只有对象图中可序列化的实例字段会被写出；`static` 和 `transient` 被跳过。对象之间的循环引用由序列化机制用引用关系处理，不会无限递归；但对象图过大仍会带来内存与性能压力。`ObjectOutputStream` 与 `ObjectInputStream` 要按“先写后读”的顺序使用。"
+      },
+      {
+        "type": "heading",
+        "text": "5. File 与递归",
+        "anchor": "file"
+      },
+      {
+        "type": "paragraph",
+        "text": "`java.io.File` 是文件或目录**路径名**的抽象表示：它可以指向一个不存在的路径，`new File(\"orders.txt\")` 并不会创建文件。路径分绝对路径（如 `D:/shop/orders.txt`）与相对路径；相对路径基于启动 JVM 时的当前工作目录。`.` 表示当前目录，`..` 表示上级目录。Windows 路径字符串里的反斜杠要写成 `\\\\`，或者直接用正斜杠 `/`；用 `Paths.get(\"shop\", \"orders.txt\")` 拼路径能少踩转义坑。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "作用与注意点"
+        ],
+        "rows": [
+          [
+            "`exists()` / `isFile()` / `isDirectory()`",
+            "判断路径是否存在、是否为文件 / 目录"
+          ],
+          [
+            "`getName()` / `getAbsolutePath()` / `length()`",
+            "取名称 / 绝对路径 / 文件长度（字节）"
+          ],
+          [
+            "`createNewFile()`",
+            "文件不存在时创建空文件，返回 true；已存在返回 false；声明抛 `IOException`，需要处理"
+          ],
+          [
+            "`mkdir()` / `mkdirs()`",
+            "创建目录；`mkdirs()` 会连同不存在的父目录一起创建"
+          ],
+          [
+            "`delete()`",
+            "删除文件或**空目录**，返回 boolean；非空目录、被占用的文件可能删除失败"
+          ],
+          [
+            "`list()` / `listFiles()`",
+            "列出直接子项；路径不是目录或发生 I/O 错误时可能返回 `null`"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "TreeDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.IOException;",
+          "import java.util.Arrays;",
+          "",
+          "public class TreeDemo {",
+          "    public static void main(String[] args) throws IOException {",
+          "        File root = new File(\"tree-demo\");",
+          "        deleteTree(root);",
+          "",
+          "        File docs = new File(root, \"docs\");",
+          "        File fruits = new File(root, \"fruits\");",
+          "        System.out.println(docs.mkdirs());",
+          "        System.out.println(fruits.mkdirs());",
+          "        System.out.println(new File(docs, \"readme.txt\").createNewFile());",
+          "        System.out.println(new File(fruits, \"apple.txt\").createNewFile());",
+          "",
+          "        walk(root, \"\");",
+          "        deleteTree(root);",
+          "    }",
+          "",
+          "    static void walk(File dir, String indent) {",
+          "        File[] files = dir.listFiles();",
+          "        if (files == null) {",
+          "            return;",
+          "        }",
+          "        Arrays.sort(files);",
+          "        for (File file : files) {",
+          "            if (file.isDirectory()) {",
+          "                System.out.println(indent + \"[目录] \" + file.getName());",
+          "                walk(file, indent + \"  \");",
+          "            } else {",
+          "                System.out.println(indent + \"[文件] \" + file.getName());",
+          "            }",
+          "        }",
+          "    }",
+          "",
+          "    static void deleteTree(File dir) {",
+          "        File[] files = dir.listFiles();",
+          "        if (files != null) {",
+          "            for (File file : files) {",
+          "                if (file.isDirectory()) {",
+          "                    deleteTree(file);",
+          "                } else {",
+          "                    file.delete();",
+          "                }",
+          "            }",
+          "        }",
+          "        dir.delete();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "TreeDemo 用 `mkdirs()` 创建两层目录与文件，再递归打印目录树，最后递归删除。`listFiles()` 返回的数组顺序并不保证，所以示例先用 `Arrays.sort(files)` 排序再打印。递归方法 `walk` 每次遇到子目录就调用自己，缩进多两个空格。"
+      },
+      {
+        "type": "paragraph",
+        "text": "写递归抓住三件事：有**基线条件**（例如 `files == null` 就返回，或者到达叶子文件）；每次调用都向基线**收敛**（子目录层级变浅、数字变小）；调用自身时参数确实在前进。递归调用会在 JVM 栈上压入新的栈帧，递归太深会抛 `StackOverflowError`——具体能到多少层取决于栈大小、方法帧大小和 JDK 实现，并没有一个固定的“4993 次”之类的数字（补充）。遍历目录时遇到符号链接还可能形成环，需要额外记录已访问路径或限制深度（补充）。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "现代 NIO.2 写法",
+        "badge": "补充 · 版本",
+        "text": "Java 8 也可以使用 `Path`、`Paths` 与 `Files`：`Files.createTempDirectory(\"demo\")` 可以建临时目录（Java 7+），`Files.walk(path)` 可以流式遍历目录（Java 8 引入）。`Files.readString` / `Files.writeString` 是 **Java 11+**（补充 · 版本）。本关把 `File` 的创建、判断、遍历和递归作为主线，这些是读懂存量代码与面试题的基础。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 新手高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "paragraph",
+        "text": "IO 代码往往“看起来对、一跑就出问题”。下面这些错误在人工代码和 AI 生成的代码里都很常见。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "file-code",
+            "title": "写文件时默认覆盖",
+            "text": "`new FileOutputStream(\"orders.txt\")` 每次都会清空已有内容；日志、追加记录的数据会丢失。",
+            "fix": "要保留原内容用 `new FileOutputStream(file, true)`；NIO 可加 `StandardOpenOption.APPEND`。"
+          },
+          {
+            "icon": "circle-help",
+            "title": "用 0 判断 EOF",
+            "text": "`read()` 到文件末尾返回 -1；0 是合法字节，代表“这一字节是 0”，不是结束。",
+            "fix": "循环条件写 `!= -1`；`read(byte[])` 也返回 -1 表示末尾，否则返回实际读取的字节数。"
+          },
+          {
+            "icon": "languages",
+            "title": "字符集凭平台默认",
+            "text": "`FileReader` / `FileWriter` 在 Java 8 用平台默认字符集，写入 UTF-8、读取按 GBK 时中文会乱码。",
+            "fix": "显式用 `InputStreamReader` / `OutputStreamWriter` 或 `Files.newBufferedReader/Writer` 指定 `StandardCharsets.UTF_8`。"
+          },
+          {
+            "icon": "refresh",
+            "title": "忘记 flush / close",
+            "text": "`BufferedWriter` 还攒在缓冲区的内容，在程序退出或流泄漏时可能没有写出；资源泄漏会占用文件句柄。",
+            "fix": "用 try-with-resources 包住最外层流；需要立刻看到输出时再调用 `flush()`。"
+          },
+          {
+            "icon": "list-ordered",
+            "title": "Data 流读写顺序不一致",
+            "text": "写的时候是 int、UTF、double，读的时候顺序或类型对不上，就可能读错值或抛 `EOFException`。",
+            "fix": "读写成对设计，严格按写入顺序和类型读取；用 try-with-resources 管理流。"
+          },
+          {
+            "icon": "folder",
+            "title": "`listFiles()` 不判空就循环",
+            "text": "目录不存在、路径其实是文件或读取失败时，`listFiles()` 会返回 null，直接增强 for 会抛 `NullPointerException`。",
+            "fix": "先判空再遍历；`delete()` 删除非空目录会失败，递归删除要先删子项。"
+          },
+          {
+            "icon": "shield",
+            "title": "缺少 serialVersionUID 或直接读不可信字节流",
+            "text": "类改动后默认 UID 变化，旧文件可能抛 `InvalidClassException`；对不可信来源的字节流调用 `readObject()` 有安全风险（补充）。",
+            "fix": "显式声明 `serialVersionUID`；只从可信来源读取序列化数据，必要时改用 JSON 等可控格式（补充）。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "审查 AI 的 IO 代码时，先问三个问题："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "写文件：是要覆盖还是追加？构造器里的 `true` 写了吗？字符集写明了没有？",
+          "读文件：循环是按 -1 还是 null 结束？`readLine()` 的 null 判断写对了吗？流有没有放进 try-with-resources？",
+          "二进制与目录：Data 流读写类型 / 顺序对得上吗？`listFiles()` 判空了吗？`readObject()` 的来源可信吗？"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "7. 带走这 7 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "字节流以 8 位字节为单位（`InputStream` / `OutputStream`），字符流以字符为单位（`Reader` / `Writer`）；处理流包装节点流，关闭外层会级联关闭底层。",
+          "`new FileOutputStream(file)` 默认截断已有文件；追加用 `new FileOutputStream(file, true)`；写文本优先 `Files.newBufferedWriter(path, UTF_8, CREATE, APPEND)`。",
+          "`read()` 读到末尾返回 -1，`readLine()` 读到末尾返回 null；`read(byte[])` 返回实际读到的字节数或 -1，不要假定读满。",
+          "Java 8 的 `FileReader` / `FileWriter` 用平台默认字符集；文本读写要显式指定 `StandardCharsets.UTF_8`；`BufferedWriter.newLine()` 写平台行分隔符。",
+          "Data 流必须按写入的顺序与类型成对读写；`writeUTF` / `readUTF` 是 modified UTF-8，字符串有 65535 字节上限。",
+          "序列化类要实现 `Serializable`，显式声明 `serialVersionUID`；`static` / `transient` 不参与序列化；反序列化不调用该类自己的构造器；不可信字节流不要直接 `readObject()`。",
+          "`File` 只是路径；`createNewFile()` 抛 `IOException`，`mkdirs()` 可建多级目录，`delete()` 删非空目录会失败，`listFiles()` 可能返回 null；递归要有基线条件并控制深度。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在去小练习里，让这些规则变成你的手感。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把 IO 规则变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l19-predict",
+        "type": "predict-output",
+        "title": "预测输出：写、追加，再逐字节读回来",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台会输出什么？请按行写出来。",
+        "filename": "BitsAndBytes.java",
+        "code": [
+          "import java.io.File;",
+          "import java.io.FileInputStream;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "",
+          "public class BitsAndBytes {",
+          "    public static void main(String[] args) throws IOException {",
+          "        File file = new File(\"quiz-io-demo.txt\");",
+          "        try (FileOutputStream out = new FileOutputStream(file)) {",
+          "            out.write(\"AB\".getBytes(\"UTF-8\"));",
+          "            out.write('C');",
+          "        }",
+          "        try (FileOutputStream append = new FileOutputStream(file, true)) {",
+          "            append.write(\"D\".getBytes(\"UTF-8\"));",
+          "        }",
+          "",
+          "        StringBuilder text = new StringBuilder();",
+          "        try (FileInputStream in = new FileInputStream(file)) {",
+          "            int b;",
+          "            while ((b = in.read()) != -1) {",
+          "                text.append((char) b);",
+          "            }",
+          "        }",
+          "        System.out.println(text.toString());",
+          "        System.out.println(file.length());",
+          "        System.out.println(file.delete());",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "ABCD",
+          "4",
+          "true"
+        ],
+        "hint": "第一次 `new FileOutputStream(file)` 会清空文件；第二次构造器多了 `true`，是追加。`out.write('C')` 写的是字符 C 的编码低 8 位；读出时按 `-1` 判断结尾。",
+        "insight": "第一段：默认构造器清空文件（新建），写入 UTF-8 的 AB 两个字节，再写入 'C' 的一个字节，文件得到 ABC。第二段以追加模式写入 D，文件变成 ABCD，共 4 个字节。第三段逐字节读到 -1，拼成 `ABCD`。最后 `file.delete()` 成功返回 true。",
+        "explanation": "输出三行：`ABCD`、`4`、`true`。`FileOutputStream(file)` 每次打开都会截断文件，所以之前的旧内容（如果有）不会保留；`new FileOutputStream(file, true)` 才在末尾追加 D。`write('C')` 把 char 提升为 int 后只写低 8 位，正好是 ASCII 的 C。`file.length()` 是 4；`delete()` 删除文件成功返回 true。`try-with-resources` 使每次写入和读取后流都会关闭。"
+      },
+      {
+        "id": "l19-bug",
+        "type": "find-bug",
+        "title": "找 Bug：日志怎么又被清空了？",
+        "xp": 15,
+        "prompt": "`AppendLog.java` 能编译运行，但运行两次后，第一次写入的订单日志会消失。请点出造成这个结果的那一行（文件已正确命名）。",
+        "filename": "AppendLog.java",
+        "codeLines": [
+          "import java.io.File;",
+          "import java.io.FileOutputStream;",
+          "import java.io.IOException;",
+          "import java.nio.charset.StandardCharsets;",
+          "",
+          "public class AppendLog {",
+          "    public static void main(String[] args) throws IOException {",
+          "        File log = new File(\"orders-demo.log\");",
+          "        FileOutputStream out = new FileOutputStream(log);",
+          "        out.write(\"新订单：3 斤苹果\\n\".getBytes(StandardCharsets.UTF_8));",
+          "        out.close();",
+          "        System.out.println(\"已写入新订单\");",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          9
+        ],
+        "answer": "第 9 行：`new FileOutputStream(log)` 默认截断已有文件；应改成 `new FileOutputStream(log, true)`。",
+        "hint": "问题不在 `write`，也不在 `getBytes`；想一想 `FileOutputStream` 的单参数构造器遇到已存在文件时会做什么。",
+        "insight": "`FileOutputStream(File file)` 打开文件时默认先清空（截断）再写，所以每次运行都只剩本次的“新订单”。要保留旧日志，必须用带 `append` 参数的构造器 `FileOutputStream(File file, boolean append)`，传入 `true`。",
+        "explanation": "第 9 行是根因：`new FileOutputStream(log)` 默认以覆盖方式打开日志文件，之前内容被截断。改为 `new FileOutputStream(log, true)` 即可追加。其余部分能编译：`getBytes(StandardCharsets.UTF_8)` 把字符串转成 UTF-8 字节，`write(byte[])` 写出整个数组，`close()` 关闭流。注意本程序没有用 try-with-resources；修好追加问题后，也建议把流的关闭改成自动管理。"
+      },
+      {
+        "id": "l19-fill",
+        "type": "fill-blank",
+        "title": "代码填空：用 Java 8 的 Files 读两行菜单",
+        "xp": 15,
+        "prompt": "从词库中选出正确的词填进空位，使 `ReadMenu.java` 在 Java 8 下编译运行，并按顺序输出 `苹果派` 与 `草莓蛋糕` 两行。",
+        "filename": "ReadMenu.java",
+        "template": [
+          "import java.io.BufferedReader;",
+          "import java.io.IOException;",
+          "import java.nio.charset.StandardCharsets;",
+          "import java.nio.file.Files;",
+          "import java.nio.file.Paths;",
+          "import java.util.Arrays;",
+          "",
+          "public class ReadMenu {",
+          "    public static void main(String[] args) throws IOException {",
+          "        Files.write(Paths.get(\"menu.txt\"), Arrays.asList(\"苹果派\", \"草莓蛋糕\"), StandardCharsets.UTF_8);",
+          "        try (BufferedReader reader = Files.{{1}}(Paths.get(\"menu.txt\"), {{2}})) {",
+          "            String line;",
+          "            while ((line = reader.{{3}}()) != null) {",
+          "                System.out.println(line);",
+          "            }",
+          "        }",
+          "        Files.delete(Paths.get(\"menu.txt\"));",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "newBufferedReader"
+          },
+          {
+            "id": "2",
+            "answer": "StandardCharsets.UTF_8"
+          },
+          {
+            "id": "3",
+            "answer": "readLine"
+          }
+        ],
+        "bank": [
+          "newBufferedReader",
+          "StandardCharsets.UTF_8",
+          "readLine",
+          "newBufferedWriter",
+          "readAllLines",
+          "FileReader"
+        ],
+        "answer": "`newBufferedReader`；`StandardCharsets.UTF_8`；`readLine`",
+        "hint": "用 `Files` 打开缓冲字符输入流的方法叫 `newBufferedReader`；参数是字符集常量 `StandardCharsets.UTF_8`；按行读取用 `readLine()`，末尾返回 null。",
+        "insight": "`try (BufferedReader reader = Files.newBufferedReader(Paths.get(\"menu.txt\"), StandardCharsets.UTF_8))` 一次指定路径和字符集；`while ((line = reader.readLine()) != null)` 是逐行读取的标准模板。",
+        "explanation": "依次填 `newBufferedReader`、`StandardCharsets.UTF_8`、`readLine`。这个写法是 Java 8 可用的 NIO.2 API：`Files.newBufferedReader(Path, Charset)` 自 Java 7 引入；`readLine()` 去掉行终止符，读完返回 null。`newBufferedWriter` 用于写文件；`readAllLines` 一次返回所有行的 List，与这里的 `reader.readLine()` 结构不匹配；`FileReader` 没有 `newBufferedReader` 这个静态方法。填完后程序先写入两行 UTF-8 文本，再逐行打印，最后删除临时文件。"
+      },
+      {
+        "id": "l19-order",
+        "type": "order-lines",
+        "title": "代码排序：Data 流必须怎么写就怎么读",
+        "xp": 15,
+        "prompt": "下面 15 行代码被打乱了。请按正确顺序点击，使 `DataOrder.java` 在 Java 8 下编译运行并输出 `苹果 3`，同时遵守“按写入顺序读取”的规则。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.io.*;"
+          },
+          {
+            "id": "class-open",
+            "text": "public class DataOrder {"
+          },
+          {
+            "id": "main-open",
+            "text": "    public static void main(String[] args) throws IOException {"
+          },
+          {
+            "id": "out-open",
+            "text": "        try (DataOutputStream out = new DataOutputStream(new FileOutputStream(\"order.bin\"))) {"
+          },
+          {
+            "id": "write-utf",
+            "text": "            out.writeUTF(\"苹果\");"
+          },
+          {
+            "id": "write-int",
+            "text": "            out.writeInt(3);"
+          },
+          {
+            "id": "out-close",
+            "text": "        }"
+          },
+          {
+            "id": "in-open",
+            "text": "        try (DataInputStream in = new DataInputStream(new FileInputStream(\"order.bin\"))) {"
+          },
+          {
+            "id": "read-utf",
+            "text": "            String name = in.readUTF();"
+          },
+          {
+            "id": "read-int",
+            "text": "            int count = in.readInt();"
+          },
+          {
+            "id": "print",
+            "text": "            System.out.println(name + \" \" + count);"
+          },
+          {
+            "id": "in-close",
+            "text": "        }"
+          },
+          {
+            "id": "delete",
+            "text": "        new File(\"order.bin\").delete();"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class-open",
+          "main-open",
+          "out-open",
+          "write-utf",
+          "write-int",
+          "out-close",
+          "in-open",
+          "read-utf",
+          "read-int",
+          "print",
+          "in-close",
+          "delete",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "import java.io.*;",
+          "",
+          "public class DataOrder {",
+          "    public static void main(String[] args) throws IOException {",
+          "        try (DataOutputStream out = new DataOutputStream(new FileOutputStream(\"order.bin\"))) {",
+          "            out.writeUTF(\"苹果\");",
+          "            out.writeInt(3);",
+          "        }",
+          "        try (DataInputStream in = new DataInputStream(new FileInputStream(\"order.bin\"))) {",
+          "            String name = in.readUTF();",
+          "            int count = in.readInt();",
+          "            System.out.println(name + \" \" + count);",
+          "        }",
+          "        new File(\"order.bin\").delete();",
+          "    }",
+          "}"
+        ],
+        "hint": "`import java.io.*;` 在最前；先写后读；`writeUTF` 与 `readUTF` 配对，`writeInt` 与 `readInt` 配对；每个 try 块结束都有 `}`，读完关闭输入流后再删除临时文件。",
+        "insight": "输出流 try 块里先 `writeUTF(\"苹果\")` 再 `writeInt(3)`；输入流 try 块里按相同顺序 `readUTF()` 和 `readInt()`。`DataOutputStream` / `DataInputStream` 包装在文件流外，try-with-resources 负责关闭。最后 `new File(\"order.bin\").delete()` 清理文件。",
+        "explanation": "正确顺序见答案：import → 类 → main → 写出流 → writeUTF → writeInt → 关闭写出流 → 读入流 → readUTF → readInt → 打印 → 关闭读入流 → 删除临时文件 → 关闭 main → 关闭类。只要读写顺序一致，`writeInt` / `readInt` 这类与平台无关的二进制格式就能还原数值；若读的顺序写反，就可能抛 `EOFException` 或读到错误内容。"
+      },
+      {
+        "id": "l19-why",
+        "type": "short-answer",
+        "title": "解释为什么：serialVersionUID 与 transient",
+        "xp": 15,
+        "prompt": "小果把一个 `Order` 对象序列化到文件，后来给类加了一个字段，再读旧文件时抛出了 `InvalidClassException`。同事建议显式声明 `serialVersionUID`，并把不需要保存的备注字段标为 `transient`。请解释：`serialVersionUID` 的作用是什么？没有显式声明时会怎样？`static` 和 `transient` 字段为什么不会出现在序列化结果里？",
+        "placeholder": "试着分成“版本号 / 默认值 / 不参与序列化的字段”三层来写",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "说明 `serialVersionUID` 用来标识类的序列化版本，读写两端的值不匹配时会抛 `InvalidClassException`",
+            "hint": "它是给序列化机制校验用的版本号。"
+          },
+          {
+            "id": "r2",
+            "label": "说明不显式声明时，序列化机制会按类签名计算默认值；类改动后默认值可能变化，旧数据可能读不回来，显式声明可固定版本号（但不保证所有修改都兼容）",
+            "hint": "加了字段以后，默认计算出来的值会保持不变吗？"
+          },
+          {
+            "id": "r3",
+            "label": "说明 `static` 字段属于类而不是对象、`transient` 明确排除字段，因此都不参与序列化；读回时 `transient` 字段得到默认值（如 null/0/false）",
+            "hint": "序列化写出的是对象的状态，还是类的状态？"
+          }
+        ],
+        "referenceAnswer": "`serialVersionUID` 是序列化机制用来核对类版本的标识：如果流中的版本号与当前类的版本号不一致，反序列化会抛 `InvalidClassException`。没有显式声明时，序列化机制会根据类签名（成员、修饰符等）计算一个默认值；类改动后这个值可能变化，于是旧数据可能读不回来，显式声明一个固定的 `serialVersionUID` 可以降低这种风险，但字段不兼容时仍需迁移。`static` 字段属于类而不是某个对象，不会被写出；`transient` 字段被明确排除在序列化之外，反序列化后得到默认值（引用为 null、数值为 0、boolean 为 false）。",
+        "answer": "`serialVersionUID` 是版本校验标识，不一致会抛 `InvalidClassException`；不声明时按类签名算默认值，类改动后可能变化。`static` 属于类、`transient` 明确排除字段，所以都不序列化；`transient` 读回为默认值。",
+        "hint": "先答它是做什么校验的；再答默认值是怎么来的；最后分别说 `static` 和 `transient` 为什么被跳过。",
+        "insight": "反序列化时，JVM 会比较流里记录的版本号与当前类的 `serialVersionUID`；不相等就不还原。没有显式写时，编译器 / 序列化机制用类签名算一个默认值，所以加字段、改方法签名都可能让它变化。`static` 是类级别的状态，不属于任何一个对象；`transient` 是给字段的“跳过序列化”标记，读回时这个字段没有被赋值，取默认值。",
+        "explanation": "“加字段后旧文件读不回来”的典型原因是默认的 `serialVersionUID` 随类签名变化，导致流里的版本号与当前类不匹配，抛 `InvalidClassException`；显式 `private static final long serialVersionUID = 1L;` 可以固定版本判定（但删改字段仍可能造成数据不兼容）。序列化保存的是单个对象的实例状态：`static` 成员属于类，不会被写出；`transient` 修饰的实例字段被故意排除，读回后取默认值，例如对象为 null、数值为 0、boolean 为 false。注意 `serialVersionUID` 不是 `Serializable` 接口里的字段，而是按约定在类中声明；`Serializable` 类自身反序列化时不调用它的构造器。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次，AI 交来一段“订单日志”程序，还信心满满地保证会保留历史、中文不乱码。请把审查员模式打开：先看构造器，再看字符集。",
+    "exercise": {
+      "id": "l19-ai",
+      "type": "multi-choice",
+      "title": "审查 AI：订单日志与中文读取",
+      "xp": 20,
+      "aiClaim": "这段日志程序我检查过：用 FileOutputStream 写、FileReader 读，每次都会保留历史订单，中文也肯定不乱码。",
+      "filename": "ReviewIo.java",
+      "prompt": "AI 说这段代码“每次都会保留历史订单，中文也肯定不乱码”。下面哪些审查结论成立？选出所有成立的说法。",
+      "code": [
+        "import java.io.BufferedReader;",
+        "import java.io.FileOutputStream;",
+        "import java.io.FileReader;",
+        "import java.io.IOException;",
+        "",
+        "public class ReviewIo {",
+        "    public static void main(String[] args) throws IOException {",
+        "        FileOutputStream out = new FileOutputStream(\"orders.txt\");",
+        "        out.write(\"新订单：苹果\".getBytes(\"UTF-8\"));",
+        "        out.close();",
+        "",
+        "        BufferedReader reader = new BufferedReader(new FileReader(\"orders.txt\"));",
+        "        String line = reader.readLine();",
+        "        System.out.println(line);",
+        "        reader.close();",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`new FileOutputStream(\"orders.txt\")` 默认会截断已有文件，旧订单会丢失；需要追加时应写 `new FileOutputStream(\"orders.txt\", true)`。"
+        },
+        {
+          "id": "B",
+          "label": "写入用的是 UTF-8，但 `new FileReader(\"orders.txt\")` 在 Java 8 使用平台默认字符集；默认字符集不是 UTF-8 的环境里，中文可能乱码。应显式指定 UTF-8。"
+        },
+        {
+          "id": "C",
+          "label": "`write(byte[])` 只能写出 ASCII 字节，传入中文的 UTF-8 字节会抛异常。"
+        },
+        {
+          "id": "D",
+          "label": "`reader.readLine()` 读到文件末尾会返回空字符串 `\"\"`，所以应该用 `line.isEmpty()` 判断结束。"
+        },
+        {
+          "id": "E",
+          "label": "`BufferedReader` 读到文件末尾后会自动关闭底层的 `FileReader`，所以无需调用 `close()`，也无需 try-with-resources。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。默认构造器会覆盖文件；FileReader 用平台默认字符集。",
+      "hint": "先看 `FileOutputStream` 的单参数构造器遇到旧文件会做什么，再看 `FileReader` 用什么字符集。写 `getBytes(\"UTF-8\")` 是否就能让读取端也自动用 UTF-8？",
+      "insight": "写入端用 UTF-8 编码，但读取端 `new FileReader(\"orders.txt\")` 在 Java 8 使用平台默认字符集；在默认字符集不是 UTF-8 的环境里，中文就可能乱码。`FileOutputStream` 的单参数构造器会截断已有文件，旧订单每次都被清空。`out.close()` 与 `reader.close()` 都调用了；`BufferedReader` 不会在读到末尾时自动关闭底层流。",
+      "explanation": "A 成立：`new FileOutputStream(\"orders.txt\")` 默认清空已有文件，日志会丢历史；追加要用 `new FileOutputStream(\"orders.txt\", true)`。B 成立：写入用 `getBytes(\"UTF-8\")`，但 `FileReader` 用的是平台默认字符集，两端的字符集可能不一致；应显式 `new InputStreamReader(new FileInputStream(\"orders.txt\"), StandardCharsets.UTF_8)`，或用 `Files.newBufferedReader(Paths.get(\"orders.txt\"), StandardCharsets.UTF_8)`。C 错：`write(byte[])` 接受任意字节数组，复制 UTF-8 字节没问题。D 错：`readLine()` 读到文件末尾返回 null，不是空字符串。E 错：`BufferedReader` 读完不会自动关闭或释放底层流，仍需 `close()` 或 try-with-resources。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把数据安全送到磁盘",
+    "intro": "三道门检查：字节流的 EOF、序列化的读写顺序、以及整套 IO 概念的判断。全部通过，本关通关。",
+    "steps": [
+      {
+        "id": "l19-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：读到哪一个值才算结束？",
+        "xp": 15,
+        "prompt": "从文件逐字节读取时，下面哪个循环能在 Java 8 下正确读完所有字节，包括值为 0 的字节？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`int b; while ((b = in.read()) != -1) { System.out.println(b); }`"
+          },
+          {
+            "id": "B",
+            "label": "`int b; while ((b = in.read()) != 0) { System.out.println(b); }`"
+          },
+          {
+            "id": "C",
+            "label": "`int b; while ((b = in.read()) != null) { System.out.println(b); }`"
+          },
+          {
+            "id": "D",
+            "label": "`while (in.read() != -1) { int b = in.read(); System.out.println(b); }`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "`read()` 到达文件末尾返回什么？0 是不是一个合法的字节值？每次循环应该调用几次 `read()`？",
+        "insight": "`read()` 返回 0–255 或 -1；-1 才表示 EOF。B 把 0 当结束；C 中 int 与 null 比较会编译失败；D 的 while 条件读一次、循环体又读一次，会跳过字节。",
+        "explanation": "A 正确：每次循环先读一个字节，遇到 -1 停止，0 会被正常处理。B 错误：读到字节 0 时循环提前结束。C 错误：`int` 与 `null` 比较会编译失败。D 错误：条件中的 `in.read()` 已经消耗一个字节，循环体里又读一个，数据会被隔一个跳一个，还可能把 -1 当作字节打印。"
+      },
+      {
+        "id": "l19-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把序列化程序排回原样",
+        "xp": 15,
+        "prompt": "下面 17 行代码被打乱了。请按正确顺序点击，使 `SaveOrder.java` 在 Java 8 下编译运行并输出 `苹果 3`。要求：先定义内部类 `Order`（`serialVersionUID` 在实例字段之前），再写 `main`；写入并关闭输出流后再读取，读完关闭输入流后再删除临时文件。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.io.*;"
+          },
+          {
+            "id": "class-open",
+            "text": "public class SaveOrder {"
+          },
+          {
+            "id": "order-open",
+            "text": "    static class Order implements Serializable {"
+          },
+          {
+            "id": "uid",
+            "text": "        private static final long serialVersionUID = 1L;"
+          },
+          {
+            "id": "fields",
+            "text": "        String name = \"苹果\"; int count = 3;"
+          },
+          {
+            "id": "order-close",
+            "text": "    }"
+          },
+          {
+            "id": "main-open",
+            "text": "    public static void main(String[] args) throws Exception {"
+          },
+          {
+            "id": "out-open",
+            "text": "        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(\"order.ser\"))) {"
+          },
+          {
+            "id": "write",
+            "text": "            out.writeObject(new Order());"
+          },
+          {
+            "id": "out-close",
+            "text": "        }"
+          },
+          {
+            "id": "in-open",
+            "text": "        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(\"order.ser\"))) {"
+          },
+          {
+            "id": "read",
+            "text": "            Order loaded = (Order) in.readObject();"
+          },
+          {
+            "id": "print",
+            "text": "            System.out.println(loaded.name + \" \" + loaded.count);"
+          },
+          {
+            "id": "in-close",
+            "text": "        }"
+          },
+          {
+            "id": "delete",
+            "text": "        new File(\"order.ser\").delete();"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class-open",
+          "order-open",
+          "uid",
+          "fields",
+          "order-close",
+          "main-open",
+          "out-open",
+          "write",
+          "out-close",
+          "in-open",
+          "read",
+          "print",
+          "in-close",
+          "delete",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "import java.io.*;",
+          "",
+          "public class SaveOrder {",
+          "    static class Order implements Serializable {",
+          "        private static final long serialVersionUID = 1L;",
+          "        String name = \"苹果\"; int count = 3;",
+          "    }",
+          "    public static void main(String[] args) throws Exception {",
+          "        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(\"order.ser\"))) {",
+          "            out.writeObject(new Order());",
+          "        }",
+          "        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(\"order.ser\"))) {",
+          "            Order loaded = (Order) in.readObject();",
+          "            System.out.println(loaded.name + \" \" + loaded.count);",
+          "        }",
+          "        new File(\"order.ser\").delete();",
+          "    }",
+          "}"
+        ],
+        "hint": "`import java.io.*;` 在最前；内部类 `Order` 先包住 `serialVersionUID` 与字段；`main` 里先写后读；两个 try 块各有一个右花括号，读完关闭输入流后再删除 `order.ser`。",
+        "insight": "内部类 `Order implements Serializable` 声明 `serialVersionUID` 与两个实例字段；`main` 里先用 `ObjectOutputStream.writeObject` 写 `new Order()`，再用 `ObjectInputStream.readObject()` 读回并强转，打印 `name` 与 `count`，最后删除临时文件。两个 try-with-resources 会在块结束时自动关闭流。",
+        "explanation": "正确顺序见答案。注意内部类先于 `main` 声明（题目要求），`serialVersionUID` 在字段之前；写出对象后关闭输出流，再打开输入流读取；`readObject()` 返回 `Object`，要强转成 `Order`；读完后关闭输入流、删除临时文件，再关闭 `main` 与类。若先删文件再读，会抛 `FileNotFoundException`；若读取顺序与写出顺序不一致，就可能读错或抛异常。"
+      },
+      {
+        "id": "l19-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些 IO 说法站得住？",
+        "xp": 10,
+        "prompt": "关于 IO 流，下面哪些说法正确？选出所有正确项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`new FileOutputStream(file, true)` 会在文件末尾追加；只传 `file` 的构造器会先清空已有文件。"
+          },
+          {
+            "id": "B",
+            "label": "`readLine()` 读到文件尾返回 `null`；`read()` 读到末尾返回 `-1`。"
+          },
+          {
+            "id": "C",
+            "label": "`BufferedWriter.newLine()` 写平台行分隔符；用 try-with-resources 包住外层缓冲流，关闭时会刷新缓冲并级联关闭底层流。"
+          },
+          {
+            "id": "D",
+            "label": "`DataInputStream.readUTF()` 可以读出任意长度的字符串，不受 65535 字节限制。"
+          },
+          {
+            "id": "E",
+            "label": "`listFiles()` 在路径不是目录时返回空数组，所以直接 for 循环是安全的。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C"
+        ],
+        "answer": "A、B、C。",
+        "hint": "逐项过：追加模式靠哪个构造参数？EOF 的返回值分别是什么？`writeUTF` 的长度限制是多少？`listFiles()` 在异常情况下返回 null 还是空数组？",
+        "insight": "A 对：单参数构造器默认截断，`true` 表示追加。B 对：`readLine()` 到末尾返回 null，`read()` 到末尾返回 -1。C 对：`newLine()` 写平台行分隔符；try-with-resources 关闭外层流会级联关闭底层流并刷新缓冲。D 错：`writeUTF` / `readUTF` 的字符串编码长度有 65535 字节上限。E 错：`listFiles()` 可能返回 null，直接循环会抛 `NullPointerException`。",
+        "explanation": "正确选项是 A、B、C。D 错在“任意长度”：`writeUTF` / `readUTF` 用 modified UTF-8 加长度前缀，字符串编码后的字节数最多 65535，超长需要自己分块或用其他方式保存。E 错：`listFiles()` 的 Javadoc 明确说明，路径不是目录或发生 I/O 错误时返回 null，不是空数组；直接增强 for 遍历 null 会抛 `NullPointerException`。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · IO 流",
+    "intro": "如果你已经掌握字节流 / 字符流、编码、序列化与 File，可以用 3 道题测试自己。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 19 关学习。",
+    "exercises": [
+      {
+        "id": "l19-place-1",
+        "type": "single-choice",
+        "title": "追加写 UTF-8",
+        "xp": 0,
+        "prompt": "已有 UTF-8 文件 `orders.txt`，要在保留原内容的前提下追加一行文本。下面哪种写法在 Java 8 下正确且显式使用 UTF-8？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`Files.newBufferedWriter(path, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)`"
+          },
+          {
+            "id": "B",
+            "label": "`Files.newBufferedWriter(path, StandardCharsets.UTF_8)`"
+          },
+          {
+            "id": "C",
+            "label": "`new FileWriter(\"orders.txt\", true)`"
+          },
+          {
+            "id": "D",
+            "label": "`Files.newBufferedReader(path, StandardCharsets.UTF_8, StandardOpenOption.APPEND)`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "`newBufferedWriter` 的默认选项是覆盖；要追加得显式传 `APPEND`。`FileWriter` 的 `true` 只表示追加，字符集仍用平台默认；`newBufferedReader` 是读取方法。",
+        "insight": "A 正确：`Files.newBufferedWriter(Path, Charset, OpenOption...)` 在 Java 8 已存在，`CREATE` 保证文件不存在时创建，`APPEND` 保证保留旧内容，字符集显式为 UTF-8。B 只传路径与字符集时，默认选项是 `CREATE`、`TRUNCATE_EXISTING`、`WRITE`，会清空旧文件。C 虽然追加，但 `FileWriter` 在 Java 8 使用平台默认字符集，没有显式 UTF-8。D 的读取方法没有这个 `OpenOption` 重载（Java 8 编译失败），也不用于写入。",
+        "explanation": "A 正确。B 的 `newBufferedWriter(path, UTF_8)` 默认会截断已有文件；C 的 `new FileWriter(\"orders.txt\", true)` 能追加，但 Java 8 的 `FileWriter` 没有字符集参数，使用的是平台默认字符集；D 在 Java 8 中不存在 `newBufferedReader(Path, Charset, OpenOption...)` 这个重载（读取重载只有 `(Path)` 与 `(Path, Charset)`），而且读取流本来就不用于追加写入。"
+      },
+      {
+        "id": "l19-place-2",
+        "type": "single-choice",
+        "title": "序列化的规则",
+        "xp": 0,
+        "prompt": "关于 Java 序列化，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`Serializable` 是标记接口；`static` 和 `transient` 字段不参与序列化，反序列化时 `transient` 字段得到默认值。"
+          },
+          {
+            "id": "B",
+            "label": "实现 `Serializable` 的类必须提供 public 无参构造器，否则反序列化一定抛 `InvalidClassException`。"
+          },
+          {
+            "id": "C",
+            "label": "只要类实现了 `Serializable`，即使改动了字段，读取旧文件也不会抛 `InvalidClassException`。"
+          },
+          {
+            "id": "D",
+            "label": "`serialVersionUID` 是 `Serializable` 接口中定义的常量，子类会自动继承同一个值。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "反序列化会调用可序列化类自己的构造器吗？没声明 UID 时默认值会随类签名变化吗？`serialVersionUID` 是接口里的字段吗？",
+        "insight": "`Serializable` 没有方法；`static` 属于类、`transient` 明确排除字段，都不会写出，`transient` 读回取默认值。实现 `Serializable` 的类在反序列化时不调用自身构造器；只有第一个不可序列化的父类需要可访问的无参构造器。未声明 `serialVersionUID` 时默认值随类签名计算，类改动后可能不匹配；它也不是 `Serializable` 中定义的字段。",
+        "explanation": "A 正确。B 错：`Serializable` 类反序列化时不会调用它自己的构造器，因此它没有无参构造器也可以（SaveOrderDemo 的 `Order` 就只有带参构造器）；需要可访问无参构造器的是第一个不可序列化的父类。C 错：未显式声明 UID 时，默认 `serialVersionUID` 随类签名变化，读旧数据可能抛 `InvalidClassException`；即使声明了 UID，不兼容的字段改动也可能导致反序列化结果不符合预期。D 错：`serialVersionUID` 不是 `Serializable` 接口里定义的字段，需要按约定在类中显式声明。"
+      },
+      {
+        "id": "l19-place-3",
+        "type": "single-choice",
+        "title": "File 与递归",
+        "xp": 0,
+        "prompt": "关于 `File` 与递归，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`listFiles()` 在路径不是目录或发生 I/O 错误时可能返回 `null`，递归遍历前应先判空。"
+          },
+          {
+            "id": "B",
+            "label": "`delete()` 可以删除非空目录，并会连同其中的文件一起删除。"
+          },
+          {
+            "id": "C",
+            "label": "递归方法只要写了基线条件，递归多深都没关系，不会栈溢出。"
+          },
+          {
+            "id": "D",
+            "label": "`createNewFile()` 在文件已存在时返回 `false`（不抛异常）；`mkdirs()` 只创建最后一级目录。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "`listFiles()` 什么情况下返回 null？`delete()` 能删非空目录吗？递归的深度受什么限制？`mkdirs()` 的 `s` 表示什么？",
+        "insight": "`listFiles()` 在路径不是目录或发生 I/O 错误时返回 null，遍历前要判空。`delete()` 只能删除空目录或文件，非空目录会返回 false。递归除了基线条件，还要控制深度，过深会抛 `StackOverflowError`。`createNewFile()` 在文件已存在时返回 false，但 `mkdirs()` 会连同不存在的父目录一起创建。",
+        "explanation": "A 正确：`listFiles()` 的 Javadoc 写明，路径不是目录或发生 I/O 错误时返回 null，直接 for 循环会抛 `NullPointerException`。B 错：`delete()` 删除非空目录会失败（返回 false），递归删除要先删除子项。C 错：基线条件只保证有限递归在理论上能结束，但递归层级过深会耗尽栈空间，抛 `StackOverflowError`；具体深度不是固定数字。D 错：`createNewFile()` 的前半句正确，但 `mkdirs()` 是创建多级目录，不是只创建最后一级。"
+      }
+    ]
+  }
+}

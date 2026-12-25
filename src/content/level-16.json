@@ -1,0 +1,1571 @@
+{
+  "schemaVersion": 1,
+  "id": 16,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第五章",
+  "title": "异常",
+  "headline": "当世界不按剧本走，让错误有秩序地发生。",
+  "intro": "程序不可能永远顺利：输入会出错，文件会丢失，除数为零。异常机制不是让错误消失，而是让错误被准确地报告、接住，并把资源还回去。",
+  "minutes": 45,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "amber",
+  "objectives": [
+    {
+      "icon": "layers",
+      "title": "分清异常家族",
+      "text": "Throwable、Error、Exception、RuntimeException：一眼判断 checked 与 unchecked"
+    },
+    {
+      "icon": "git-branch",
+      "title": "走对执行路线",
+      "text": "try-catch-finally 的执行顺序、catch 匹配规则与 finally 的边界"
+    },
+    {
+      "icon": "triangle-alert",
+      "title": "用对 throw 与 throws",
+      "text": "一个负责抛出，一个负责声明；checked 异常必须捕获或声明"
+    },
+    {
+      "icon": "shield-check",
+      "title": "写出可恢复的代码",
+      "text": "try-with-resources 自动关资源，自定义异常表达业务规则，日志不泄露敏感信息"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“异常都兜住了”，这段结算代码敢上线吗？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺的采摘结算要上线了。AI 交来一份 `FruitShare.java`，还把胸脯拍得啪啪响："
+      },
+      {
+        "type": "code",
+        "filename": "FruitShare.java",
+        "language": "java",
+        "code": [
+          "import java.util.InputMismatchException;",
+          "import java.util.Scanner;",
+          "",
+          "public class FruitShare {",
+          "    public static void main(String[] args) {",
+          "        Scanner input = new Scanner(System.in);",
+          "        try {",
+          "            System.out.print(\"请输入采摘量（公斤）：\");",
+          "            int weight = input.nextInt();",
+          "            System.out.print(\"请输入果商数（家）：\");",
+          "            int num = input.nextInt();",
+          "            System.out.println(\"每家果商供应 \" + weight / num + \" 公斤。\");",
+          "        } catch (Exception ex) {",
+          "            System.out.println(\"其他未知错误\");",
+          "        } catch (ArithmeticException ex) {",
+          "            System.out.println(\"果商数应大于零！\");",
+          "        } catch (InputMismatchException ex) {",
+          "            System.out.println(\"请输入整数！\");",
+          "        } finally {",
+          "            System.out.println(\"欢迎再来，预祝生意兴隆！\");",
+          "        }",
+          "        input.close();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 在说明里写：“我把 `Exception` 放在最前面，所有异常都能兜住，最保险。”"
+      },
+      {
+        "type": "paragraph",
+        "text": "你越看越不对：如果 `Exception` 真能兜住所有异常，它后面的两个 catch 还有什么机会上场？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别点运行，先当一次审查员",
+        "text": "这份交付不只是运行结果不对——它在**编译阶段**就会停下。学完这一关，你会指出是哪一行、为什么，还会知道怎么改才既不漏异常、也不把异常吞掉。"
+      },
+      {
+        "type": "quote",
+        "text": "异常处理不是“别让程序报错”，而是“出错时仍然知道发生了什么”。",
+        "source": "—— 果香小铺上线前的第一课"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关会沿着异常对象的一生走一遍：它从哪里来，编译器管不管它，最后又被谁接住。路线如下："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的交付"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "拆开异常体系与处理流程"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出被覆盖的返回值"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把结算流程送上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；先自己判断，再看提示。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都在 **Java 8** 下验证。`try-with-resources` 与 `multi-catch` 从 Java 7 起可用；log4j2 只作补充介绍，选用至少 2.17.1 的维护版本并持续升级，不把有漏洞的旧版本写进项目。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "这一关先记住一句话",
+        "badge": "补充",
+        "text": "先分清“谁抛的、编译器管不管、最后由谁接住”，再记语法。所有题目答错不扣经验；每道题都有提示、思路、答案与解析三级台阶。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先把 AI 那句“都兜住了”放一边，从异常是什么开始拆。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "从“出事了”到“接住了”",
+    "subtitle": "沿着异常对象的一生走一遍：谁产生、谁声明、谁捕获、谁收尾。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 异常是什么：程序被打断的那一刻",
+        "anchor": "what"
+      },
+      {
+        "type": "paragraph",
+        "text": "异常（Exception）是程序运行过程中发生的不正常事件。Java 把它表示成一个**对象**：类型说明“哪类问题”，消息说明“具体哪里不对”，栈轨迹记录“从哪里一路调用过来”。"
+      },
+      {
+        "type": "paragraph",
+        "text": "当异常被抛出而没有被捕获时，当前线程会终止，JVM 把异常类型、消息和栈轨迹打印出来。注意这里有前提：**未捕获**。一旦被合适的 catch 接住，程序可以从容地继续执行后面的语句。原笔记把“发生异常就终止程序”写成了必然，漏掉了“未捕获”这个前提。"
+      },
+      {
+        "type": "flow",
+        "title": "异常在调用栈里找“接盘的人”",
+        "steps": [
+          {
+            "icon": "triangle-alert",
+            "title": "异常发生",
+            "subtitle": "JVM 创建异常对象并抛出"
+          },
+          {
+            "icon": "git-branch",
+            "title": "沿调用栈回退",
+            "subtitle": "当前方法没有匹配的 catch"
+          },
+          {
+            "icon": "target",
+            "title": "逐层匹配 catch",
+            "subtitle": "按类型、从上到下"
+          },
+          {
+            "icon": "shield-check",
+            "title": "接住或终止",
+            "subtitle": "接住则继续；到顶仍未接住，则当前线程终止并打印栈轨迹"
+          }
+        ],
+        "caption": "catch 不只写在出事的那一行旁边：调用链上任何一层愿意接，都算数。"
+      },
+      {
+        "type": "code",
+        "filename": "ExceptionBasics.java",
+        "language": "java",
+        "code": [
+          "public class ExceptionBasics {",
+          "    public static void main(String[] args) {",
+          "        try {",
+          "            int[] weights = {12, 8};",
+          "            System.out.println(weights[0] / 0);",
+          "        } catch (ArithmeticException ex) {",
+          "            System.out.println(\"类型：\" + ex.getClass().getSimpleName());",
+          "            System.out.println(\"消息：\" + ex.getMessage());",
+          "        }",
+          "        System.out.println(\"程序继续执行\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ExceptionBasics 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "类型：ArithmeticException",
+              "消息：/ by zero",
+              "程序继续执行"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`getMessage()` 返回创建异常时传入的描述，`toString()` 通常包含类型与消息，`printStackTrace()` 把完整轨迹打到标准错误输出。学习时看栈轨迹，生产环境则把必要上下文写进日志——不要把整段栈轨迹直接展示给用户。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "异常对象常用的三个方法",
+        "badge": "补充",
+        "text": "`getMessage()`：消息；`printStackTrace()`：打印栈轨迹（默认到标准错误）；`getStackTrace()`：拿到栈帧数组，便于程序化分析。原笔记只列了前两个，够入门，但不是全部。"
+      },
+      {
+        "type": "heading",
+        "text": "2. Throwable 家族：checked 与 unchecked",
+        "anchor": "family"
+      },
+      {
+        "type": "paragraph",
+        "text": "所有能被 `throw` 的东西都继承自 `Throwable`，它下面分成两支：`Error` 和 `Exception`。`Exception` 里又有一支特殊的是 `RuntimeException`。"
+      },
+      {
+        "type": "anatomy",
+        "title": "一张图认清分支",
+        "items": [
+          {
+            "token": "Throwable",
+            "label": "所有异常与错误的共同父类",
+            "desc": "有 getMessage、printStackTrace、getCause 等方法，也可以用 throw 抛出。"
+          },
+          {
+            "token": "Error",
+            "label": "严重错误",
+            "desc": "如 OutOfMemoryError、StackOverflowError。属于 unchecked，通常不该由业务代码捕获处理；“通常不该处理”不等于“任何情况下都不可恢复”。"
+          },
+          {
+            "token": "Exception（非 RuntimeException）",
+            "label": "checked 受检异常",
+            "desc": "如 IOException、FileNotFoundException、SQLException。编译器要求：要么 try-catch，要么在方法签名用 throws 声明。"
+          },
+          {
+            "token": "RuntimeException 及其子类",
+            "label": "unchecked 非受检异常",
+            "desc": "如 NullPointerException、ArithmeticException、IllegalArgumentException、ClassCastException、NumberFormatException。编译器不强制处理，但运行时未捕获仍会让当前线程终止。"
+          },
+          {
+            "token": "IOException / SQLException",
+            "label": "常见 checked 异常",
+            "desc": "它们属于 Exception 分支，是“受检异常”的代表，不是全部；FileNotFoundException 还是 IOException 的子类。"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "分类",
+          "包含哪些",
+          "编译器要求",
+          "典型例子"
+        ],
+        "rows": [
+          [
+            "checked 受检异常",
+            "`Exception` 的子类中，除去 `RuntimeException` 及其子类的那些",
+            "必须捕获，或在方法签名上 `throws` 声明",
+            "`IOException`、`FileNotFoundException`、`SQLException`、`InterruptedException`"
+          ],
+          [
+            "unchecked 非受检异常",
+            "`RuntimeException` 及其子类，以及 `Error` 及其子类",
+            "编译器不强制捕获或声明",
+            "`NullPointerException`、`ArithmeticException`、`InputMismatchException`、`OutOfMemoryError`"
+          ],
+          [
+            "`Error`",
+            "严重错误分支，不是 `Exception` 的子类",
+            "不参与 checked 分类",
+            "`OutOfMemoryError`、`StackOverflowError`"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "RuntimeException 不等于“可以在程序中避免”",
+        "badge": "笔记纠错",
+        "text": "`RuntimeException` 叫运行时异常，是因为编译器不强制处理，而不是因为它总能靠写代码避免。空指针、数组越界、类型转换失败都可能来自外部输入或调用方。未捕获时，当前线程会终止并打印栈轨迹；捕获后，程序可以继续。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "ThreadDeath 不是“线程死锁”",
+        "badge": "笔记纠错",
+        "text": "原笔记异常体系图把 `ThreadDeath` 注成了线程死锁。`ThreadDeath` 是 `Error` 的一个子类，过去供 `Thread.stop()` 强制终止线程使用；`Thread.stop()` 早已弃用，不应作为常规教学手段。死锁是线程互相等待锁的状态，不是这个类。"
+      },
+      {
+        "type": "paragraph",
+        "text": "记住判断顺序：先看是不是 `Throwable` 的子类，再看它在不在 `RuntimeException` 或 `Error` 分支。两个分支都不是，才是 checked 异常。"
+      },
+      {
+        "type": "heading",
+        "text": "3. try-catch-finally：先接住，再收尾",
+        "anchor": "try"
+      },
+      {
+        "type": "paragraph",
+        "text": "经典 try 语句至少要有 `catch` 或 `finally` 之一（try-with-resources 是后文的特殊形式）。执行规则：按顺序尝试匹配 catch，**最多只有一个** catch 执行；不管是否发生异常，只要执行流走到收尾部分，`finally` 就会执行。"
+      },
+      {
+        "type": "code",
+        "filename": "FinallyOrder.java",
+        "language": "java",
+        "code": [
+          "public class FinallyOrder {",
+          "    static int readWeight() {",
+          "        int weight = 0;",
+          "        try {",
+          "            weight = 10;",
+          "            return weight;",
+          "        } finally {",
+          "            System.out.println(\"finally 执行，weight=\" + weight);",
+          "            weight = 20;",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"返回：\" + readWeight());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "FinallyOrder 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "finally 执行，weight=10",
+              "返回：10"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "为什么不是 20？`return weight;` 先把返回值 10 算出来存好，然后才执行 `finally`；`finally` 里改 `weight` 已经影响不到那个已经准备好的返回值。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "try 里发生了什么",
+          "catch 匹配了吗",
+          "接下来执行",
+          "最后"
+        ],
+        "rows": [
+          [
+            "正常执行完",
+            "不需要",
+            "跳过所有 catch",
+            "finally"
+          ],
+          [
+            "抛异常",
+            "匹配某条 catch",
+            "执行该 catch，之后不再匹配其他 catch",
+            "finally"
+          ],
+          [
+            "抛异常",
+            "没有匹配（或没有 catch）",
+            "异常沿调用栈向外传播",
+            "finally 先执行，再把异常传出去"
+          ],
+          [
+            "`return` / `break` / `continue`",
+            "—",
+            "先执行 finally，再按原定路线离开",
+            "finally"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "finally 不是“绝对执行”",
+        "badge": "笔记纠错",
+        "text": "只有执行流进入 try 并走到收尾时，finally 才会运行。`System.exit(0)` 会直接结束 JVM；JVM 崩溃、进程被强制结束、守护线程随 JVM 退出等情况，finally 都不会执行。更常见的是：`finally` 自己写了 `return` 或 `throw`，会覆盖 try/catch 的结果或异常。业务代码里不要这样写。"
+      },
+      {
+        "type": "paragraph",
+        "text": "还有一条小规则：`finally` 常用于关资源（文件、连接、流）。但手写 finally 容易漏掉“关闭本身也可能抛异常”的情况，Java 7 起的 try-with-resources 会更稳，后面专门讲。"
+      },
+      {
+        "type": "heading",
+        "text": "4. catch 的顺序与 multi-catch",
+        "anchor": "order"
+      },
+      {
+        "type": "paragraph",
+        "text": "catch 从上往下匹配，命中一条后就跳出整个 try-catch，后面的 catch 不再检查。因此，如果前面的 catch 参数是另一个 catch 参数的超类，后面的子类 catch 永远不可能到达——`javac` 会报“已捕获”或“不可达”错误。`Exception` 放最后只是这个规则最著名的特例，不是独立的语法规定。"
+      },
+      {
+        "type": "code",
+        "filename": "CatchOrder.java",
+        "language": "java",
+        "code": [
+          "public class CatchOrder {",
+          "    static void share(int weight, int merchants) {",
+          "        try {",
+          "            System.out.println(\"每家果商：\" + weight / merchants);",
+          "        } catch (ArithmeticException ex) {",
+          "            System.out.println(\"算术错误：\" + ex.getMessage());",
+          "        } catch (RuntimeException ex) {",
+          "            System.out.println(\"其他运行时错误\");",
+          "        } finally {",
+          "            System.out.println(\"结算结束\");",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        share(12, 3);",
+          "        share(12, 0);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "CatchOrder 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "每家果商：4",
+              "结算结束",
+              "算术错误：/ by zero",
+              "结算结束"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "multi-catch：一条 catch 处理多种异常",
+        "badge": "补充 · Java 7+",
+        "text": "写法是 `catch (ArithmeticException | InputMismatchException ex) { ... }`。用竖线 `|` 列出互不为子类的异常类型，变量 `ex` 隐式为 `final`，不可重新赋值。若两个类型有继承关系，编译器会报错，因为其中一个已经被另一个覆盖。"
+      },
+      {
+        "type": "paragraph",
+        "text": "如果所有 catch 都难以匹配，异常会继续向外传，但 finally 仍然先执行。不要在 catch 里写空块把异常吞掉——至少记录上下文，或给用户一个明确的处理结果。"
+      },
+      {
+        "type": "heading",
+        "text": "5. throw 与 throws：动作和声明",
+        "anchor": "throw"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记把这两个关键字写反了，还留下了 `hrows` 的拼写。纠正一次并记牢：`throw` 是**语句**，后面跟一个 `Throwable` 对象，表示“现在就把这个异常抛出去”；`throws` 是**方法声明的一部分**，写在参数列表和 `{` 之间，表示“这个方法可能抛出这些 checked 异常，调用我的人要准备处理”。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比",
+          "throw",
+          "throws"
+        ],
+        "rows": [
+          [
+            "位置",
+            "方法体（或构造器体）里的语句",
+            "方法 / 构造器签名后、方法体之前"
+          ],
+          [
+            "后面跟什么",
+            "一个异常对象，如 `new IOException(\"库存丢失\")`",
+            "异常类型，多个用逗号分隔，如 `IOException, SQLException`"
+          ],
+          [
+            "作用",
+            "实际抛出异常",
+            "向调用者声明可能抛出的 checked 异常"
+          ],
+          [
+            "调用方需要做什么",
+            "看异常是不是 checked：是则调用链上要捕获或声明",
+            "调用该方法的代码必须捕获，或继续声明"
+          ],
+          [
+            "常见误区",
+            "以为 throw 只是“标记可能异常”",
+            "以为 throws 会“自动抛出”异常"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "ThrowThrows.java",
+        "language": "java",
+        "code": [
+          "public class ThrowThrows {",
+          "    static void checkMerchants(int num) {",
+          "        if (num <= 0) {",
+          "            throw new IllegalArgumentException(\"果商数必须大于 0\");",
+          "        }",
+          "        System.out.println(\"果商数：\" + num);",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        try {",
+          "            checkMerchants(0);",
+          "        } catch (IllegalArgumentException ex) {",
+          "            System.out.println(\"拦截：\" + ex.getMessage());",
+          "        }",
+          "        checkMerchants(3);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ThrowThrows 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "拦截：果商数必须大于 0",
+              "果商数：3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`IllegalArgumentException` 是 `RuntimeException` 的子类，所以 `checkMerchants` 没有写 `throws` 也能编译；如果抛的是 `IOException` 这类 checked 异常，方法体里 `throw` 就必须配合 catch 或 `throws`。另外，重写方法比父方法多抛更宽的 checked 异常会编译失败——这是继承与接口那两关约定的延续。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "throw 之后会发生什么？",
+        "badge": "补充",
+        "text": "`throw` 会立即结束当前执行路径，直到遇到匹配的 catch；所以 `throw` 后面的同级语句通常不可达。不要用异常做正常的循环或分支控制：异常处理应当留给真正的例外情况。"
+      },
+      {
+        "type": "heading",
+        "text": "6. checked 异常：编译器的硬要求",
+        "anchor": "checked"
+      },
+      {
+        "type": "paragraph",
+        "text": "写一个可能抛出 checked 异常的方法时，你有两个选择：就地 try-catch 处理，或者在方法签名用 `throws` 把责任交给调用者。`main` 也可以 `throws`，但那时没有调用者接手，JVM 会打印栈轨迹并终止当前线程，用户只会看到报错。入门阶段建议在 `main` 里接住并给出友好提示。"
+      },
+      {
+        "type": "code",
+        "filename": "CheckedDemo.java",
+        "language": "java",
+        "code": [
+          "import java.io.FileInputStream;",
+          "import java.io.FileNotFoundException;",
+          "import java.io.IOException;",
+          "",
+          "public class CheckedDemo {",
+          "    static void openStockFile() throws IOException {",
+          "        try (FileInputStream in = new FileInputStream(\"no-such-fruit.txt\")) {",
+          "            System.out.println(\"读取库存字节数：\" + in.available());",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        try {",
+          "            openStockFile();",
+          "            System.out.println(\"读取成功\");",
+          "        } catch (FileNotFoundException ex) {",
+          "            System.out.println(\"库存文件不存在，使用默认库存\");",
+          "        } catch (IOException ex) {",
+          "            System.out.println(\"读取库存失败：\" + ex.getMessage());",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "CheckedDemo 的输出（目录中没有 no-such-fruit.txt 时）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "库存文件不存在，使用默认库存"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这段代码里有两个细节：`openStockFile` 声明 `throws IOException`，调用它的 `main` 就必须处理；catch 先写子类 `FileNotFoundException`，再写父类 `IOException`，顺序正确。文件不存在时，子类 catch 先命中。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 自定义异常：把业务规则写进类型名",
+        "anchor": "custom"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记那段“Java 异常体系未提供这类异常，不可抛出”的表述自相矛盾。正确说法是：Java 标准库没有“年龄不符合购票条件”这类异常，但我们可以**自定义**异常类，然后 `throw` 它。"
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "定义异常类：`class AgeException extends Exception`（checked）或 `extends RuntimeException`（unchecked）。",
+          "写构造方法，用 `super(message)` 把消息交给父类；建议声明 `serialVersionUID`。",
+          "在业务方法中 `throw new AgeException(...)`，用类型名表达业务规则。",
+          "在方法签名声明 `throws AgeException`，让调用者决定捕获还是上报。"
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "TicketPrice.java",
+        "language": "java",
+        "code": [
+          "public class TicketPrice {",
+          "    public static void main(String[] args) {",
+          "        try {",
+          "            showTicketPrice(2);",
+          "        } catch (AgeException ex) {",
+          "            System.out.println(\"出票失败：\" + ex.getMessage());",
+          "        }",
+          "        try {",
+          "            showTicketPrice(6);",
+          "            showTicketPrice(60);",
+          "            showTicketPrice(30);",
+          "        } catch (AgeException ex) {",
+          "            System.out.println(\"出票失败：\" + ex.getMessage());",
+          "        }",
+          "    }",
+          "",
+          "    static void showTicketPrice(int age) throws AgeException {",
+          "        if (age < 3) {",
+          "            throw new AgeException(\"年龄 \" + age + \" 不符合购票条件\");",
+          "        }",
+          "        if (age <= 6 || age >= 60) {",
+          "            System.out.println(age + \" 岁：半价票 25 元\");",
+          "        } else {",
+          "            System.out.println(age + \" 岁：全价票 50 元\");",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "class AgeException extends Exception {",
+          "    private static final long serialVersionUID = 1L;",
+          "",
+          "    AgeException(String message) {",
+          "        super(message);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "TicketPrice 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "出票失败：年龄 2 不符合购票条件",
+              "6 岁：半价票 25 元",
+              "60 岁：半价票 25 元",
+              "30 岁：全价票 50 元"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "票价区间按条件写清楚：`age < 3` 不售票；`3 <= age <= 6` 或 `age >= 60` 半价；其余全价。原笔记的 `age >= 60 || age <= 6` 在 `age < 3` 已提前抛出的前提下碰巧成立，但把区间写清楚可读性更好。方法名用 `showTicketPrice`，小写开头。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "checked 还是 unchecked？",
+        "badge": "补充",
+        "text": "业务上调用方**必须**处理的规则（例如年龄不合法、库存不足）用 checked 更有约束力；编程错误（参数格式错、状态非法）常用 `IllegalArgumentException`、`IllegalStateException` 等 unchecked。两者都能自定义，选择标准是“调用方能否合理地恢复”，而不是“哪个更高级”。"
+      },
+      {
+        "type": "heading",
+        "text": "8. try-with-resources 与异常链（补充）",
+        "anchor": "resources"
+      },
+      {
+        "type": "paragraph",
+        "text": "需要关闭的资源（文件流、网络连接、数据库连接）都实现 `AutoCloseable`（`Closeable` 是它的子接口）。Java 7 起可以把它写在 try 后的圆括号里：`try (资源声明) { ... }`。离开代码块时会**自动关闭**，多个资源按声明的**逆序**关闭。"
+      },
+      {
+        "type": "code",
+        "filename": "ResourceDemo.java",
+        "language": "java",
+        "code": [
+          "public class ResourceDemo {",
+          "    public static void main(String[] args) {",
+          "        try (FruitBatch a = new FruitBatch(\"苹果\");",
+          "             FruitBatch b = new FruitBatch(\"梨\")) {",
+          "            System.out.println(\"处理两批水果\");",
+          "        }",
+          "        System.out.println(\"资源已关闭\");",
+          "    }",
+          "}",
+          "",
+          "class FruitBatch implements AutoCloseable {",
+          "    private final String name;",
+          "",
+          "    FruitBatch(String name) {",
+          "        this.name = name;",
+          "        System.out.println(\"打开：\" + name);",
+          "    }",
+          "",
+          "    @Override",
+          "    public void close() {",
+          "        System.out.println(\"关闭：\" + name);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ResourceDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "打开：苹果",
+              "打开：梨",
+              "处理两批水果",
+              "关闭：梨",
+              "关闭：苹果",
+              "资源已关闭"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "传统写法要在 `finally` 里手动 `close()`，而且关闭本身也可能抛异常；try-with-resources 由编译器生成正确的关闭逻辑。若 try 块抛异常、关闭时又抛异常，后一个异常会作为**被抑制异常**挂在主异常上，可以用 `getSuppressed()` 查看。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "异常链：把根因带上",
+        "badge": "补充",
+        "text": "捕获一个异常后要转成另一个异常抛出时，把原因传进去：`throw new IllegalStateException(\"库存更新失败\", ex);`，或调用 `initCause(ex)`。这样 `getCause()` 能顺藤摸瓜找到根因，日志里也不会只剩一个空泛的“系统错误”。不要只打印旧异常，然后重新抛一个新异常却丢掉原因。"
+      },
+      {
+        "type": "heading",
+        "text": "9. 日志：log4j2 只作补充，安全优先",
+        "anchor": "logging"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记用 log4j2 记录日志，但配置里有 `.jsn` 后缀、XML 中出现 `//` 注释、缺少依赖与 `LogManager.getLogger(...)` 调用等一堆问题。课程主线先掌握 JDK 自带的 `java.util.logging`（补充）；log4j2 作为“日志框架”补充，真正引入项目时要审核依赖版本与配置。"
+      },
+      {
+        "type": "code",
+        "filename": "StockLog.java",
+        "language": "java",
+        "code": [
+          "import java.util.logging.Level;",
+          "import java.util.logging.Logger;",
+          "",
+          "public class StockLog {",
+          "    private static final Logger LOGGER = Logger.getLogger(StockLog.class.getName());",
+          "",
+          "    public static void main(String[] args) {",
+          "        LOGGER.setLevel(Level.INFO);",
+          "        int stock = 3;",
+          "        if (stock < 5) {",
+          "            LOGGER.warning(\"苹果库存偏低：\" + stock + \" 箱\");",
+          "        }",
+          "        LOGGER.info(\"库存检查完成\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "运行后会在标准错误看到 `WARNING` 与 `INFO` 两条日志（中文系统上分别显示为“警告”“信息”，默认格式带时间戳，具体样式由日志配置决定）。日志级别从高到低：`ERROR`、`WARN`、`INFO`、`CONFIG`、`FINE`、`FINER`、`FINEST`（另有 `ALL` 与 `OFF`）。设置的级别越低，记录越多；生产环境通常从 `INFO` 起步。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "日志框架的三条底线",
+        "badge": "补充 · 安全",
+        "text": "① 使用仍在维护的版本：log4j2 至少 **2.17.1**（修复 Log4Shell 之后的版本），并持续升级；② 不要把密码、令牌、身份证号等敏感数据拼进日志；③ 不要把用户输入原样当日志格式串，使用参数化写法并限制换行。原笔记的旧配置别直接抄进真实项目。"
+      },
+      {
+        "type": "heading",
+        "text": "10. 高频陷阱与通关暗号",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "triangle-alert",
+            "title": "把 throw 与 throws 说反",
+            "text": "原笔记写“throw 声明方法可能抛出的异常；throws 手动抛出异常”，还把 throws 拼成了 `hrows`。",
+            "fix": "`throw new XxxException(...)` 是抛出语句；方法签名后的 `throws XxxException` 是声明。"
+          },
+          {
+            "icon": "bug",
+            "title": "父类 catch 写在子类 catch 前面",
+            "text": "`catch (Exception ex)` 放在 `catch (ArithmeticException ex)` 之前，后面那条永远不可达，编译直接报错。",
+            "fix": "子类在前、父类在后；同级的多种异常可以用 multi-catch。"
+          },
+          {
+            "icon": "clock",
+            "title": "以为 finally 一定执行、随便 return",
+            "text": "`System.exit(0)` 会跳过 finally；finally 里的 return 或 throw 会覆盖 try/catch 的结果。",
+            "fix": "finally 只做收尾；需要关资源时优先用 try-with-resources。"
+          },
+          {
+            "icon": "message-square-text",
+            "title": "catch 之后什么都不做",
+            "text": "空 catch 或只打印一句“出错了”，会让调用方误以为成功，问题被埋得更深。",
+            "fix": "记录可定位的上下文、返回明确状态，或包装成业务异常继续抛出。"
+          },
+          {
+            "icon": "eye",
+            "title": "把栈轨迹直接甩给用户",
+            "text": "`printStackTrace()` 适合学习和调试；生产环境应把细节写进日志，对用户给出可理解的提示。",
+            "fix": "用日志记录细节，用友好文案回复用户，不在界面暴露内部路径与类名。"
+          },
+          {
+            "icon": "refresh",
+            "title": "把异常当正常流程用",
+            "text": "用 try-catch 代替 if 判断、用异常控制循环退出，会让代码又慢又难读。",
+            "fix": "能预先判断的条件先判断；异常只处理真正的例外。"
+          }
+        ]
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "`Throwable` 下分 `Error` 与 `Exception`；`Exception` 里除 `RuntimeException` 及其子类外，才是 checked 异常。",
+          "`throw` 是抛出动作，`throws` 是方法声明；checked 异常必须捕获或声明。",
+          "catch 从上到下匹配，子类在前；`finally` 通常会执行，但 `System.exit`、在 finally 中 return/throw 都会打破直觉。",
+          "try-with-resources 自动按逆序关闭资源；自定义异常用类型名表达业务规则，构造器调用 `super(message)`。",
+          "log4j2 只作补充：用维护中的版本（至少 2.17.1 并持续升级），不记录敏感数据。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在去小练习里：先看一段代码会返回什么，再找一行编译错误，把异常处理的路线走顺。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把异常处理变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l16-predict",
+        "type": "predict-output",
+        "title": "预测输出：finally 与 return 的先后",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台会按顺序输出什么？请逐行写出。",
+        "filename": "ReturnFinallyQuiz.java",
+        "code": [
+          "public class ReturnFinallyQuiz {",
+          "    static int settle() {",
+          "        int total = 10;",
+          "        try {",
+          "            total += 5;",
+          "            return total;",
+          "        } finally {",
+          "            total += 100;",
+          "            System.out.println(\"finally: total=\" + total);",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        int result = settle();",
+          "        System.out.println(\"return: \" + result);",
+          "        System.out.println(\"done\");",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "finally: total=115",
+          "return: 15",
+          "done"
+        ],
+        "hint": "`return` 后面的表达式先算出返回值，还是先执行 `finally`？注意 finally 改的是局部变量，已经算好的返回值不会跟着变。",
+        "insight": "进入 try 时 total 是 10；`total += 5` 后是 15；`return total` 先把 15 存为待返回的值，然后才进入 finally。finally 把 total 加到 115 并打印；返回时带回的是之前保存的 15。main 再打印 return 和 done。",
+        "explanation": "输出三行：`finally: total=115`、`return: 15`、`done`。关键有两点：finally 一定会在 return 生效前执行；try 中的 return 表达式先求值并保存，finally 再修改局部变量不会改变已保存的返回值。若在 finally 里写 return，才会覆盖原返回值——那只是演示顺序的写法，不建议模仿。"
+      },
+      {
+        "id": "l16-bug",
+        "type": "find-bug",
+        "title": "找 Bug：永远到不了的 catch",
+        "xp": 15,
+        "prompt": "文件已经正确命名为 `StockLoader.java`，但 `javac` 报错。下面代码里有一行是问题所在，请点出那一行。",
+        "filename": "StockLoader.java",
+        "codeLines": [
+          "import java.io.FileNotFoundException;",
+          "import java.io.IOException;",
+          "",
+          "public class StockLoader {",
+          "    static void load() throws IOException {",
+          "        throw new IOException(\"库存文件丢失\");",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        try {",
+          "            load();",
+          "        } catch (IOException ex) {",
+          "            System.out.println(\"IO 异常\");",
+          "        } catch (FileNotFoundException ex) {",
+          "            System.out.println(\"文件不存在\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          14
+        ],
+        "answer": "第 14 行：`catch (FileNotFoundException ex)` 永远到不了——它的父类 `IOException` 已经在前面被捕获。",
+        "hint": "`FileNotFoundException` 和 `IOException` 是什么关系？catch 是自上而下匹配的。",
+        "insight": "`FileNotFoundException` 继承自 `IOException`。第 12 行的 `catch (IOException ex)` 会把所有 IOException 及其子类都接走；第 14 行的子类 catch 因而不可达，`javac` 直接在它头上报错。",
+        "explanation": "把两个 catch 的顺序调换（先 FileNotFoundException，后 IOException）即可通过编译。本例的 `load()` 只抛出 `IOException` 的实例，因此运行时不会进入 `FileNotFoundException` 分支。编译器对“父类 catch 排在子类前面”零容忍，因为它知道后面的子类 catch 永远没有机会执行。"
+      },
+      {
+        "id": "l16-fill",
+        "type": "fill-blank",
+        "title": "代码填空：自定义年龄异常",
+        "xp": 15,
+        "prompt": "把 `AgeCheck.java` 补完整：年龄小于 6 时抛出自定义的受检异常，由 `main` 捕获并打印消息。从词库选出正确词块。",
+        "filename": "AgeCheck.java",
+        "template": [
+          "public class AgeCheck {",
+          "    public static void main(String[] args) {",
+          "        try {",
+          "            checkAge(5);",
+          "        } catch ({{1}} ex) {",
+          "            System.out.println(\"拦截：\" + ex.getMessage());",
+          "        }",
+          "    }",
+          "",
+          "    static void checkAge(int age) {{2}} AgeTooYoungException {",
+          "        if (age < 6) {",
+          "            {{3}} new AgeTooYoungException(\"年龄太小\");",
+          "        }",
+          "        System.out.println(\"欢迎参加采摘\");",
+          "    }",
+          "}",
+          "",
+          "class AgeTooYoungException extends {{4}} {",
+          "    private static final long serialVersionUID = 1L;",
+          "",
+          "    AgeTooYoungException(String message) {",
+          "        super(message);",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "AgeTooYoungException"
+          },
+          {
+            "id": "2",
+            "answer": "throws"
+          },
+          {
+            "id": "3",
+            "answer": "throw"
+          },
+          {
+            "id": "4",
+            "answer": "Exception"
+          }
+        ],
+        "bank": [
+          "AgeTooYoungException",
+          "throws",
+          "throw",
+          "Exception",
+          "RuntimeException",
+          "catch"
+        ],
+        "answer": "`catch (AgeTooYoungException ex)`；`checkAge(int age) throws AgeTooYoungException`；`throw new AgeTooYoungException(\"年龄太小\")`；`class AgeTooYoungException extends Exception`。",
+        "hint": "catch 括号里要写异常类型；方法签名上声明用哪个词？真正抛出用哪个词？自定义受检异常继承谁？",
+        "insight": "main 捕获的是自定义异常，所以第 1 空填类型 `AgeTooYoungException`；`checkAge` 可能抛出它，但方法体里没有捕获，就在签名上用 `throws` 声明；`if` 里真正抛出的动作是 `throw`；自定义受检异常继承 `Exception`。",
+        "explanation": "填完后完整代码能编译运行，输出 `拦截：年龄太小`。`AgeTooYoungException` 继承 `Exception`，属于 checked 异常：`checkAge` 必须用 `throws` 声明，`main` 必须用 catch 处理。词库里的 `RuntimeException` 会让它变成 unchecked，`catch` 不是类型名，都不可填。"
+      },
+      {
+        "id": "l16-order",
+        "type": "order-lines",
+        "title": "代码排序：把结算流程排成可运行的类",
+        "xp": 15,
+        "prompt": "下面 15 行代码被打乱了。请按正确顺序点击，拼成一个能编译并运行的 `SafeDivide.java`：先结算 12÷3，再结算 12÷0，每次都打印“对账结束”。",
+        "lines": [
+          {
+            "id": "calc",
+            "text": "            System.out.println(\"每家果商：\" + weight / merchants + \" 公斤\");"
+          },
+          {
+            "id": "end-class",
+            "text": "}"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "catch",
+            "text": "        } catch (ArithmeticException ex) {"
+          },
+          {
+            "id": "cls",
+            "text": "public class SafeDivide {"
+          },
+          {
+            "id": "call2",
+            "text": "        share(12, 0);"
+          },
+          {
+            "id": "finally",
+            "text": "        } finally {"
+          },
+          {
+            "id": "end-finally",
+            "text": "        }"
+          },
+          {
+            "id": "method",
+            "text": "    static void share(int weight, int merchants) {"
+          },
+          {
+            "id": "warn",
+            "text": "            System.out.println(\"果商数必须大于 0\");"
+          },
+          {
+            "id": "end-main",
+            "text": "    } // main 方法结束"
+          },
+          {
+            "id": "try",
+            "text": "        try {"
+          },
+          {
+            "id": "closeout",
+            "text": "            System.out.println(\"对账结束\");"
+          },
+          {
+            "id": "call1",
+            "text": "        share(12, 3);"
+          },
+          {
+            "id": "end-method",
+            "text": "    } // share 方法结束"
+          }
+        ],
+        "correctOrder": [
+          "cls",
+          "method",
+          "try",
+          "calc",
+          "catch",
+          "warn",
+          "finally",
+          "closeout",
+          "end-finally",
+          "end-method",
+          "main",
+          "call1",
+          "call2",
+          "end-main",
+          "end-class"
+        ],
+        "answer": [
+          "public class SafeDivide {",
+          "    static void share(int weight, int merchants) {",
+          "        try {",
+          "            System.out.println(\"每家果商：\" + weight / merchants + \" 公斤\");",
+          "        } catch (ArithmeticException ex) {",
+          "            System.out.println(\"果商数必须大于 0\");",
+          "        } finally {",
+          "            System.out.println(\"对账结束\");",
+          "        }",
+          "    } // share 方法结束",
+          "    public static void main(String[] args) {",
+          "        share(12, 3);",
+          "        share(12, 0);",
+          "    } // main 方法结束",
+          "}"
+        ],
+        "hint": "类包住方法，方法里先写 `try` 块，再写 `catch`，最后写 `finally`；方法结束后才轮到 `main` 入口。",
+        "insight": "`share` 的 try 里做除法并打印；除数为 0 时 `ArithmeticException` 被 catch 接住并打印提示；`finally` 无论哪条路都会打印“对账结束”。`main` 依次调用两次 `share`，最后按关闭顺序收好花括号。",
+        "explanation": "拼好后运行输出：`每家果商：4 公斤`、`对账结束`、`果商数必须大于 0`、`对账结束`。第一次 12÷3 正常，try 后走 finally；第二次 12÷0 抛算术异常，进入 catch 后再走 finally。注意 catch 与 finally 都闭合在 `share` 方法内。"
+      },
+      {
+        "id": "l16-why",
+        "type": "short-answer",
+        "title": "解释为什么：catch 的先后顺序",
+        "xp": 15,
+        "prompt": "同学把 `catch (Exception ex)` 写在 `catch (ArithmeticException ex)` 前面，`javac` 直接报错。请用自己的话解释：为什么后面的 `ArithmeticException` catch 永远用不上？应该怎么改？",
+        "placeholder": "写清“谁是谁的父类、catch 怎么匹配、编译器怎么处理”……",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 catch 从上到下依次匹配，最多执行一个",
+            "hint": "命中后面的 catch 之前，先经过了谁？"
+          },
+          {
+            "id": "r2",
+            "label": "指出 `ArithmeticException` 是 `Exception` 的子类，前面的父类 catch 会先接走它",
+            "hint": "子类比父类更具体；谁先被检查？"
+          },
+          {
+            "id": "r3",
+            "label": "给出修法：子类 catch 写在父类前面，或删除多余的 catch",
+            "hint": "把两个 catch 的顺序对调会怎样？"
+          }
+        ],
+        "referenceAnswer": "catch 按书写顺序从上到下匹配，最多执行一个；`ArithmeticException` 是 `Exception` 的子类，前面的 `catch (Exception ex)` 会先接走它，后面的 `catch (ArithmeticException ex)` 永远不可达，编译器因此报错。把子类 catch 移到父类前面（或去掉冗余 catch）即可。",
+        "answer": "catch 自上而下只匹配一次，父类 `Exception` 排在前面会先接走 `ArithmeticException`，后面的子类 catch 不可达，编译器因此报错；把子类移到前面。",
+        "hint": "先从继承关系入手：谁是谁的父类？再想 catch 的匹配顺序。",
+        "insight": "`ArithmeticException` 继承 `RuntimeException`，最终继承 `Exception`。异常被抛出后，JVM 从上到下检查 catch 的参数类型；`catch (Exception ex)` 能匹配任何 Exception 子类，所以它一旦在前，后面的子类 catch 就永远执行不到。编译器在编译期能识别这种不可达，直接报错。",
+        "explanation": "`catch (Exception ex)` 可以接收所有 `Exception` 子类，包括 `ArithmeticException`；它排在前面时，后面的 `catch (ArithmeticException ex)` 没有任何输入能到达，属于 unreachable catch，编译失败。修法是把更具体的子类 catch 写在前面、父类写在后面，或者只保留真正需要的 catch。注意“Exception 放最后”只是这条规则的常见特例，本质上比的是父子关系。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的“万无一失”，值不值得信？",
+    "intro": "这次，AI 交来一段退款计算，声称 catch 兜底、finally 收口。请打开审查员模式：别只看它有没有 try-catch，要盯着每条 return 到底把什么带出了方法。",
+    "exercise": {
+      "id": "l16-ai",
+      "type": "multi-choice",
+      "title": "退款计算事故调查：被 finally 改写的返回值",
+      "xp": 20,
+      "aiClaim": "这段退款计算我已经加了 catch 兜底，finally 又统一返回 -1 表示失败，票数为 0 也不会崩，放心上线。",
+      "filename": "TicketRefund.java",
+      "prompt": "AI 声称这段代码已经万无一失。逐行读一遍后，下面哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "public class TicketRefund {",
+        "    static int refund(int paid, int tickets) {",
+        "        try {",
+        "            return paid / tickets;",
+        "        } catch (ArithmeticException ex) {",
+        "            System.out.println(\"票数不可为 0\");",
+        "            return 0;",
+        "        } finally {",
+        "            return -1;",
+        "        }",
+        "    }",
+        "",
+        "    public static void main(String[] args) {",
+        "        System.out.println(refund(100, 0));",
+        "        System.out.println(refund(100, 4));",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`refund(100, 0)` 先输出 `票数不可为 0`，再输出 `-1`；`refund(100, 4)` 输出 `-1`。两次调用的最终返回值都是 `-1`。"
+        },
+        {
+          "id": "B",
+          "label": "整数除以 0 会抛 `ArithmeticException`，但 catch 没有机会执行，因为 finally 会先运行。"
+        },
+        {
+          "id": "C",
+          "label": "catch 里的 `return 0` 原本想兜底，但它同样会被 finally 的 `return -1` 覆盖；捕获 `ArithmeticException` 本身没有问题。"
+        },
+        {
+          "id": "D",
+          "label": "这段代码难以通过编译，因为 `finally` 块中不允许出现 `return` 语句。"
+        },
+        {
+          "id": "E",
+          "label": "只要把 `refund(100, 4)` 改成 `refund(100, 5)`，程序就会输出 `25`。"
+        }
+      ],
+      "correct": [
+        "A",
+        "C"
+      ],
+      "answer": "A、C。finally 中的 return 覆盖了 try 的 25 和 catch 的 0，两次调用最终都返回 -1；代码能编译，但逻辑有问题。",
+      "hint": "分别跟踪两次调用：try 产生返回值或抛出异常 → 进入（或跳过）catch → 最后执行 finally。真正离开方法的是哪条 return？",
+      "insight": "`refund(100, 0)`：除法先抛 `ArithmeticException`，进入 catch，打印“票数不可为 0”，准备返回 0；接着 `finally` 执行 `return -1`，覆盖了 catch 的返回值，main 打印 -1。`refund(100, 4)`：try 准备返回 25，同样被 finally 改成 -1，main 打印 -1。B 错在 catch 确实会执行；D 错在 Java 允许 finally 写 return，只是它会覆盖原结果；E 的参数不影响 finally 的覆盖。",
+      "explanation": "正确选项 A、C。finally 中的 `return -1` 会覆盖 try 的 25 和 catch 的 0；catch 能正常捕获整数除以 0，只是它的 return 被覆盖了。代码可以通过编译，问题在语义：`finally` 里写 `return` 会让调用方永远拿到 -1，也会掩盖错误。修法是把 `finally { return -1; }` 改成只做清理或打印的收尾代码，让 catch 自己返回 0，或抛出一个更明确的业务异常。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把异常处理送上线",
+    "intro": "果香小铺的结算流程要正式上线了。三道门分别检查 throw/throws、try-with-resources 与异常知识总账。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l16-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：分清 throw 与 throws",
+        "xp": 15,
+        "prompt": "下面是一个售票校验方法，其中 `AgeException extends Exception`。哪一项说法正确？",
+        "code": [
+          "static void checkAge(int age) throws AgeException {",
+          "    if (age < 3) {",
+          "        throw new AgeException(\"年龄不符合购票条件\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`throw` 是语句，负责抛出 `AgeException` 对象；`throws AgeException` 是方法声明，告诉调用者这个方法可能抛出该受检异常。"
+          },
+          {
+            "id": "B",
+            "label": "`throw` 用于声明方法可能抛出的异常；`throws` 用于在方法体内手动抛出异常对象。"
+          },
+          {
+            "id": "C",
+            "label": "`throws AgeException` 会在方法被调用时自动创建并抛出一个 `AgeException` 对象。"
+          },
+          {
+            "id": "D",
+            "label": "因为异常是在 `if` 里抛出的，所以调用 `checkAge` 的代码不需要捕获或声明 `AgeException`。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "谁在方法体里执行“抛出”这个动作？谁写在签名上，向调用者声明？",
+        "insight": "`throw new AgeException(...)` 是真正执行的抛出语句；`throws AgeException` 只声明可能性，不会自动抛。`AgeException` 继承 `Exception`，属于 checked，调用 `checkAge` 的代码必须捕获或继续声明。",
+        "explanation": "A 正确。B 把两个关键字的作用写反了，正是原笔记的错误。C 错在 `throws` 不会自动创建异常对象。D 错在 checked 异常的传递责任由调用链承担，和 `throw` 写在 `if` 里还是别处无关。"
+      },
+      {
+        "id": "l16-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把 try-with-resources 的流程排对",
+        "xp": 15,
+        "prompt": "下面 19 行代码被打乱了。请按正确顺序点击，拼成能编译运行的 `CloseOrder.java`：核销时抛出异常，两个票务资源仍会被关闭，异常随后由 catch 处理。",
+        "lines": [
+          {
+            "id": "close-print",
+            "text": "        System.out.println(\"关闭：\" + name);"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "field",
+            "text": "    private final String name;"
+          },
+          {
+            "id": "try",
+            "text": "        try (Ticket a = new Ticket(\"普通票\"); Ticket b = new Ticket(\"半价票\")) {"
+          },
+          {
+            "id": "ticket-class",
+            "text": "class Ticket implements AutoCloseable {"
+          },
+          {
+            "id": "ctor-assign",
+            "text": "        this.name = name;"
+          },
+          {
+            "id": "catch",
+            "text": "        } catch (IllegalStateException ex) {"
+          },
+          {
+            "id": "end-class",
+            "text": "} // CloseOrder 类结束"
+          },
+          {
+            "id": "throw",
+            "text": "            throw new IllegalStateException(\"闸机故障\");"
+          },
+          {
+            "id": "ctor",
+            "text": "    Ticket(String name) {"
+          },
+          {
+            "id": "done-print",
+            "text": "            System.out.println(\"核销完成\");"
+          },
+          {
+            "id": "handler-print",
+            "text": "            System.out.println(\"已处理：\" + ex.getMessage());"
+          },
+          {
+            "id": "open-class",
+            "text": "public class CloseOrder {"
+          },
+          {
+            "id": "close-method",
+            "text": "    public void close() {"
+          },
+          {
+            "id": "end-try-catch",
+            "text": "        }"
+          },
+          {
+            "id": "end-main",
+            "text": "    } // main 结束"
+          },
+          {
+            "id": "end-ctor",
+            "text": "    } // Ticket 构造器结束"
+          },
+          {
+            "id": "end-close-method",
+            "text": "    } // close 方法结束"
+          },
+          {
+            "id": "end-ticket",
+            "text": "} // Ticket 类结束"
+          }
+        ],
+        "correctOrder": [
+          "open-class",
+          "main",
+          "try",
+          "done-print",
+          "throw",
+          "catch",
+          "handler-print",
+          "end-try-catch",
+          "end-main",
+          "end-class",
+          "ticket-class",
+          "field",
+          "ctor",
+          "ctor-assign",
+          "end-ctor",
+          "close-method",
+          "close-print",
+          "end-close-method",
+          "end-ticket"
+        ],
+        "answer": [
+          "public class CloseOrder {",
+          "    public static void main(String[] args) {",
+          "        try (Ticket a = new Ticket(\"普通票\"); Ticket b = new Ticket(\"半价票\")) {",
+          "            System.out.println(\"核销完成\");",
+          "            throw new IllegalStateException(\"闸机故障\");",
+          "        } catch (IllegalStateException ex) {",
+          "            System.out.println(\"已处理：\" + ex.getMessage());",
+          "        }",
+          "    } // main 结束",
+          "} // CloseOrder 类结束",
+          "class Ticket implements AutoCloseable {",
+          "    private final String name;",
+          "    Ticket(String name) {",
+          "        this.name = name;",
+          "    } // Ticket 构造器结束",
+          "    public void close() {",
+          "        System.out.println(\"关闭：\" + name);",
+          "    } // close 方法结束",
+          "} // Ticket 类结束"
+        ],
+        "hint": "先排主类：`main` 里 try-with-resources 包住“核销完成”和 `throw`，异常交给 catch；`Ticket` 类单独放在主类之后。注意 `close()` 有自己的一对花括号。",
+        "insight": "`try` 体先打印“核销完成”，随后抛出 `IllegalStateException`。离开 try 时，两个资源按声明的逆序自动关闭（半价票、普通票），然后才进入 catch 打印处理结果。`Ticket` 的构造器保存 name，`close()` 打印关闭信息。",
+        "explanation": "拼好后运行输出：`核销完成`、`关闭：半价票`、`关闭：普通票`、`已处理：闸机故障`。try-with-resources 在异常离开 try 块时先按逆序关闭资源，再由 catch 接住异常。注意两个资源声明在同一对圆括号里，用分号隔开。"
+      },
+      {
+        "id": "l16-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些异常知识是对的？",
+        "xp": 10,
+        "prompt": "上线前最后审查。关于 Java 异常处理，下面哪些说法正确？选出所有正确项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`RuntimeException` 及其子类属于 unchecked 异常；未捕获时，当前线程会终止并打印栈轨迹。"
+          },
+          {
+            "id": "B",
+            "label": "`Error` 也属于 unchecked，但通常不应由业务代码捕获处理；原笔记图里的 `ThreadDeath` 不是线程死锁。"
+          },
+          {
+            "id": "C",
+            "label": "只要有 catch，后面的子类 catch 仍会依次执行，所以 `catch (Exception)` 后面可以继续写子类 catch。"
+          },
+          {
+            "id": "D",
+            "label": "`finally` 中的 `return` 会覆盖 try 或 catch 中已经准备好的返回值，因此不应在 finally 中写 return。"
+          },
+          {
+            "id": "E",
+            "label": "受检异常只能在方法签名用 `throws` 声明，不可在方法内用 try-catch 处理。"
+          },
+          {
+            "id": "F",
+            "label": "try-with-resources 会自动关闭 `AutoCloseable` 资源；多个资源按声明顺序依次关闭。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "D"
+        ],
+        "answer": "A、B、D。",
+        "hint": "逐个核对：unchecked 的含义、catch 能否连续执行、finally 的 return 会做什么、try-with-resources 的关闭顺序。",
+        "insight": "A 正确：unchecked 只是不强制处理，未捕获仍会终止当前线程。B 正确：`Error` 通常不处理，`ThreadDeath` 是历史遗留的 Error，不是死锁。C 错：最多只有一个 catch 执行，父类在前会让子类 catch 不可达。D 正确：finally 的 return 覆盖先前返回值。E 错：checked 异常可以在方法内 try-catch。F 错：多个资源按声明的逆序关闭。",
+        "explanation": "正确选项 A、B、D。C 把“顺序匹配”误解成“依次执行”，实际最多执行一个 catch，且父类在前会导致编译错误。E 把“必须处理”误解成“只能用 throws”，就地 try-catch 同样合法。F 的方向写反了：`try (A; B)` 先关 B、再关 A。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 异常",
+    "intro": "如果你已经学过 Java 异常，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 16 关学习。",
+    "exercises": [
+      {
+        "id": "l16-place-1",
+        "type": "single-choice",
+        "title": "checked 异常的责任",
+        "xp": 0,
+        "prompt": "方法 `static void load() throws IOException { ... }` 被另一个方法调用。关于调用方，哪项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "调用方必须捕获 `IOException`，或在自身的方法签名上声明 `throws IOException`，否则编译不通过。"
+          },
+          {
+            "id": "B",
+            "label": "`IOException` 是 unchecked 异常，调用方可以完全不处理。"
+          },
+          {
+            "id": "C",
+            "label": "调用方只能在方法体内用 try-catch 处理，不可继续向上声明 `throws`。"
+          },
+          {
+            "id": "D",
+            "label": "只要 `load()` 内部没有真的 `throw`，调用方就无需处理；编译器不会看 `throws` 声明。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "`IOException` 属于哪一类异常？编译器对 checked 异常的要求是什么？",
+        "insight": "`IOException` 是 checked 异常。调用声明了 `throws IOException` 的方法，必须捕获它，或者在自己的签名上继续声明，让更上一层负责。",
+        "explanation": "A 正确。B 错把 `IOException` 当成 unchecked；C 错在 `throws` 可以继续向上声明；D 错在编译器依据方法签名检查 checked 异常，`throws` 声明了就要处理，即使方法体当前没有真正抛出。"
+      },
+      {
+        "id": "l16-place-2",
+        "type": "single-choice",
+        "title": "finally 的返回值",
+        "xp": 0,
+        "prompt": "下面程序运行后的输出是什么？",
+        "filename": "FinallyQuiz.java",
+        "code": [
+          "public class FinallyQuiz {",
+          "    static int f() {",
+          "        try {",
+          "            return 1;",
+          "        } finally {",
+          "            return 2;",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        System.out.println(f());",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`1`"
+          },
+          {
+            "id": "B",
+            "label": "`2`"
+          },
+          {
+            "id": "C",
+            "label": "先输出 `1`，再输出 `2`。"
+          },
+          {
+            "id": "D",
+            "label": "编译失败，因为 finally 中不可写 return。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。输出 `2`。",
+        "hint": "try 的 return 之后还要执行谁？如果 finally 也 return，哪一个先生效？",
+        "insight": "try 中的 `return 1` 先准备好返回值，但退出方法前必须执行 finally；finally 中的 `return 2` 直接覆盖了原来的返回值，所以方法返回 2。代码可以编译。",
+        "explanation": "输出只有 `2`。finally 的 return 会覆盖 try/catch 中已经确定的返回值；这不是编译错误，但属于应当避免的写法。选项 C 错在 try 的 return 值没有机会被打印，选项 D 错在 finally 允许写 return。"
+      },
+      {
+        "id": "l16-place-3",
+        "type": "single-choice",
+        "title": "finally 的边界",
+        "xp": 0,
+        "prompt": "下面关于 `finally` 的说法，哪一项正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`finally` 中的 `return` 会覆盖 try/catch 中已确定的返回值，业务代码应避免这样写。"
+          },
+          {
+            "id": "B",
+            "label": "`finally` 总会执行，即使调用了 `System.exit(0)`。"
+          },
+          {
+            "id": "C",
+            "label": "`finally` 只在 try 中发生异常时才执行。"
+          },
+          {
+            "id": "D",
+            "label": "`finally` 中不可写 `return`，否则编译失败。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "finally 通常执行，但有例外；它里面的 return 又会怎样影响结果？",
+        "insight": "正常结束、异常结束、return/break/continue 离开时，finally 都会执行；但 `System.exit(0)` 直接结束 JVM，finally 不会运行。finally 里的 return 可以编译，却会覆盖原返回值；throw 则会覆盖原异常。",
+        "explanation": "A 正确。B 错在 `System.exit(0)` 会跳过 finally；C 错在正常执行完 try 后也会执行 finally；D 错在 finally 中可以写 return，只是会覆盖结果，属于危险写法。"
+      }
+    ]
+  }
+}

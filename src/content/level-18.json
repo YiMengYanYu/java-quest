@@ -1,0 +1,1298 @@
+{
+  "schemaVersion": 1,
+  "id": 18,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第七章",
+  "title": "实用类",
+  "headline": "工具箱用得好，代码就少踩坑。",
+  "intro": "枚举、包装类、日期时间、随机数——四个天天见的工具，四个“看起来对”的坑。",
+  "minutes": 40,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "pink",
+  "objectives": [
+    {
+      "icon": "list-checks",
+      "title": "把枚举用对",
+      "text": "认全 values()、valueOf(String)、ordinal() 与 compareTo()"
+    },
+    {
+      "icon": "box",
+      "title": "看穿包装类",
+      "text": "缓存范围、equals 比较与拆箱 NPE，一眼认出"
+    },
+    {
+      "icon": "clock",
+      "title": "用稳 java.time",
+      "text": "LocalDate / LocalTime / LocalDateTime 与 DateTimeFormatter"
+    },
+    {
+      "icon": "shuffle",
+      "title": "识破伪随机",
+      "text": "同种子可复现、nextInt(n) 的范围，以及它不是安全随机"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 的会员播报，真的“按值比较”吗？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺的会员系统准备上线。你让 AI 写一段“会员积分播报”：积分达到 128 就提示一致，再按等级名称打印会员身份。AI 很快发来代码，并拍胸脯保证："
+      },
+      {
+        "type": "code",
+        "filename": "MemberCheck.java",
+        "language": "java",
+        "code": [
+          "public class MemberCheck {",
+          "    public static void main(String[] args) {",
+          "        Integer points = 128;",
+          "        Integer benchmark = 128;",
+          "        System.out.println(\"积分相同吗？\" + (points == benchmark));",
+          "        Grade grade = Grade.valueOf();",
+          "        System.out.println(\"会员等级：\" + grade);",
+          "    }",
+          "}",
+          "",
+          "enum Grade {",
+          "    NORMAL, VIP",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "“`Grade.valueOf()` 能取到当前等级，`Integer` 的 `==` 也是按数值比，都是 Java 标准写法，肯定没问题。”AI 在聊天框里补了这么一句。"
+      },
+      {
+        "type": "paragraph",
+        "text": "这两句话听起来都很顺耳，却分别踩中了枚举和包装类的两个高频陷阱。更麻烦的是：一个会让编译直接失败；另一个编译通过，却给出错误答案。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别运行，先当一次审查员",
+        "text": "把 `Grade.valueOf()` 的方法签名和 `points == benchmark` 的比较对象圈出来。学完这一关，你会知道它们各自错在哪、该怎么改。"
+      },
+      {
+        "type": "quote",
+        "text": "工具用起来越顺手，越要记得它背后的规则。",
+        "source": "—— 这一关想陪你练的事"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关会按下面的路线，把四件常用工具逐一拆开："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的交付"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "拆开四件工具"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出隐蔽问题"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "送系统上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关全部代码按 **Java 8** 编译运行。`new Integer(21)` 这类构造器在 Java 9 起被标记为弃用，本关不拿它当推荐写法；`Random.nextInt(origin, bound)` 是 Java 17+ 才有的重载，只作版本补充，不进入必答。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么先学这四类？",
+        "badge": "补充",
+        "text": "集合只能装对象，所以需要包装类；业务里的有限选项适合枚举；日期时间与随机数则几乎每个真实项目都会用到。读懂它们，AI 生成的代码你才敢放心用。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先把 AI 那句“肯定没问题”放在一边，我们从枚举开始。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "把四件常用工具逐一拆开",
+    "subtitle": "先看签名，再看边界，最后用可运行的小例子验证。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 枚举：给有限选项起名字",
+        "anchor": "enum"
+      },
+      {
+        "type": "paragraph",
+        "text": "当变量只应该在一组固定值里取值——比如会员等级、订单状态、星期几——用 `int` 或字符串都太松：`99` 也能被赋进去。枚举（`enum`）让编译器替你守住边界。枚举常量按约定全部大写，如 `NORMAL`、`VIP`、`GOLD`。"
+      },
+      {
+        "type": "code",
+        "filename": "Grade.java",
+        "language": "java",
+        "code": [
+          "public enum Grade {",
+          "    NORMAL(\"普通会员\", 100),",
+          "    VIP(\"金卡会员\", 95),",
+          "    GOLD(\"黑金会员\", 90);",
+          "",
+          "    private final String label;",
+          "    private final int discount;",
+          "",
+          "    Grade(String label, int discount) {",
+          "        this.label = label;",
+          "        this.discount = discount;",
+          "    }",
+          "",
+          "    public String getLabel() {",
+          "        return label;",
+          "    }",
+          "",
+          "    public int getDiscount() {",
+          "        return discount;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        System.out.println(Grade.valueOf(\"VIP\").getLabel());",
+          "        System.out.println(Grade.VIP.ordinal());",
+          "        System.out.println(Grade.NORMAL.compareTo(Grade.GOLD));",
+          "        for (Grade grade : Grade.values()) {",
+          "            System.out.println(grade.name() + \" -> \" + grade);",
+          "        }",
+          "        try {",
+          "            Grade.valueOf(\"黄金\");",
+          "        } catch (IllegalArgumentException e) {",
+          "            System.out.println(\"没有这个等级\");",
+          "        }",
+          "        try {",
+          "            Grade.valueOf(null);",
+          "        } catch (NullPointerException e) {",
+          "            System.out.println(\"名称不可为 null\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`Grade` 同时演示了三件事：枚举常量可以带字段和方法；`valueOf(String)` 按**名称**精确查找；`values()` 按声明顺序返回全部常量。`ordinal()` 返回从 0 开始的序号，`compareTo()` 比较的就是序号差；`name()` 与默认的 `toString()` 都返回常量名。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "签名 / 返回值",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`values()`",
+            "`Grade[]`，编译器生成",
+            "按声明顺序返回所有常量。`Enum` 本身没有无参 `values()`。"
+          ],
+          [
+            "`valueOf(String name)`",
+            "`Grade`，编译器生成",
+            "按名称精确匹配（区分大小写）。名称不存在抛 `IllegalArgumentException`；`name` 为 `null` 抛 `NullPointerException`。"
+          ],
+          [
+            "`ordinal()`",
+            "`int`",
+            "声明位置，从 0 开始。`NORMAL` 是 0，`VIP` 是 1。"
+          ],
+          [
+            "`name()`",
+            "`String`",
+            "常量名，如 `\"VIP\"`；通常不要用 `name()` 当界面展示文案。"
+          ],
+          [
+            "`toString()`",
+            "`String`",
+            "默认与 `name()` 相同，可以重写为中文展示名。"
+          ],
+          [
+            "`compareTo(E o)`",
+            "`int`",
+            "按 `ordinal()` 比较，返回负数、0 或正数。"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "补充：枚举不只是“几个常量”",
+        "badge": "补充",
+        "text": "枚举隐式继承 `java.lang.Enum`，构造器只能是 `private`（无论是否写出 `private`，效果都一样）；可以带字段、方法和构造器；在 `switch` 中可以直接写常量名（`case VIP:`）。编译器为每个枚举生成 `values()` 和 `valueOf(String)`，所以它们没有无参版本。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：`valueOf(String name)`",
+        "badge": "笔记纠错",
+        "text": "原笔记把 `valueOf()` 写成无参方法，又把它描述成“将普通字符串转换为枚举实例”。准确写法是 `valueOf(String name)`：传入**常量名**，返回对应常量；传 `\"vip\"` 不会“智能匹配” `VIP`，而是抛 `IllegalArgumentException`。"
+      },
+      {
+        "type": "paragraph",
+        "text": "尝试用 `ordinal()` 做业务判断之前要小心：它只反映声明顺序，调整常量顺序就会改变结果。业务逻辑用枚举比较或字段，例如 `grade == Grade.VIP` 或 `grade.getDiscount()`，比硬编码序号更清楚。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 包装类：给基本类型配一个对象",
+        "anchor": "wrapper"
+      },
+      {
+        "type": "paragraph",
+        "text": "泛型里不可以直接写 `List<int>`，只能写 `List<Integer>`；基本类型没有 `null`；有些方法需要对象。Java 为 8 种基本类型各准备了一个包装类，它们都在 `java.lang` 包，全名不用 import。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "基本类型",
+          "大小（位）",
+          "基本类型字段默认值",
+          "包装类"
+        ],
+        "rows": [
+          [
+            "`byte`",
+            "8",
+            "`0`",
+            "`Byte`"
+          ],
+          [
+            "`short`",
+            "16",
+            "`0`",
+            "`Short`"
+          ],
+          [
+            "`int`",
+            "32",
+            "`0`",
+            "`Integer`"
+          ],
+          [
+            "`long`",
+            "64",
+            "`0L`",
+            "`Long`"
+          ],
+          [
+            "`float`",
+            "32",
+            "`0.0f`",
+            "`Float`"
+          ],
+          [
+            "`double`",
+            "64",
+            "`0.0d`",
+            "`Double`"
+          ],
+          [
+            "`char`",
+            "16",
+            "`'\\u0000'`",
+            "`Character`"
+          ],
+          [
+            "`boolean`",
+            "JVM 未规定固定位宽",
+            "`false`",
+            "`Boolean`"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这张表最容易背错的三处（补充）：`char` 的取值范围是 0 到 65535，但字段默认值只有 `'\\u0000'`；`boolean` 的默认值只有 `false`，不是“false、true”；包装类字段的默认值是 `null`。另外，基本类型的默认值只适用于**字段和数组元素**，局部变量必须先赋值才能使用。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "`new Integer(21)` 已经过时",
+        "badge": "补充 · 版本",
+        "text": "原笔记用 `new Integer(21)`、`new Boolean(bl)`、`new Character('男')` 演示构造包装类。这些构造器自 **Java 9** 起被标记为弃用（for removal）。Java 8 里仍能编译，但新代码应写 `Integer.valueOf(21)`、`Boolean.valueOf(true)`，或直接用自动装箱 `Integer n = 21;`。字符串转整数用 `Integer.parseInt(\"21\")`。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "写法",
+          "返回类型",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`Integer.parseInt(\"21\")`",
+            "`int`",
+            "只接受整数字符串；内容非法抛 `NumberFormatException`"
+          ],
+          [
+            "`Integer.valueOf(\"21\")`",
+            "`Integer`",
+            "解析并装箱；内容非法同样抛 `NumberFormatException`"
+          ],
+          [
+            "`Integer.valueOf(21)` / `Integer n = 21`",
+            "`Integer`",
+            "自动装箱走 `valueOf`，命中缓存时复用对象"
+          ],
+          [
+            "`Integer.toString(255, 16)`",
+            "`String`",
+            "转成指定进制的字符串，结果是 `\"ff\"`"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "包装类还带了常用工具：`Integer.MAX_VALUE`、`Integer.MIN_VALUE`、`Integer.compare(a, b)`、`Integer.toString(255, 16)`；`Character.isDigit(c)`、`Character.isLetter(c)` 用来判断字符类别（补充）。它们都只做自己名字里写的那件事：`valueOf` 与 `parseInt` 不会自动去掉空格，也不认中文数字或小数。`String.valueOf(123)` 则把基本类型转成字符串，方向和 `parseInt` 相反（补充）。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 装箱、缓存与拆箱：`==` 与 NPE 都藏在这里",
+        "anchor": "boxing"
+      },
+      {
+        "type": "paragraph",
+        "text": "自动装箱（autoboxing）把 `int` 变成 `Integer`，编译后等价于调用 `Integer.valueOf(...)`；自动拆箱（unboxing）把 `Integer` 变回 `int`，等价于调用 `intValue()`。看起来只是语法糖，但有两个后果：对象身份和空指针。"
+      },
+      {
+        "type": "code",
+        "filename": "BoxingDemo.java",
+        "language": "java",
+        "code": [
+          "public class BoxingDemo {",
+          "    public static void main(String[] args) {",
+          "        Integer a = 127;",
+          "        Integer b = 127;",
+          "        Integer c = 128;",
+          "        Integer d = 128;",
+          "        System.out.println(a == b);",
+          "        System.out.println(c == d);",
+          "        System.out.println(a.equals(b));",
+          "        System.out.println(c.equals(d));",
+          "",
+          "        Integer empty = null;",
+          "        try {",
+          "            int value = empty;",
+          "            System.out.println(value);",
+          "        } catch (NullPointerException e) {",
+          "            System.out.println(\"空包装类不可自动拆箱\");",
+          "        }",
+          "",
+          "        System.out.println(Integer.parseInt(\"21\") + 1);",
+          "        try {",
+          "            Integer.parseInt(\"二十一\");",
+          "        } catch (NumberFormatException e) {",
+          "            System.out.println(\"不是数字字符串\");",
+          "        }",
+          "        System.out.println(Integer.compare(3, 5));",
+          "        System.out.println(Integer.toString(255, 16));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "前四行输出解释了 `==` 与 `equals` 的区别：`==` 比较两个引用是否指向同一个对象，`equals` 比较内容。`Integer.valueOf` 会缓存常用小整数：JLS 保证 -128 到 127 的装箱结果可复用，默认 HotSpot 的缓存上限也是 127；所以 `127` 两次装箱拿到同一个对象，`a == b` 为 `true`；`128` 超出默认缓存范围，两次装箱通常是两个对象，`c == d` 为 `false`（默认 JVM 参数下）。缓存的具体范围受实现与启动参数影响，不要用它写业务判断；比较包装类的值一律用 `equals`，或先转成基本类型。"
+      },
+      {
+        "type": "paragraph",
+        "text": "`empty` 为 `null` 时，`int value = empty;` 会自动拆箱并抛出 `NullPointerException`。同理，`null` 的包装类参与 `+`、`>`、`==` 与基本类型的比较时也会拆箱，先判空再运算。`Integer.parseInt(\"二十一\")` 这类内容不合法的字符串会抛 `NumberFormatException`，它属于 `RuntimeException`。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "补充：装箱性能与常用 API",
+        "badge": "补充",
+        "text": "热点循环里大量不必要的装箱会带来额外对象分配与 GC 压力；JIT 的逃逸分析有时能优化掉一部分，但不是无条件保证。习惯上优先用基本类型或基本类型数组。常用 API 还有：`Integer.compare(a, b)`、`Integer.toString(n, radix)`、`Integer.MAX_VALUE`、`Character.isDigit(c)` / `isLetter(c)`。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：包装类不是“基本类型的默认值”",
+        "badge": "笔记纠错",
+        "text": "原笔记把 `char` 默认值写成 `\\u0000~\\uFFFF`、把 `boolean` 默认值写成 `false、true`，还把包装类字段当成有 0/false 默认值。默认值只有：`char` 为 `'\\u0000'`，`boolean` 为 `false`，所有包装类字段为 `null`。"
+      },
+      {
+        "type": "heading",
+        "text": "4. java.time：不可变的日期时间",
+        "anchor": "datetime"
+      },
+      {
+        "type": "paragraph",
+        "text": "Java 8 把日期时间统一到 `java.time` 包。最常用的三个类都不带时区信息：`LocalDate` 表示年月日，`LocalTime` 表示时分秒和纳秒，`LocalDateTime` 是两者组合。它们都是**不可变对象**：`plusDays` 不会改动原对象，而是返回新对象，所以天然适合多线程共享。"
+      },
+      {
+        "type": "flow",
+        "title": "一次日期时间处理的完整链路",
+        "steps": [
+          {
+            "icon": "clock",
+            "title": "LocalDateTime.now()",
+            "subtitle": "拿到当前日期时间（不可变）"
+          },
+          {
+            "icon": "cog",
+            "title": "DateTimeFormatter.ofPattern(...)",
+            "subtitle": "定义输出 / 解析的格式"
+          },
+          {
+            "icon": "refresh",
+            "title": "format / parse",
+            "subtitle": "对象 ↔ 字符串"
+          },
+          {
+            "icon": "monitor",
+            "title": "输出或存库",
+            "subtitle": "得到 2026-03-08 09:30 这样的文本"
+          }
+        ],
+        "caption": "所有加减操作（plusDays、minusHours）都返回新对象；链式调用不会修改原对象。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "类",
+          "表示什么",
+          "示例"
+        ],
+        "rows": [
+          [
+            "`LocalDate`",
+            "日期（年/月/日），不含时间",
+            "`2020-11-24`"
+          ],
+          [
+            "`LocalTime`",
+            "时间（时/分/秒/纳秒），不含日期",
+            "`15:32:12.500`（可精确到 9 位小数）"
+          ],
+          [
+            "`LocalDateTime`",
+            "日期 + 时间，不含时区",
+            "`2020-11-24T15:32:12`"
+          ],
+          [
+            "`ZonedDateTime`",
+            "带时区的日期时间（补充）",
+            "`2020-11-24T15:32:12+08:00[Asia/Shanghai]`"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "DateTimeDemo.java",
+        "language": "java",
+        "code": [
+          "import java.time.LocalDate;",
+          "import java.time.LocalDateTime;",
+          "import java.time.LocalTime;",
+          "import java.time.Month;",
+          "import java.time.format.DateTimeFormatter;",
+          "",
+          "public class DateTimeDemo {",
+          "    public static void main(String[] args) {",
+          "        LocalDate date = LocalDate.of(2020, Month.NOVEMBER, 24);",
+          "        LocalTime time = LocalTime.of(15, 32, 12, 500_000_000);",
+          "        LocalDateTime dateTime = LocalDateTime.of(date, time);",
+          "        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(\"uuuu-MM-dd HH:mm:ss\");",
+          "        System.out.println(date);",
+          "        System.out.println(time);",
+          "        System.out.println(dateTime.format(formatter));",
+          "        System.out.println(date.getYear() + \" / \" + date.getMonthValue() + \" / \" + date.getDayOfMonth());",
+          "        LocalDate nextWeek = date.plusDays(7);",
+          "        System.out.println(nextWeek);",
+          "        LocalDateTime parsed = LocalDateTime.parse(\"2026-03-08 09:30:00\", formatter);",
+          "        System.out.println(parsed.minusHours(1).plusDays(1));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "作用"
+        ],
+        "rows": [
+          [
+            "`LocalDate.now()` / `LocalTime.now()` / `LocalDateTime.now()`",
+            "取当前日期 / 时间 / 日期时间"
+          ],
+          [
+            "`LocalDate.of(2020, 11, 24)` 或 `LocalDate.of(2020, Month.NOVEMBER, 24)`",
+            "指定日期"
+          ],
+          [
+            "`plusDays(7)` / `minusHours(1)` / `plusMonths(1)` / `plusYears(1)`",
+            "返回调整后的新对象，原对象不变"
+          ],
+          [
+            "`getYear()` / `getMonthValue()` / `getDayOfMonth()`",
+            "取年、月（1–12）、日"
+          ],
+          [
+            "`getMonth()`",
+            "返回 `Month` 枚举，如 `Month.NOVEMBER`"
+          ],
+          [
+            "`LocalDateTime.parse(text, formatter)`",
+            "按格式解析成日期时间对象"
+          ],
+          [
+            "`date.format(formatter)` / `formatter.format(date)`",
+            "按格式转成字符串"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "示例中 `LocalTime.of(15, 32, 12, 500_000_000)` 的纳秒部分 0.5 秒打印为 `.500`；`LocalDateTime.parse(\"2026-03-08 09:30:00\", formatter)` 按同一格式解析回对象，再加减得到 `2026-03-09T08:30`。模式只输出到秒时，秒以下部分不会显示；`LocalDateTime.of(date, time)` 组合出的对象则保留纳秒。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "模式字母不是随便写的",
+        "text": "`MM` 是月份，`mm` 是分钟；`HH` 是 24 小时制（0–23），`hh` 是 12 小时制（1–12）。`yyyy` 是“纪元年份”，`uuuu` 是实际年份（proleptic year）；本关搭配 `LocalDate` 统一用 `uuuu`，可避开严格解析时缺少纪元信息的问题（补充）。`DateTimeFormatter` 本身不可变、线程安全，可以放心复用。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "旧类只作对照",
+        "badge": "补充",
+        "text": "`java.util.Date`、`Calendar` 和 `SimpleDateFormat` 是 Java 8 之前的常用类；`SimpleDateFormat` 不是线程安全的，格式化和解析规则也比 `java.time` 麻烦。新代码优先用 `java.time`。`LocalDate` 等不带时区，需要时区时再用 `ZonedDateTime` 或 `Instant`（补充）。"
+      },
+      {
+        "type": "heading",
+        "text": "5. Random：可复现的伪随机",
+        "anchor": "random"
+      },
+      {
+        "type": "paragraph",
+        "text": "`java.util.Random` 生成的是**伪随机数**：它由种子决定一条确定的序列。用同一个种子构造两个 `Random`，只要调用相同的方法序列，得到的结果完全相同——这既方便写可复现的测试，也提醒我们它不适合承担安全职责。"
+      },
+      {
+        "type": "code",
+        "filename": "RandomDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.Random;",
+          "",
+          "public class RandomDemo {",
+          "    public static void main(String[] args) {",
+          "        Random first = new Random(2026L);",
+          "        Random second = new Random(2026L);",
+          "        for (int i = 0; i < 3; i++) {",
+          "            System.out.println(first.nextInt(10) + \" / \" + second.nextInt(10));",
+          "        }",
+          "",
+          "        Random random = new Random(42L);",
+          "        int dice = random.nextInt(6) + 1;",
+          "        System.out.println(dice >= 1 && dice <= 6);",
+          "        try {",
+          "            random.nextInt(0);",
+          "        } catch (IllegalArgumentException e) {",
+          "            System.out.println(\"bound 必须大于 0\");",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`nextInt(n)` 返回 `[0, n)` 的 `int`，`n` 必须大于 0，否则抛 `IllegalArgumentException`；`nextInt()` 返回整个 `int` 范围。想得到 1 到 6 的骰子，写 `nextInt(6) + 1`。`new Random()` 不接收种子，Javadoc 只承诺初始种子“很可能与其他实例不同”，旧笔记说“默认使用当前时间的毫秒数”并不准确。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "Random 不是安全随机",
+        "text": "`Random` 的序列可以推断、可复现；不要用它生成验证码、优惠码、重置令牌、密码盐等安全敏感数据。这些场景应使用 `java.security.SecureRandom`。`Math.random()` 返回 `[0.0, 1.0)` 的 double，底层也不是密码学安全随机（补充）。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "版本补充：`nextInt(origin, bound)` 与并发",
+        "badge": "补充 · 版本",
+        "text": "`nextInt(int origin, int bound)` 是 **Java 17+** 的重载，Java 8 没有，取区间随机数要自己写 `nextInt(bound - origin) + origin`。并发场景可了解 `ThreadLocalRandom`（Java 7+，补充）；本关不把它作为必答。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 新手高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "paragraph",
+        "text": "下面这些错误在人工代码和 AI 生成的代码里都很常见。它们大多能通过编译，却在运行时给出错误结果，或者悄悄破坏业务数据。"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "list-checks",
+            "title": "`valueOf()` 写成无参",
+            "text": "调用 `Grade.valueOf()` 会编译失败；枚举只生成 `valueOf(String name)`，`values()` 也不接收参数。",
+            "fix": "用 `Grade.valueOf(\"VIP\")` 按常量名查找；名称来自外部输入时，先检查再捕获 `IllegalArgumentException`。"
+          },
+          {
+            "icon": "box",
+            "title": "用 `==` 比较包装类",
+            "text": "`Integer` 的 `==` 比较引用；只有缓存范围内的小整数才会复用对象，128 这类值可能得到 false。",
+            "fix": "用 `equals` 比较内容，或先拆成基本类型；不要依赖缓存。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "包装类为 null 时拆箱",
+            "text": "`Integer price = null; price > 100` 或 `price + 1` 会自动拆箱，抛 `NullPointerException`。",
+            "fix": "算术 / 比较前先判空，或从一开始就用基本类型 int。"
+          },
+          {
+            "icon": "clock",
+            "title": "日期格式模式写混",
+            "text": "`HH` 写成 `hh` 会变成 12 小时制，`mm` 与 `MM` 混用会把分钟当月份；模式没写的秒就不会输出。",
+            "fix": "对照 `HH:mm`（24 小时制）与 `yyyy-MM-dd` / `uuuu-MM-dd`；格式化前先用小例子验证。"
+          },
+          {
+            "icon": "shuffle",
+            "title": "把 Random 当安全随机",
+            "text": "`new Random(42)` 的结果完全可复现，优惠码或令牌可能被猜中。",
+            "fix": "安全敏感场景改用 `SecureRandom`；普通抽奖、模拟、测试再用 Random。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "以为 `valueOf` 会智能解析",
+            "text": "`Grade.valueOf(\"vip\")` 不会匹配 `VIP`，而是抛 `IllegalArgumentException`；`Integer.valueOf(\" 21 \")` 也不会自动去掉空格。",
+            "fix": "名称与输入做精确匹配或先规范化；数字字符串用 `Integer.parseInt` 前先校验格式。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "审查 AI 的实用类代码时，先问三个问题："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "枚举：用的是 `valueOf(String)` 还是无参调用？名称大小写与输入校验做了吗？",
+          "包装类：有没有用 `==` 比较值？有没有可能为 `null` 的包装类参与拆箱？",
+          "日期与随机：格式模式对吗？日期对象被当作可变对象改了吗？`Random` 被用在安全场景了吗？"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "7. 带走这 6 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "枚举按名称取值用 `valueOf(String)`，全部常量用 `values()`，`ordinal()` 从 0 开始；`valueOf` 名称不存在抛 `IllegalArgumentException`，`null` 抛 `NullPointerException`。",
+          "包装类字段默认值是 `null`；`char` 字段默认只有 `'\\u0000'`，`boolean` 只有 `false`；基本类型默认值只适用于字段和数组元素。",
+          "包装类比较内容用 `equals`；`Integer` 默认缓存 -128 到 127，`==` 不适合用来比较数值。",
+          "`Integer x = null` 参与拆箱（赋值、算术、与基本类型比较）会抛 `NullPointerException`；数字字符串非法则抛 `NumberFormatException`。",
+          "`LocalDate`、`LocalTime`、`LocalDateTime` 不可变、线程安全、不带时区；格式化和解析用 `DateTimeFormatter`，`HH` 是 24 小时制、`MM` 是月、`mm` 是分。",
+          "`Random` 同种子、同调用序列可复现；`nextInt(n)` 返回 `[0, n)` 且要求 `n > 0`；安全敏感场景用 `SecureRandom`。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在去小练习里试试：只看一眼，抓住 AI 代码里的那两个破绽。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把工具变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l18-predict",
+        "type": "predict-output",
+        "title": "预测输出：枚举与缓存一起上场",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台会输出什么？请按行写出来。",
+        "filename": "LuckyDraw.java",
+        "code": [
+          "public class LuckyDraw {",
+          "    enum Prize {",
+          "        APPLE(\"苹果\", 1),",
+          "        CAKE(\"蛋糕\", 3),",
+          "        GOLD(\"金卡\", 5);",
+          "",
+          "        private final String label;",
+          "        private final int points;",
+          "",
+          "        Prize(String label, int points) {",
+          "            this.label = label;",
+          "            this.points = points;",
+          "        }",
+          "",
+          "        String getLabel() {",
+          "            return label;",
+          "        }",
+          "",
+          "        int getPoints() {",
+          "            return points;",
+          "        }",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        Prize prize = Prize.valueOf(\"CAKE\");",
+          "        System.out.println(prize.ordinal() + \":\" + prize + \":\" + prize.getLabel());",
+          "        System.out.println(Prize.values().length);",
+          "        System.out.println(prize.compareTo(Prize.APPLE));",
+          "        Integer a = 127, b = 127;",
+          "        Integer c = 128, d = 128;",
+          "        System.out.println(a == b);",
+          "        System.out.println(c == d);",
+          "        int total = prize.getPoints() + (a == b ? 1 : 0);",
+          "        System.out.println(total);",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "1:CAKE:蛋糕",
+          "3",
+          "1",
+          "true",
+          "false",
+          "4"
+        ],
+        "hint": "`valueOf(\"CAKE\")` 取到哪个常量？`ordinal()` 从 0 开始；`Integer` 缓存只覆盖 -128 到 127。",
+        "insight": "逐行拆：`CAKE` 是第二个常量，`ordinal()` 为 1，默认 `toString()` 是常量名；`values()` 有 3 个；`CAKE.compareTo(APPLE)` 是 1 - 0 = 1；127 命中缓存为 true，128 超出默认缓存为 false；最后 `3 + 1 = 4`。",
+        "explanation": "输出六行：`1:CAKE:蛋糕`、`3`、`1`、`true`、`false`、`4`。`prize.ordinal()` 是 1，`prize.toString()` 默认与 `name()` 相同，`getLabel()` 返回“蛋糕”。`a == b` 为 `true` 是因为 127 在 Integer 缓存范围内；`c == d` 为 `false` 是因为 128 超出默认范围，两次装箱通常是不同对象（默认 JVM 参数下）。最后 `getPoints()` 是 3，加上 1 得 4。"
+      },
+      {
+        "id": "l18-bug",
+        "type": "find-bug",
+        "title": "找 Bug：会员价一比较就崩了",
+        "xp": 15,
+        "prompt": "文件已正确命名为 `PriceCheck.java`。程序能通过编译，但运行时会崩溃。请点出触发崩溃的那一行。",
+        "filename": "PriceCheck.java",
+        "codeLines": [
+          "public class PriceCheck {",
+          "    public static void main(String[] args) {",
+          "        Integer price = null;",
+          "        if (price > 100) {",
+          "            System.out.println(\"太贵了\");",
+          "        } else {",
+          "            System.out.println(\"可以买\");",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          4
+        ],
+        "answer": "第 4 行：`if (price > 100)` 会触发自动拆箱，`price` 为 `null` 时抛 `NullPointerException`。",
+        "hint": "`price` 是 `Integer`，不是 `int`；和 `100` 比较之前，编译器替它调用了什么？",
+        "insight": "`Integer price = null;` 本身合法，变量里存的是空引用。`price > 100` 要按基本类型比较，编译器插入 `price.intValue()`，对 `null` 调用实例方法就抛出 `NullPointerException`。",
+        "explanation": "第 4 行的 `price > 100` 会触发自动拆箱；`price` 为 `null`，拆箱即抛 `NullPointerException`。修法：使用前先判空（`price != null && price > 100`），或者把 `price` 改为基本类型 `int`。`price == null` 这种引用判空不会触发拆箱。"
+      },
+      {
+        "id": "l18-fill",
+        "type": "fill-blank",
+        "title": "代码填空：做一张中文日期标签",
+        "xp": 15,
+        "prompt": "从词库中选出正确的词填进空位，使 `DateLabel.java` 在 Java 8 下编译运行并输出 `2020年12月01日`。",
+        "filename": "DateLabel.java",
+        "template": [
+          "import java.time.LocalDate;",
+          "import java.time.format.DateTimeFormatter;",
+          "",
+          "public class DateLabel {",
+          "    public static void main(String[] args) {",
+          "        LocalDate date = LocalDate.of({{1}}, 11, 24);",
+          "        LocalDate next = date.{{2}}(7);",
+          "        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(\"{{3}}\");",
+          "        System.out.println(next.format(formatter));",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "2020"
+          },
+          {
+            "id": "2",
+            "answer": "plusDays"
+          },
+          {
+            "id": "3",
+            "answer": "yyyy年MM月dd日"
+          }
+        ],
+        "bank": [
+          "2020",
+          "plusDays",
+          "yyyy年MM月dd日",
+          "plusMonths",
+          "2026",
+          "yyyy/MM/dd HH:mm"
+        ],
+        "answer": "`2020`；`plusDays`；`yyyy年MM月dd日`",
+        "hint": "`LocalDate.of` 的第一个参数是年份；7 天后用 `plusDays(7)`；模式里月份用 `MM`、日用 `dd`。",
+        "insight": "目标是 2020 年 11 月 24 日的 7 天后：`date.plusDays(7)` 得到 2020-12-01。`DateTimeFormatter.ofPattern(\"yyyy年MM月dd日\")` 把年、月、日按两位补零输出，所以日期是 `01`。",
+        "explanation": "依次填入 `2020`、`plusDays`、`yyyy年MM月dd日`。`LocalDate.of(2020, 11, 24).plusDays(7)` 返回新对象 2020-12-01（原对象不变）；`DateTimeFormatter.ofPattern` 用 `yyyy` 表示年、`MM` 表示月、`dd` 表示日，输出 `2020年12月01日`。`plusMonths` 是加月份，`yyyy/MM/dd HH:mm` 会输出带时间的格式，`2026` 会把年份变成 2026，都不符合目标输出。"
+      },
+      {
+        "id": "l18-order",
+        "type": "order-lines",
+        "title": "代码排序：让同种子的 Random 排队",
+        "xp": 15,
+        "prompt": "下面 9 行代码被打乱了。请按正确顺序点击，使 `SeedDemo.java` 能编译运行，并打印两个由同一种子生成、彼此相同的随机数。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.util.Random;"
+          },
+          {
+            "id": "class-open",
+            "text": "public class SeedDemo {"
+          },
+          {
+            "id": "main-open",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "first",
+            "text": "        Random first = new Random(2026L);"
+          },
+          {
+            "id": "second",
+            "text": "        Random second = new Random(2026L);"
+          },
+          {
+            "id": "print-first",
+            "text": "        System.out.println(first.nextInt(100));"
+          },
+          {
+            "id": "print-second",
+            "text": "        System.out.println(second.nextInt(100));"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class-open",
+          "main-open",
+          "first",
+          "second",
+          "print-first",
+          "print-second",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "import java.util.Random;",
+          "",
+          "public class SeedDemo {",
+          "    public static void main(String[] args) {",
+          "        Random first = new Random(2026L);",
+          "        Random second = new Random(2026L);",
+          "        System.out.println(first.nextInt(100));",
+          "        System.out.println(second.nextInt(100));",
+          "    }",
+          "}"
+        ],
+        "hint": "`import` 在最前，`public class` 包住 `main`；先创建两个同种子的 `Random`，再分别调用 `nextInt(100)`，最后按反方向闭合花括号。",
+        "insight": "`import java.util.Random;` 必须在类外最上方；类里是 `main`，`main` 里先构造两个种子为 `2026L` 的对象，再依次打印各自的 `nextInt(100)`。同种子、同调用序列得到同一个数。",
+        "explanation": "排序为：import → 类声明 → main → 创建 first → 创建 second → 打印 first 的结果 → 打印 second 的结果 → 关闭 main → 关闭类。两个 `Random` 的种子都是 2026L，且都只调用了一次 `nextInt(100)`，因此输出同一个数。"
+      },
+      {
+        "id": "l18-why",
+        "type": "short-answer",
+        "title": "解释为什么：包装类比较与拆箱",
+        "xp": 15,
+        "prompt": "同学用 `Integer` 保存价格：`Integer price = 128; Integer limit = 128;`，用 `price == limit` 判断是否相等；又在 `price` 为 `null` 时直接写 `price + 1`。请用几句话解释：为什么 `==` 不可靠、应该怎样比较包装类，以及 `null` 参与运算会发生什么。",
+        "placeholder": "试着写成完整的“因为……所以……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 `Integer` 的 `==` 比较的是引用（是否同一个对象），不是数值",
+            "hint": "`==` 两边都是对象时，比较的是什么？"
+          },
+          {
+            "id": "r2",
+            "label": "说明自动装箱缓存只覆盖常用的小整数范围（如 -128 到 127），超出范围可能不会复用对象；比较内容应使用 `equals` 或转成基本类型",
+            "hint": "128 和 127 有什么不同？"
+          },
+          {
+            "id": "r3",
+            "label": "说明 `null` 的包装类参与 `+`、比较或赋值给基本类型时会自动拆箱并抛 `NullPointerException`，应先判空或改用基本类型",
+            "hint": "对 `null` 调用 `intValue()` 会怎样？"
+          }
+        ],
+        "referenceAnswer": "因为 `Integer` 的 `==` 比较的是两个引用是否指向同一个对象；自动装箱只保证常用小整数范围（Integer 默认 -128 到 127）内可能复用对象，超出范围时两个内容相同的 `Integer` 可能是不同对象，所以比较数值应使用 `equals` 或先转成基本类型。`Integer` 为 `null` 时，参与 `price + 1` 等运算会触发自动拆箱并抛出 `NullPointerException`，运算前应先判空，或从一开始就使用基本类型 `int`。",
+        "answer": "`==` 比引用，缓存范围之外可能不是同一个对象；比较数值用 `equals` 或先转成基本类型。`null` 的包装类一参与拆箱就抛 `NullPointerException`，应先判空或用 `int`。",
+        "hint": "从“== 比什么”“缓存多大范围”“null 拆箱时调用哪个方法”三个角度回答。",
+        "insight": "`Integer price = 128` 会自动调用 `Integer.valueOf(128)`；默认缓存只覆盖 -128 到 127，所以两个 128 通常是不同对象，`==` 为 false，而 `equals` 为 true。`price + 1` 会把 `price` 拆成 `int`，等价于 `price.intValue()`；`price` 为 `null` 时调用实例方法即抛 `NullPointerException`。",
+        "explanation": "自动装箱把 `int` 变成 `Integer`，而 `Integer` 的 `==` 比较引用身份。`Integer.valueOf` 缓存 -128 到 127 的常用值，所以这个范围内两次装箱可能指向同一个对象；128 超出默认范围，`==` 通常为 false，但 `equals` 仍是 true。因此比较内容用 `equals`，或先拆成基本类型。另一方面，`price + 1` 要求先拆箱：`null` 会触发 `NullPointerException`；与 `100` 这样的基本类型比较也会拆箱，同样有风险。先判空或改用 `int` 最稳。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次，AI 交来一段“优惠码播报”，还信心满满地保证安全、可靠。请把审查员模式打开：先看每个比较的对象，再看每个 API 的职责。",
+    "exercise": {
+      "id": "l18-ai",
+      "type": "multi-choice",
+      "title": "审查 AI：优惠码、预算与时间格式",
+      "xp": 20,
+      "aiClaim": "这段代码用 Java 8 标准 API 写的：预算比较可靠、时间格式没问题，优惠码用 Random 生成也足够安全，可以直接上线。",
+      "filename": "CouponAudit.java",
+      "prompt": "AI 说这段代码“比较可靠、优惠码安全、格式也没问题”。下面哪些审查结论成立？选出所有成立的说法。",
+      "code": [
+        "import java.time.LocalDateTime;",
+        "import java.time.format.DateTimeFormatter;",
+        "import java.util.Random;",
+        "",
+        "public class CouponAudit {",
+        "    public static void main(String[] args) {",
+        "        Integer budget = 128;",
+        "        Integer limit = 128;",
+        "        if (budget == limit) {",
+        "            System.out.println(\"预算一致\");",
+        "        }",
+        "",
+        "        LocalDateTime now = LocalDateTime.now();",
+        "        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\");",
+        "        System.out.println(now.format(formatter));",
+        "",
+        "        Random random = new Random();",
+        "        int coupon = random.nextInt(9000) + 1000;",
+        "        System.out.println(\"优惠码：\" + coupon);",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`budget == limit` 比较的是两个 `Integer` 的引用；128 超出默认缓存范围，`==` 通常为 false，应改用 `equals` 或基本类型 `int`。"
+        },
+        {
+          "id": "B",
+          "label": "`Random` 是伪随机、序列可预测；`nextInt(9000) + 1000` 虽然得到 1000–9999，但不适合生成安全敏感的优惠码，应改用 `SecureRandom`。"
+        },
+        {
+          "id": "C",
+          "label": "`DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\")` 中的 `HH` 是 12 小时制，午夜会显示成 12，应改成 `hh`。"
+        },
+        {
+          "id": "D",
+          "label": "`LocalDateTime.now()` 返回可变对象，调用 `format` 会把它的时区改成 UTC，导致时间显示不对。"
+        },
+        {
+          "id": "E",
+          "label": "`DateTimeFormatter.ofPattern` 只能格式化 `LocalDate`；对 `LocalDateTime` 调用 `format` 会抛 `UnsupportedTemporalTypeException`。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。`Integer ==` 比引用；`Random` 不是安全随机。",
+      "hint": "别被“标准 API”带偏：先看 `Integer` 的 `==` 比较什么，再看 `Random` 的定位，最后检查 `HH`、`LocalDateTime` 和 `DateTimeFormatter` 的说法对不对。",
+      "insight": "`budget` 和 `limit` 都是 `Integer`，`==` 比引用；128 超出默认缓存，通常为 false，不可当作数值相等判断。`Random` 是伪随机、可复现，不适合生成安全敏感的优惠码；应改用 `SecureRandom`。`HH` 是 24 小时制（0–23），不是 12 小时制；`LocalDateTime` 不可变且不带时区；`DateTimeFormatter` 可以格式化 `LocalDateTime`，也能格式化 `LocalDate`、`LocalTime`，不只限于 `LocalDate`。",
+      "explanation": "A 成立：`Integer budget = 128` 与 `Integer limit = 128` 超出默认缓存，`budget == limit` 在默认 JVM 下为 false（至少不要依赖它为 true），这行也可能不打印“预算一致”；应改用 `budget.equals(limit)` 或 `int`。B 成立：`nextInt(9000) + 1000` 的范围确实是 1000–9999，但 `Random` 的序列可预测，不适合优惠码等安全敏感值，应使用 `java.security.SecureRandom`。C 错在 `HH` 恰是 24 小时制；D 错在 `LocalDateTime` 不可变、不带时区；E 错在 `DateTimeFormatter` 可以格式化 `LocalDateTime`。另外，`DateTimeFormatter` 是线程安全的，可放心复用。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把会员系统送到上线前",
+    "intro": "三道门分别检查枚举签名、日期运算与包装类 / 时间 / Random 的综合判断。全过，本关通关。",
+    "steps": [
+      {
+        "id": "l18-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：按名称取出枚举",
+        "xp": 15,
+        "prompt": "`enum Grade { NORMAL, VIP, GOLD }` 已经定义好。想根据字符串 `\"VIP\"` 取出对应常量，并输出它在定义中的序号（从 0 开始），哪一行能在 Java 8 下编译并输出 `1`？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`System.out.println(Grade.valueOf(\"VIP\").ordinal());`"
+          },
+          {
+            "id": "B",
+            "label": "`System.out.println(Grade.valueOf(1).ordinal());`"
+          },
+          {
+            "id": "C",
+            "label": "`System.out.println(Grade.values(\"VIP\").ordinal());`"
+          },
+          {
+            "id": "D",
+            "label": "`System.out.println(Grade.VIP.ordinal);`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`Grade.valueOf(\"VIP\").ordinal()`。",
+        "hint": "`valueOf` 接收一个 `String` 参数并返回枚举常量；`values()` 没有参数；`ordinal()` 是方法不是字段。",
+        "insight": "`Grade.valueOf(\"VIP\")` 按名称返回 `Grade.VIP`，它的 `ordinal()` 是 1。B 的参数类型不对；C 的 `values()` 不接受参数；D 少了调用括号，访问的是不存在的字段。",
+        "explanation": "A 正确：`valueOf(String name)` 是编译器为枚举生成的静态方法，按名称精确匹配；`VIP` 是第二个常量，`ordinal()` 为 1。B 中 `valueOf(1)` 没有匹配的重载；C 的 `values()` 无参，返回 `Grade[]`；D 中 `ordinal` 是方法，必须写 `ordinal()`。"
+      },
+      {
+        "id": "l18-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把日期程序排成能输出 2026-02-28 的形状",
+        "xp": 15,
+        "prompt": "下面 8 行代码被打乱了。请按正确顺序点击，使 `DateRoute.java` 在 Java 8 下编译运行并输出 `2026-02-28`。",
+        "lines": [
+          {
+            "id": "import",
+            "text": "import java.time.LocalDate;"
+          },
+          {
+            "id": "class-open",
+            "text": "public class DateRoute {"
+          },
+          {
+            "id": "main-open",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "start",
+            "text": "        LocalDate start = LocalDate.of(2026, 1, 31);"
+          },
+          {
+            "id": "end",
+            "text": "        LocalDate end = start.plusMonths(1);"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(end);"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "import",
+          "class-open",
+          "main-open",
+          "start",
+          "end",
+          "print",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "import java.time.LocalDate;",
+          "",
+          "public class DateRoute {",
+          "    public static void main(String[] args) {",
+          "        LocalDate start = LocalDate.of(2026, 1, 31);",
+          "        LocalDate end = start.plusMonths(1);",
+          "        System.out.println(end);",
+          "    }",
+          "}"
+        ],
+        "hint": "`import` 在最前；先声明 `start`，再用 `plusMonths(1)` 得到 `end`，最后打印 `end`；注意 2026 年不是闰年。",
+        "insight": "`LocalDate.of(2026, 1, 31)` 表示 2026-01-31；`plusMonths(1)` 遇到 2 月没有 31 日，会取当月最后一天，得到 2026-02-28（2026 不是闰年，2 月只有 28 天）。",
+        "explanation": "顺序是 import → 类 → main → `start` → `end` → 打印 → 关闭 main → 关闭类。`plusMonths(1)` 返回新对象，不会修改 `start`；1 月 31 日加一个月会把日期调整到 2 月最后一天 2026-02-28。"
+      },
+      {
+        "id": "l18-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法站得住？",
+        "xp": 10,
+        "prompt": "关于枚举、包装类、java.time 和 Random，下面哪些说法正确？选出所有正确项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`Integer a = 127, b = 127;` 时 `a == b` 为 `true`；但比较两个 `Integer` 的数值仍推荐 `equals` 或先转成基本类型。"
+          },
+          {
+            "id": "B",
+            "label": "`Integer price = null; int total = price + 1;` 会在自动拆箱时抛出 `NullPointerException`。"
+          },
+          {
+            "id": "C",
+            "label": "`LocalDateTime` 不可变且线程安全；调用 `plusDays(1)` 返回新对象，原对象不变。"
+          },
+          {
+            "id": "D",
+            "label": "`new Random(42L)` 两次创建的实例，只要调用相同的方法序列就会得到相同结果，所以 `Random` 是密码学安全随机数生成器。"
+          },
+          {
+            "id": "E",
+            "label": "`LocalDate.of(2026, 2, 30)` 会自动调整成 2026-02-28，不会抛异常。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C"
+        ],
+        "answer": "A、B、C。",
+        "hint": "逐项过：`==` 比较的到底是什么？`null` 拆箱会发生什么？`LocalDateTime` 改一个值会不会影响原对象？`Random` 可复现和“安全”是一回事吗？`LocalDate.of` 遇到非法日期会调整还是报错？",
+        "insight": "A 对：127 在缓存内，`==` 为 true，但数值比较仍推荐 `equals` / 基本类型。B 对：`price + 1` 触发拆箱，`null` 会抛 NPE。C 对：`LocalDateTime` 不可变，`plusDays` 返回新对象。D 错：同种子可复现恰恰说明它不是安全随机。E 错：`LocalDate.of(2026, 2, 30)` 会抛 `DateTimeException`（Invalid date 'FEBRUARY 30'），不会自动调整。",
+        "explanation": "正确选项是 A、B、C。D 前半句（同种子同序列结果相同）是对的，但结论“所以是安全随机”是错的——可复现的伪随机不适合用于安全令牌，敏感场景用 `SecureRandom`。E 错：`LocalDate.of` 会校验日期合法性，2 月 30 日直接抛 `DateTimeException`；会把 1 月 31 日加一个月后调整到 2 月 28 日的是 `plusMonths`。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 实用类",
+    "intro": "如果你已经掌握枚举、包装类、java.time 与 Random，可以用 3 道题测试自己。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 18 关学习。",
+    "exercises": [
+      {
+        "id": "l18-place-1",
+        "type": "single-choice",
+        "title": "枚举的签名",
+        "xp": 0,
+        "prompt": "关于枚举 `enum Grade { NORMAL, VIP, GOLD }`，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`Grade.valueOf(\"VIP\")` 返回 `Grade.VIP`，`Grade.values()` 返回按声明顺序排列的三个常量的数组。"
+          },
+          {
+            "id": "B",
+            "label": "`Grade.valueOf(\"vip\")` 也能返回 `Grade.VIP`，枚举名称匹配不区分大小写。"
+          },
+          {
+            "id": "C",
+            "label": "`values()` 是 `java.lang.Enum` 中定义的方法，所有枚举都自动继承。"
+          },
+          {
+            "id": "D",
+            "label": "`Grade.VIP.ordinal()` 返回 2，因为 `VIP` 是第二个常量。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "`valueOf` 接收一个 `String`；`values()` 是编译器生成的；`ordinal()` 从 0 开始计数。",
+        "insight": "`Grade.valueOf(\"VIP\")` 返回 `Grade.VIP`，`values()` 按声明顺序返回三个常量。名称匹配区分大小写，`\"vip\"` 会抛 `IllegalArgumentException`；`values()` 由编译器生成，不是 `Enum` 的方法；`VIP` 的序号是 1。",
+        "explanation": "A 正确。B 错：枚举名称精确匹配且区分大小写，`\"vip\"` 找不到，抛 `IllegalArgumentException`。C 错：`values()` 是编译器为每个枚举生成的静态方法，`Enum` 本身没有无参 `values()`。D 错：`ordinal()` 从 0 开始，`VIP` 是 1。"
+      },
+      {
+        "id": "l18-place-2",
+        "type": "single-choice",
+        "title": "缓存与 equals",
+        "xp": 0,
+        "prompt": "默认 JVM 参数下，下面程序运行后输出什么？",
+        "filename": "CacheQuiz.java",
+        "code": [
+          "public class CacheQuiz {",
+          "    public static void main(String[] args) {",
+          "        Integer a = 127, b = 127;",
+          "        Integer c = 128, d = 128;",
+          "        System.out.println((a == b) + \",\" + c.equals(d));",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`true,true`"
+          },
+          {
+            "id": "B",
+            "label": "`true,false`"
+          },
+          {
+            "id": "C",
+            "label": "`false,true`"
+          },
+          {
+            "id": "D",
+            "label": "`false,false`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`true,true`。",
+        "hint": "127 在默认缓存范围内，128 超出；`equals` 比较内容。",
+        "insight": "`a == b`：127 两次自动装箱命中 `Integer` 缓存，得到 `true`。`c.equals(d)`：两个 128 即使不是同一个对象，内容相同，`equals` 也返回 `true`。注意 `c == d` 在默认参数下是 `false`，但程序没有打印它。",
+        "explanation": "输出 `true,true`，选 A。`a == b` 为 true，因为 127 位于默认缓存 -128 到 127 内；`c.equals(d)` 为 true，因为 `Integer.equals` 比较数值。若把表达式换成 `c == d`，默认 JVM 下通常是 false，这也是比较包装类应使用 `equals` 的原因。"
+      },
+      {
+        "id": "l18-place-3",
+        "type": "single-choice",
+        "title": "时间与随机",
+        "xp": 0,
+        "prompt": "关于 java.time 与 Random，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`LocalDate.of(2026, 1, 31).plusMonths(1)` 得到 `2026-02-28`。"
+          },
+          {
+            "id": "B",
+            "label": "`new Random(42L)` 与 `new Random(42L)` 生成的前几个数一定不同，因为对象不同。"
+          },
+          {
+            "id": "C",
+            "label": "`DateTimeFormatter` 是线程不安全的，多线程下每次都必须重新 new 一个。"
+          },
+          {
+            "id": "D",
+            "label": "`LocalDateTime` 包含时区信息；`LocalDate.now()` 返回的是带时区的日期。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "1 月 31 日加一个月，2 月没有 31 日会怎样？同种子的 `Random` 呢？`DateTimeFormatter` 与 `LocalDateTime` 的可变性和时区呢？",
+        "insight": "`plusMonths(1)` 会把日期调整到目标月份的最后一天，2026 年 2 月只有 28 天，所以得到 2026-02-28。同种子的 `Random` 调用相同方法序列会得到相同结果。`DateTimeFormatter` 不可变、线程安全。`LocalDate` / `LocalDateTime` 都不带时区。",
+        "explanation": "A 正确：1 月 31 日加一个月，因为 2 月没有 31 日，`LocalDate.plusMonths` 取当月最后一天 2026-02-28。B 错：同种子的两个 `Random` 调用相同方法序列，结果相同。C 错：`DateTimeFormatter` 是不可变且线程安全的，可以复用。D 错：`LocalDate`、`LocalDateTime` 都不包含时区，需要时区请用 `ZonedDateTime` 或 `OffsetDateTime`。"
+      }
+    ]
+  }
+}

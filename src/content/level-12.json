@@ -1,0 +1,1489 @@
+{
+  "schemaVersion": 1,
+  "id": 12,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第一章",
+  "title": "对象和封装",
+  "headline": "给对象装上一扇有门禁的门。",
+  "intro": "把字段藏起来只是开始。真正的封装，是让对象自己守住规则；构造方法、this、重载与 static，都是这扇门的零件。",
+  "minutes": 40,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "violet",
+  "objectives": [
+    {
+      "icon": "shield",
+      "title": "说清封装的价值",
+      "text": "private 加有规则的方法，守住对象的不变量"
+    },
+    {
+      "icon": "puzzle",
+      "title": "写对构造方法",
+      "text": "初始化、重载、this(...) 链与默认构造方法的规则"
+    },
+    {
+      "icon": "braces",
+      "title": "分清 static 与实例",
+      "text": "类成员、实例成员、静态初始化与访问权限"
+    },
+    {
+      "icon": "bot",
+      "title": "审查 AI 的封装代码",
+      "text": "抓出“看起来封装了，其实门没关”的问题"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说“字段公开最省事”，你敢把库存交给它吗？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要做一个库存小工具。AI 交来的 `FruitShop` 很自信：“字段直接公开，读写最方便；能编译能运行，封装就是多写几行代码。”"
+      },
+      {
+        "type": "code",
+        "filename": "FruitShop.java",
+        "language": "java",
+        "code": [
+          "public class FruitShop {",
+          "    public static void main(String[] args) {",
+          "        FruitStock stock = new FruitStock(\"红富士\", 10);",
+          "        stock.stock = -50;",
+          "        System.out.println(stock.name + \" 库存：\" + stock.stock);",
+          "    }",
+          "}",
+          "",
+          "class FruitStock {",
+          "    public String name;",
+          "    public int stock;",
+          "",
+          "    public FruitStock(String name, int stock) {",
+          "        this.name = name;",
+          "        this.stock = stock;",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "你运行了一下，控制台打印 **红富士 库存：-50**。没有人报错，库存却被改成了负数。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "能改，不等于该改",
+        "text": "字段公开后，任何拿到对象的代码都能随意改值，类里没有地方能拦住非法数据。封装的第一个价值，就是让对象自己守住规则。"
+      },
+      {
+        "type": "quote",
+        "text": "把数据藏起来只是开始；让对象对自己的状态负责，才叫封装。",
+        "source": "—— 本关想让你带走的一句话"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关，我们给 `FruitStock` 装上一扇真正的门："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的“省事”方案"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "封装、构造、this、static"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "会员卡类的门真的关上了吗"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "守好库存与积分"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "版本",
+        "text": "本关代码按 **Java 8** 验证：构造方法、重载、`this(...)`、静态代码块、四种访问权限都是 Java 8 的常规能力。`record`、`sealed`、模式匹配等新语法不出现；`final` 的引用语义在本关只讲到“引用不可再指向别处”。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么现在才讲封装？",
+        "badge": "补充",
+        "text": "第 8～10 关你已经会创建对象、调用方法和处理对象数组。现在补上“谁能访问、何时初始化、成员属于谁”这三件事，后面的继承、多态和安全代码审查才有根。"
+      },
+      {
+        "type": "paragraph",
+        "text": "准备好了吗？先把那把“谁都能改”的钥匙收回来。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "封装、构造方法与 static：对象的三道门禁",
+    "subtitle": "字段藏起来，入口管起来，归属分清楚。读短段、跑代码、记规则。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 从 OOA 到 OOP：先想清楚，再写类",
+        "anchor": "oop"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记开头列了三个缩写：**OOA**（面向对象分析）、**OOD**（面向对象设计）、**OOP**（面向对象编程）。可以这样理解：分析阶段先看业务里有哪些角色、数据和职责；设计阶段决定要建哪些类、每个类暴露什么方法、类之间如何协作；编程阶段才把它们写成 Java 代码。"
+      },
+      {
+        "type": "paragraph",
+        "text": "类是对一类对象共同属性和行为的描述，是创建对象的模板；对象是类的一个实例。封装贯穿这三个阶段：设计时想清楚“什么该公开、什么该隐藏、状态由谁维护”，编码时用访问修饰符和方法把这份设计落实。**补充**：原笔记只列了缩写，这里补上一句完整的解释。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 封装：private 守门，方法放行",
+        "anchor": "encapsulation"
+      },
+      {
+        "type": "paragraph",
+        "text": "封装的直白定义：**隐藏对象的属性和实现细节，只对外提供必要的访问方式**。做法通常分两步——把字段声明为 `private`，让外部代码不可直接读写；再提供有规则的方法（getter、setter 或业务方法）作为入口。这样，非法赋值可以在入口被挡住，内部实现以后想改，也不会连累调用方。"
+      },
+      {
+        "type": "code",
+        "filename": "EncapsulatedApple.java",
+        "language": "java",
+        "code": [
+          "public class EncapsulatedApple {",
+          "    private String name;",
+          "    private int stock;",
+          "    private double price;",
+          "",
+          "    public EncapsulatedApple(String name, int stock, double price) {",
+          "        this.name = name;",
+          "        this.stock = stock > 0 ? stock : 0;",
+          "        this.price = price > 0 ? price : 0.0;",
+          "    }",
+          "",
+          "    public String getName() {",
+          "        return name;",
+          "    }",
+          "",
+          "    public int getStock() {",
+          "        return stock;",
+          "    }",
+          "",
+          "    public double getPrice() {",
+          "        return price;",
+          "    }",
+          "",
+          "    public boolean setPrice(double price) {",
+          "        if (price <= 0) {",
+          "            return false;",
+          "        }",
+          "        this.price = price;",
+          "        return true;",
+          "    }",
+          "",
+          "    public void addStock(int amount) {",
+          "        if (amount > 0) {",
+          "            stock += amount;",
+          "        }",
+          "    }",
+          "",
+          "    public boolean sell(int amount) {",
+          "        if (amount <= 0 || amount > stock) {",
+          "            return false;",
+          "        }",
+          "        stock -= amount;",
+          "        return true;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        EncapsulatedApple apple = new EncapsulatedApple(\"红富士\", 10, 7.0);",
+          "        System.out.println(apple.sell(3));",
+          "        System.out.println(apple.sell(20));",
+          "        System.out.println(apple.setPrice(-1));",
+          "        System.out.println(apple.setPrice(8.0));",
+          "        System.out.println(apple.getStock());",
+          "        System.out.println(apple.getPrice());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "在这个类里，`stock` 和 `price` 不可从外部直接改：`sell` 检查数量是否合法，`setPrice` 不接受非正价格，`addStock` 只接受正数。注意我们并没有给 `name` 配 setter——名字创建后不该随便变，这同样是封装的一部分：**只暴露真正需要的入口**。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "封装不是“给每个字段生成 getter/setter”",
+        "text": "机械地生成一堆 getter/setter，等于把字段换成方法名继续公开。判断标准是：外部真的需要读吗？真的需要改吗？改的时候要满足什么规则？能通过业务方法（`sell`、`addStock`）表达的，就不必单独开 setter。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "场景",
+          "public 字段",
+          "private + 有规则的方法"
+        ],
+        "rows": [
+          [
+            "外部赋值 -50",
+            "直接写进去，类难以拦截",
+            "sell / addStock 检查后不接受或忽略"
+          ],
+          [
+            "以后想把库存改成 long 或拆分仓库",
+            "所有直接访问字段的代码都要改",
+            "只改类内部，调用方不受影响"
+          ],
+          [
+            "外部想改名字",
+            "随时能改",
+            "没有 setter，只能读"
+          ],
+          [
+            "职责归属",
+            "数据和行为分散在使用者手里",
+            "对象自己维护状态，方法守住规则"
+          ]
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "3. 构造方法：对象出生时的那一次初始化",
+        "anchor": "constructor"
+      },
+      {
+        "type": "paragraph",
+        "text": "构造方法（constructor）在 `new` 创建对象时调用，负责把对象初始化到可用状态。写法上有三条硬规则：**方法名与类名完全相同；省略返回类型（连 `void` 也省略）；不可用 `对象.方法()` 的方式手动调用**。它可以在方法体里写不带值的 `return;` 提前结束，但不可 `return 值;`。"
+      },
+      {
+        "type": "paragraph",
+        "text": "如果类里**一个构造方法都没写**，编译器会送一个无参的默认构造方法，访问权限与类相同。一旦你写了任意一个构造方法（哪怕是有参的），这个默认构造方法就不再自动生成；如果还需要无参版本，得自己写出来。构造方法也可以重载。"
+      },
+      {
+        "type": "code",
+        "filename": "AppleOrder.java",
+        "language": "java",
+        "code": [
+          "public class AppleOrder {",
+          "    private String name;",
+          "    private int count;",
+          "",
+          "    public AppleOrder() {",
+          "        this(\"红富士\", 1);",
+          "    }",
+          "",
+          "    public AppleOrder(String name) {",
+          "        this(name, 1);",
+          "    }",
+          "",
+          "    public AppleOrder(String name, int count) {",
+          "        this.name = name;",
+          "        this.count = count;",
+          "    }",
+          "",
+          "    public AppleOrder add(int n) {",
+          "        this.count += n;",
+          "        return this;",
+          "    }",
+          "",
+          "    public void show() {",
+          "        System.out.println(this.name + \" x \" + this.count);",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        new AppleOrder().add(2).show();",
+          "        new AppleOrder(\"嘎啦\").show();",
+          "        new AppleOrder(\"青苹果\", 3).show();",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这里有一个构造方法链：无参版本调用 `this(\"红富士\", 1)`，单参版本调用 `this(name, 1)`，最后都落到三参版本完成赋值。`AppleOrder(String name)` 和 `AppleOrder(String name, int count)` 的方法名相同、参数列表不同，这就是**构造方法重载**。"
+      },
+      {
+        "type": "anatomy",
+        "title": "拆开一个构造方法",
+        "items": [
+          {
+            "token": "public AppleOrder(String name, int count)",
+            "label": "访问权限 + 类名 + 参数",
+            "desc": "没有返回类型；这里的 AppleOrder 不是返回值，而是构造方法名。"
+          },
+          {
+            "token": "this.name = name;",
+            "label": "区分字段与参数",
+            "desc": "左边是当前对象的字段，右边是传进来的参数；同名时必须用 this.。"
+          },
+          {
+            "token": "this(name, 1);",
+            "label": "调用本类另一个构造方法",
+            "desc": "必须是构造方法体的第一条语句；最终仍要落到父类构造方法。"
+          },
+          {
+            "token": "return;",
+            "label": "可以提前结束",
+            "desc": "构造方法可以写不带值的 return;，不可写 return 值;。"
+          },
+          {
+            "token": "new AppleOrder(\"嘎啦\")",
+            "label": "外部创建对象",
+            "desc": "构造方法在 new 时自动调用，不可写 apple.AppleOrder(...) 手动调用。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "三个最常见的构造方法误会",
+        "text": "① 写成 `public void AppleOrder()`：这变成了普通方法，类会得到默认无参构造方法，`new AppleOrder(args)` 可能直接编译失败。② 以为“没写构造方法”和“写了有参构造方法”时都自动有无参构造：后者不会。③ 以为构造方法能 `return 值`：构造方法没有返回值，只能写 `return;`。"
+      },
+      {
+        "type": "heading",
+        "text": "4. this：当前对象的引用",
+        "anchor": "this"
+      },
+      {
+        "type": "paragraph",
+        "text": "`this` 指向“当前正在执行的那个对象”。它最常见的三种用法是：一、区分同名的字段与参数（`this.name = name;`）；二、在构造方法里调用本类的另一个构造方法（`this(...)`）；三、返回当前对象以支持链式调用（`return this;`）。"
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "`this.字段` / `this.方法()`：明确访问当前对象的成员，尤其是参数与字段同名时。",
+          "`this(...)`：在构造方法第一条语句调用本类的其他构造方法，不可与 `super(...)` 同时出现在同一个构造方法里。",
+          "`return this;`：返回当前对象，让 `add(2).show()` 这样的链式调用成立。"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "this 和 super 的首句规则，只针对构造方法调用",
+        "text": "“必须是第一条语句”只约束 `this(...)` 和 `super(...)`。像 `this.name = name;`、`super.show();` 这类成员访问，可以出现在方法体的任何位置。另外，`this` 不可出现在 `static` 方法里——静态方法属于类，执行时不一定有对象。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "返回 this 的代价",
+        "badge": "补充",
+        "text": "`add` 返回 `this` 可以让代码更紧凑，但链式调用的每一步都在改同一个对象。链太长、执行顺序一乱，就可能出现难查的状态错误；初学阶段先保证每一步看得懂。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 方法重载：同名，不同签名",
+        "anchor": "overload"
+      },
+      {
+        "type": "paragraph",
+        "text": "**重载（overload）** 指在同一个类（或继承关系中可见的方法）里，多个方法**方法名相同、参数列表不同**：参数的个数、类型或顺序至少有一项不同。返回类型、访问修饰符、抛出的异常、参数名都**不参与**重载判定；只改返回类型会导致编译错误。"
+      },
+      {
+        "type": "code",
+        "filename": "OverloadDemo.java",
+        "language": "java",
+        "code": [
+          "public class OverloadDemo {",
+          "    int sum(int a, int b) {",
+          "        return a + b;",
+          "    }",
+          "",
+          "    double sum(double a, double b) {",
+          "        return a + b;",
+          "    }",
+          "",
+          "    String sum(String a, String b) {",
+          "        return a + b;",
+          "    }",
+          "",
+          "    int sum(int a, int b, int c) {",
+          "        return a + b + c;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        OverloadDemo demo = new OverloadDemo();",
+          "        System.out.println(demo.sum(1, 2));",
+          "        System.out.println(demo.sum(1.5, 2.5));",
+          "        System.out.println(demo.sum(\"果香\", \"小铺\"));",
+          "        System.out.println(demo.sum(1, 2, 3));",
+          "        System.out.println(demo.sum(1, 2.0));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "最后一行 `demo.sum(1, 2.0)` 会把 `1` 自动拓宽成 `double`，匹配 `sum(double, double)`，得到 `3.0`。编译器在调用点就根据参数的静态类型选好了方法，这叫**编译期选择**；回到第 14 关学多态时，你会看到它和重写的“运行期选择”正好相反。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "项目",
+          "是否参与重载判定",
+          "说明"
+        ],
+        "rows": [
+          [
+            "方法名",
+            "必须相同",
+            "名字不同就是两个普通方法"
+          ],
+          [
+            "参数个数",
+            "参与",
+            "sum(int, int) 与 sum(int, int, int) 可重载"
+          ],
+          [
+            "参数类型",
+            "参与",
+            "sum(int, int) 与 sum(double, double) 可重载"
+          ],
+          [
+            "参数顺序",
+            "参与（类型不同时）",
+            "f(int, String) 与 f(String, int) 可重载，但可读性差"
+          ],
+          [
+            "返回类型",
+            "不参与",
+            "只有返回类型不同 → 编译错误"
+          ],
+          [
+            "访问修饰符 / 异常声明 / 参数名",
+            "不参与",
+            "改了这些不算新重载"
+          ],
+          [
+            "继承来的方法",
+            "可参与",
+            "子类可重载父类方法；继承关系第 13 关展开"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "重载不是“任意同名”",
+        "text": "调用 `sum(1, 2)` 时，编译器必须能唯一选出最匹配的方法；如果两个方法同样匹配，就会报歧义。**补充**：自动类型提升、装箱/拆箱和可变参数都参与重载解析，规则比较复杂；本关只要求先掌握“同名 + 参数列表不同”。"
+      },
+      {
+        "type": "heading",
+        "text": "6. static：属于类，而不是某个对象",
+        "anchor": "static"
+      },
+      {
+        "type": "paragraph",
+        "text": "用 `static` 修饰的字段和方法属于**类本身**：所有对象共享同一份静态字段，静态方法通过 `类名.方法名()` 调用，不需要先 `new` 对象。实例成员则属于某个具体对象。静态方法里没有 `this`，所以**不可直接访问实例字段和实例方法**；实例方法里可以直接访问静态成员。"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记的对比表把 `static` 和“非 private”绑在一起，这是两个维度：静态成员可以是 `private`，实例成员也可以是 `public`。正确的分法只看“属于类还是属于对象”。"
+      },
+      {
+        "type": "code",
+        "filename": "StaticInitDemo.java",
+        "language": "java",
+        "code": [
+          "public class StaticInitDemo {",
+          "    private static int count;",
+          "",
+          "    static {",
+          "        count = 10;",
+          "        System.out.println(\"静态块执行一次\");",
+          "    }",
+          "",
+          "    public StaticInitDemo() {",
+          "        System.out.println(\"创建对象：\" + (++count));",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        System.out.println(\"main 开始\");",
+          "        new StaticInitDemo();",
+          "        new StaticInitDemo();",
+          "        System.out.println(\"count = \" + count);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "静态代码块在**类初始化**时执行：JVM 在第一次主动使用这个类时（这里是启动 `main` 之前）初始化它，并且每个类加载器最多执行一次，不是在“JVM 启动时”对所有类都执行。静态字段的初始化语句和静态代码块按**源码中的先后顺序**执行，并且都先于实例初始化。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比项",
+          "静态成员（static）",
+          "实例成员（非 static）"
+        ],
+        "rows": [
+          [
+            "归属",
+            "类本身，所有对象共享",
+            "某个具体对象，每个对象各一份"
+          ],
+          [
+            "访问方式",
+            "类名.成员（推荐）；同类内部可直接写名字",
+            "对象.成员"
+          ],
+          [
+            "能否用对象访问",
+            "可以编译，但不推荐，IDE 会警告",
+            "必须通过对象"
+          ],
+          [
+            "能否访问 this",
+            "不可，静态方法里没有 this",
+            "可以"
+          ],
+          [
+            "访问范围",
+            "静态方法不可直接访问实例成员",
+            "实例方法可以直接访问静态成员"
+          ],
+          [
+            "可以是 private 吗",
+            "可以",
+            "可以"
+          ],
+          [
+            "初始化时机",
+            "类初始化时；静态字段与静态块按源码顺序执行一次",
+            "每次 new 时；字段初始化与实例块按源码顺序执行，再执行构造方法体"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "**补充**：静态方法不参与重写，子类写同名静态方法只是隐藏（第 13 关详讲）；`static` 方法与实例方法同名同参也难以互相重写。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "通过对象调用静态方法，别养成习惯",
+        "text": "如果 `sum` 是静态方法，Java 允许写 `demo.sum(...)`，但读代码的人会误以为它依赖对象。统一用 `OverloadDemo.sum(...)` 这样的“类名.静态方法”写法；本关的 `main` 本身也是静态方法。"
+      },
+      {
+        "type": "heading",
+        "text": "7. static final、blank final 与 final 引用",
+        "anchor": "final"
+      },
+      {
+        "type": "paragraph",
+        "text": "用 `static final` 可以声明常量：它属于类、只能赋值一次，命名习惯用全大写加下划线。原笔记说“声明常量时一定要赋初值”，这话对**编译期常量**成立，但对 `final` 字段并不绝对：`static final` 字段可以先声明、在静态代码块里赋值一次（blank final）；`final` 实例字段可以在构造方法或实例初始化块里赋值一次；局部 `final` 变量也可以先声明后赋值一次。"
+      },
+      {
+        "type": "code",
+        "filename": "ConstantsDemo.java",
+        "language": "java",
+        "code": [
+          "public class ConstantsDemo {",
+          "    public static final String GROW = \"生长期\";",
+          "    static final String MATURE;",
+          "    final String name;",
+          "",
+          "    static {",
+          "        MATURE = \"采摘期\";",
+          "    }",
+          "",
+          "    ConstantsDemo(String name) {",
+          "        this.name = name;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        System.out.println(GROW);",
+          "        System.out.println(MATURE);",
+          "        ConstantsDemo apple = new ConstantsDemo(\"红富士\");",
+          "        System.out.println(apple.name);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`GROW` 声明时就赋值；`MATURE` 在静态代码块里赋值；`name` 在每个对象的构造方法里赋值。三者都只赋值一次。注意：`final` 约束的是**变量不可再指向别的对象**，不是说对象内部永远不可变。"
+      },
+      {
+        "type": "code",
+        "filename": "FinalRefDemo.java",
+        "language": "java",
+        "code": [
+          "public class FinalRefDemo {",
+          "    private static final StringBuilder LABEL = new StringBuilder(\"果香\");",
+          "",
+          "    public static void main(String[] args) {",
+          "        LABEL.append(\"小铺\");",
+          "        System.out.println(LABEL);",
+          "        // LABEL = new StringBuilder(\"新标签\"); // 编译错误：final 变量不可再次赋值",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`LABEL` 这个引用不可改指别的 `StringBuilder`，但 `LABEL.append(...)` 修改的是对象自身的内容，允许。这与 String 的不可变不冲突：一个说的是“引用不可换指向”，一个说的是“对象内容不可改”。**补充**：成员变量未显式赋值时有默认值；局部变量必须先赋值才能使用。`static final` 的 blank final 也必须在静态初始化完成前赋值，否则编译失败。"
+      },
+      {
+        "type": "heading",
+        "text": "8. 四种访问权限：一张表要认真看",
+        "anchor": "access"
+      },
+      {
+        "type": "paragraph",
+        "text": "Java 的成员访问权限有四种：`private`、默认（省略修饰符）、`protected`、`public`。原笔记的表把“子类中”和“外部包”混在一起，还写成 protected 在不同包不可用——这不对。按“同一类 / 同一包 / 不同包子类 / 不同包非子类”四个位置来看："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "修饰符",
+          "同一类",
+          "同一包",
+          "不同包的子类",
+          "不同包的非子类"
+        ],
+        "rows": [
+          [
+            "private",
+            "可以",
+            "不可以",
+            "不可以",
+            "不可以"
+          ],
+          [
+            "默认（省略）",
+            "可以",
+            "可以",
+            "不可以",
+            "不可以"
+          ],
+          [
+            "protected",
+            "可以",
+            "可以",
+            "可以（通过继承关系访问）",
+            "不可以"
+          ],
+          [
+            "public",
+            "可以",
+            "可以",
+            "可以",
+            "可以"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "**protected 的跨包细节（补充）**：不同包中的子类可以通过继承来的成员访问 protected 字段和方法，但只能通过“子类类型（或 `this`、`super`）”的引用访问，不可拿一个父类类型的引用去访问另一个对象的 protected 成员。这条规则在第 13 关学了 `extends` 后再回来看会更清楚。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "顶层类只有 public 和默认两种",
+        "text": "成员（字段、方法、构造方法）才有四种访问权限；直接写在文件里的顶层类只能用 `public` 或默认。同一类中的方法（包括 `main`）可以访问本类的 `private` 成员；判断权限先看“代码写在哪个类里”。"
+      },
+      {
+        "type": "paragraph",
+        "text": "访问权限不是越严越好，也不是越松越好。字段通常 `private`；需要给子类用的写 `protected`；对外 API 写 `public`；只在本包里协作用的省略修饰符。这是封装的边界设计。"
+      },
+      {
+        "type": "heading",
+        "text": "9. 高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "shield",
+            "title": "“封装 = private + 自动生成 getter/setter”",
+            "text": "如果 setter 里没有任何检查，外部仍然能写入非法值；给所有字段都配 getter/setter 也不是封装的全部。",
+            "fix": "按需暴露；把校验放在 setter 和业务方法里，能不给 setter 就不给。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "构造方法带了 void",
+            "text": "`public void Student(...)` 是普通方法，不是构造方法；此时类可能只有默认无参构造方法，`new Student(\"小果\", 18)` 会编译失败。",
+            "fix": "构造方法名 = 类名，前面只有访问修饰符，没有返回类型。"
+          },
+          {
+            "icon": "circle-help",
+            "title": "以为写了有参构造，仍有无参构造",
+            "text": "只要声明了任意构造方法，编译器就不再生成默认无参构造方法。",
+            "fix": "需要无参就自己写；可以用 `this(...)` 复用到有参构造。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "在 static 方法里直接访问实例成员",
+            "text": "静态方法没有 `this`，`score += n;` 这样的实例字段访问会编译失败。",
+            "fix": "把方法改成实例方法，或把对象作为参数传进来；需要共享的状态才用 static。"
+          },
+          {
+            "icon": "clock",
+            "title": "把静态代码块说成“JVM 启动时执行”",
+            "text": "它在类初始化时执行，每个类加载器最多一次，并且静态字段初始化与静态块按源码顺序执行，先于实例初始化。",
+            "fix": "用“第一次主动使用该类时”来记；用输出验证执行顺序。"
+          },
+          {
+            "icon": "shield",
+            "title": "访问权限表记混：protected 与默认",
+            "text": "protected 在不同包的子类中可以访问（按子类引用规则）；默认权限在不同包的子类中也不可访问。",
+            "fix": "按“同类 / 同包 / 不同包子类 / 不同包非子类”四列重新记。"
+          },
+          {
+            "icon": "refresh",
+            "title": "重载只看返回类型",
+            "text": "`int calc()` 与 `double calc()` 不是重载，编译器会报方法已定义；参数名不同也不算重载。",
+            "fix": "改参数个数、类型或顺序；返回类型不可单独决定重载。"
+          },
+          {
+            "icon": "type",
+            "title": "final 引用 = 对象不可变",
+            "text": "`final` 只保证引用不再指向别的对象，对象自身的字段仍可能被修改。",
+            "fix": "要不可变，字段也应为 private final，并且没有提供修改方法。"
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "审查封装代码的四问",
+        "text": "字段是不是 private？修改入口有没有校验？构造方法有没有把对象初始化到合法状态？静态成员是不是真的属于类，而不是把实例数据误写成 static？"
+      },
+      {
+        "type": "heading",
+        "text": "10. 带走这 7 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "封装：字段 private，外部只通过有规则的方法访问；不要机械生成 getter/setter，能少暴露就少暴露。",
+          "构造方法：名字等于类名、没有返回类型、new 时自动调用；可写 `return;` 不可返回值；声明任意构造方法后不再自动生成无参构造。",
+          "`this.字段` 区分同名参数，`this(...)` 调用本类另一个构造方法且必须首句，`return this;` 支持链式调用；静态方法里没有 this。",
+          "重载：同名方法、参数列表不同（个数/类型/顺序）；返回类型、访问修饰符、异常声明、参数名不参与；编译器在调用点选定。",
+          "static 成员属于类、所有对象共享；静态方法不可直接访问实例成员；静态块在类初始化时执行一次，静态字段与静态块按源码顺序执行。",
+          "`static final` 常量可以声明时赋值，也可以在静态块中赋值（blank final）；final 引用不可改指向，不代表对象内容不可变。",
+          "访问权限：private 仅同类；默认仅同包；protected 同包 + 不同包子类（受子类引用规则约束）；public 全部。顶层类只有 public 或默认。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "去练习里试试：先预测输出，再找 Bug，最后想想——你写的类，门真的关上了吗？"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把知识变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l12-predict",
+        "type": "predict-output",
+        "title": "预测输出：static 与实例各记各的账",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台会输出什么？请按行写出 5 行结果。",
+        "filename": "CounterQuiz.java",
+        "code": [
+          "public class CounterQuiz {",
+          "    private static int total;",
+          "",
+          "    static {",
+          "        System.out.println(\"类初始化\");",
+          "    }",
+          "",
+          "    private int count;",
+          "",
+          "    public CounterQuiz() {",
+          "        this(1);",
+          "    }",
+          "",
+          "    public CounterQuiz(int n) {",
+          "        count += n;",
+          "        total += n;",
+          "    }",
+          "",
+          "    public int getCount() {",
+          "        return count;",
+          "    }",
+          "",
+          "    public static int getTotal() {",
+          "        return total;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        CounterQuiz a = new CounterQuiz();",
+          "        CounterQuiz b = new CounterQuiz(3);",
+          "        CounterQuiz c = new CounterQuiz(2);",
+          "        System.out.println(a.getCount());",
+          "        System.out.println(b.getCount());",
+          "        System.out.println(c.getCount());",
+          "        System.out.println(CounterQuiz.getTotal());",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行写出 5 行结果……",
+        "answer": [
+          "类初始化",
+          "1",
+          "3",
+          "2",
+          "6"
+        ],
+        "hint": "静态块在类初始化时执行，而且先于 `main` 方法体；无参构造调用 `this(1)`；`count` 是每个对象自己的，`total` 被所有对象共享。",
+        "insight": "`CounterQuiz` 第一次被使用时先执行静态块，打印「类初始化」；随后 `main` 运行。`a` 通过 `this(1)` 得到 `count = 1`、`total = 1`；`b` 的 `count = 3`、`total = 4`；`c` 的 `count = 2`、`total = 6`。",
+        "explanation": "输出依次是「类初始化」、1、3、2、6。静态块在类初始化时执行一次，先于 `main` 方法体；之后三次构造中，无参构造方法用 `this(1)` 调用有参构造方法，这是合法的构造方法链；`count` 是实例字段，每个对象各存一份；`total` 是静态字段，三次构造累计 1 + 3 + 2 = 6。"
+      },
+      {
+        "id": "l12-bug",
+        "type": "find-bug",
+        "title": "找 Bug：从类外改 private 余额",
+        "xp": 15,
+        "prompt": "文件已命名为 `Shop.java`。这段代码想让账户余额减少 1000，但有 1 行因为访问权限而编译失败，请点出那一行。",
+        "filename": "Shop.java",
+        "codeLines": [
+          "class Account {",
+          "    private double balance;",
+          "    Account(double balance) {",
+          "        this.balance = balance;",
+          "    }",
+          "}",
+          "public class Shop {",
+          "    public static void main(String[] args) {",
+          "        Account account = new Account(2000.0);",
+          "        account.balance = account.balance - 1000.0;",
+          "        System.out.println(\"结算完成\");",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          10
+        ],
+        "answer": "第 10 行：`account.balance` 在 `Shop` 类中访问 `Account` 的 private 字段，编译失败；应在 `Account` 中提供公开的 `withdraw` 方法。",
+        "hint": "`private` 的可见范围是“同一个类”，不是“同一个文件”。",
+        "insight": "`account.balance` 写在 `Shop` 类里；`balance` 声明在 `Account` 类里，且是 private，所以第 10 行两处访问都不允许。",
+        "explanation": "第 10 行对 `balance` 的读写都发生在 `Shop` 类中，而 `balance` 是 `Account` 的 private 成员，`javac` 会报访问权限错误。正确做法：在 `Account` 中提供 `public void withdraw(double amount)`（内部检查金额与余额），在 `Shop` 里调用 `account.withdraw(1000.0)`。类写在同一个源文件里并不会让 private 对另一个类开放。"
+      },
+      {
+        "id": "l12-fill",
+        "type": "fill-blank",
+        "title": "代码填空：会员卡的 final 与静态计数",
+        "xp": 15,
+        "prompt": "从词库中选词填空，让 `MemberCard` 能编译并输出两位会员的名字和总数 2。",
+        "filename": "MemberCard.java",
+        "template": [
+          "public class MemberCard {",
+          "    private {{1}} String name;",
+          "    private static int total;",
+          "",
+          "    public MemberCard(String name) {",
+          "        {{2}}.name = name;",
+          "        total{{3}};",
+          "    }",
+          "",
+          "    public String getName() {",
+          "        return name;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        MemberCard a = new MemberCard(\"小果\");",
+          "        MemberCard b = new MemberCard(\"小香\");",
+          "        System.out.println(a.getName());",
+          "        System.out.println(b.getName());",
+          "        System.out.println(total);",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "final"
+          },
+          {
+            "id": "2",
+            "answer": "this"
+          },
+          {
+            "id": "3",
+            "answer": "++"
+          }
+        ],
+        "bank": [
+          "final",
+          "this",
+          "++",
+          "static",
+          "super",
+          "--",
+          "new"
+        ],
+        "answer": "`final`；`this`；`++`。",
+        "hint": "名字创建后不该再变：`__ String name`；参数和字段同名，用 `__` 区分；每创建一个对象，静态计数器怎么加一？",
+        "insight": "`final` 让 `name` 只能在构造方法里赋值一次；`this.name = name` 左边是字段；类加载时 `total` 为默认 0，每 new 一个对象执行 `total++`，两个对象后是 2。",
+        "explanation": "`private final String name;` 声明了一个只能赋值一次的实例字段，并在构造方法中通过 `this.name = name;` 完成赋值。`total` 是静态字段，两个对象共享；每个构造方法执行 `total++`，所以最终为 2。`static` 会让 `name` 变成所有会员共享，输出会变成两次「小香」；`--` 会把计数减成负数；`super` 和 `new` 放在这里不可通过编译。"
+      },
+      {
+        "id": "l12-order",
+        "type": "order-lines",
+        "title": "代码排序：积分卡的构造方法",
+        "xp": 15,
+        "prompt": "下面 11 行代码被打乱了。请按“类声明 → 字段 → 构造方法 → main 方法”的顺序点击，让 `PointsCard.java` 能编译并输出 `15`。",
+        "filename": "PointsCard.java",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class PointsCard {"
+          },
+          {
+            "id": "field",
+            "text": "    private int points;"
+          },
+          {
+            "id": "ctor",
+            "text": "    public PointsCard(int points) {"
+          },
+          {
+            "id": "ctor-body",
+            "text": "        this.points = points;"
+          },
+          {
+            "id": "ctor-close",
+            "text": "    }"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "new",
+            "text": "        PointsCard card = new PointsCard(10);"
+          },
+          {
+            "id": "add",
+            "text": "        card.points += 5;"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(card.points);"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "field",
+          "ctor",
+          "ctor-body",
+          "ctor-close",
+          "main",
+          "new",
+          "add",
+          "print",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "public class PointsCard {",
+          "    private int points;",
+          "    public PointsCard(int points) {",
+          "        this.points = points;",
+          "    }",
+          "    public static void main(String[] args) {",
+          "        PointsCard card = new PointsCard(10);",
+          "        card.points += 5;",
+          "        System.out.println(card.points);",
+          "    }",
+          "}"
+        ],
+        "hint": "类和 `main` 先搭骨架；字段在构造方法之前；`new PointsCard(10)` 之后才能给 `points` 加 5，最后打印。",
+        "insight": "字段 `points` 是实例字段，构造方法用 `this.points = points` 完成初始化；`card.points += 5` 把它改成 15；`main` 也写在 `PointsCard` 类里，所以能访问 private 字段。",
+        "explanation": "先把类声明和实例字段放好，再写构造方法完成初始化；`main` 里先 new 出对象，再给它的 `points` 加 5，最后打印，得到 15。这里 `main` 与字段在同一个类中，所以 `card.points` 合法；如果 main 写在另一个类里，就必须通过公开方法访问。"
+      },
+      {
+        "id": "l12-why",
+        "type": "short-answer",
+        "title": "解释为什么：封装不只是生成 getter/setter",
+        "xp": 15,
+        "prompt": "有同学说：“封装就是把字段都改成 private，再给每个字段自动生成 getter/setter，就完事了。”请用两三句话评价这句话：封装到底隐藏了什么？入口方法应该承担什么责任？",
+        "placeholder": "写成完整的“因为……所以……”，再对照 3 条要点自评。",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 private 的作用是阻止外部直接读写字段，让对象自己维护状态。",
+            "hint": "如果没有 private，外部能把库存改成 -50 吗？"
+          },
+          {
+            "id": "r2",
+            "label": "指出访问入口要有规则（校验、只读、业务方法），而不是无条件暴露；不需要给每个字段都配 getter/setter。",
+            "hint": "生成了一对空 setter/getter，和 public 字段相比，多了什么保护？"
+          },
+          {
+            "id": "r3",
+            "label": "指出封装的目的/收益：隐藏实现细节，调用方依赖方法，内部实现可以独立修改；对外只暴露必要接口。",
+            "hint": "以后把库存字段改名或拆分，哪些代码需要跟着改？"
+          }
+        ],
+        "referenceAnswer": "这句话只说对了一半。把字段设为 private 能阻止外部直接读写，让对象自己维护状态；但如果只是机械地给每个字段生成没有校验的 getter/setter，等于换一种方式公开数据，达不到封装的目的。真正的封装要让访问入口承担规则：setter 要校验，能只读就不给 setter，能用业务方法（如 `sell`、`addStock`）表达的就不单独暴露修改入口；这样调用方依赖的是方法而不是字段，内部实现以后也能独立调整。",
+        "answer": "封装不只是 private + getter/setter：private 先挡住直接访问，入口方法还要校验、只读或通过业务方法表达规则，只暴露必要接口。",
+        "hint": "从“隐藏数据”“入口要有规则”“隐藏实现、只暴露必要接口”三层回答。",
+        "insight": "`private` 是第一步，不是全部。没有校验的 setter 仍然可以写入非法值；给每个字段都配 getter/setter 会把内部表示暴露给调用方。封装的收益是对象能守住不变量，并且内部实现可以演进。",
+        "explanation": "完整答案要覆盖三层：① private 让字段不可被外部直接读写，对象可以维护自己的状态；② 入口方法要有规则——校验合法性、只读、用业务方法表达修改，不可机械生成无保护的 getter/setter；③ 封装让调用方依赖方法而不是字段，内部实现可以独立调整。只答“private 加 getter/setter”是只记住了形式，没有说出封装的职责与收益。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 说“构造方法和封装都写好了”，你信吗？",
+    "intro": "这份会员卡代码只有几十行，还用了 private 和构造方法。先看类之间的边界，再追每一个调用。",
+    "exercise": {
+      "id": "l12-ai",
+      "type": "multi-choice",
+      "title": "会员卡类的访问权限事故",
+      "xp": 20,
+      "aiClaim": "构造方法和封装我都按规范写好了：字段是 private，代码也不长，肯定没问题。",
+      "filename": "MemberShop.java",
+      "prompt": "AI 交来下面这份 `MemberShop.java`。关于它的编译结果和原因，哪些判断是正确的？选出所有正确选项。",
+      "code": [
+        "class MemberCard {",
+        "    private String name;",
+        "    private int points;",
+        "",
+        "    public void MemberCard(String name, int points) {",
+        "        this.name = name;",
+        "        this.points = points;",
+        "    }",
+        "",
+        "    private void addPoints(int n) {",
+        "        points += n;",
+        "    }",
+        "",
+        "    public int getPoints() {",
+        "        return points;",
+        "    }",
+        "}",
+        "",
+        "public class MemberShop {",
+        "    public static void main(String[] args) {",
+        "        MemberCard card = new MemberCard(\"小果\", 10);",
+        "        card.addPoints(5);",
+        "        System.out.println(card.getPoints());",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`public void MemberCard(String name, int points)` 带了返回类型 `void`，它只是普通方法，不是构造方法；`new MemberCard(\"小果\", 10)` 会因为找不到匹配的构造方法而编译失败。"
+        },
+        {
+          "id": "B",
+          "label": "`card.addPoints(5)` 从 `MemberShop` 调用 `MemberCard` 的 private 方法，访问权限不够，会编译失败；应把 `addPoints` 改为 public，或提供一个公开的业务方法。"
+        },
+        {
+          "id": "C",
+          "label": "`MemberCard` 的字段是 private，所以连它自己的 `getPoints()` 也难以访问 `points`。"
+        },
+        {
+          "id": "D",
+          "label": "`MemberShop` 与 `MemberCard` 写在同一个文件里，所以 private 成员对同文件的另一个类也开放；这段代码只有 `void` 这一个错误。"
+        },
+        {
+          "id": "E",
+          "label": "`getPoints()` 是实例方法，而 `main` 是静态方法，所以必须在 `getPoints()` 前加上 `static`，否则 `card.getPoints()` 难以调用。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。`void MemberCard(...)` 不是构造方法；`private addPoints` 跨类不可访问。",
+      "hint": "先确认 `MemberCard` 到底有没有构造方法；再检查 `addPoints` 从哪里被调用。同文件不等于同类。",
+      "insight": "方法名前有返回类型 `void`，所以它只是名为 MemberCard 的普通方法；类没有声明任何构造方法，编译器只生成默认无参构造方法，`new MemberCard(\"小果\", 10)` 匹配不上。`addPoints` 是 private，只有 MemberCard 类内部能调用，MemberShop 中调用会报访问权限错误。其他选项：同类内部可以访问自己的 private 字段；同文件的不同顶层类之间 private 仍然不可见；通过对象 `card` 调用实例方法 `getPoints()` 完全合法。",
+      "explanation": "这段代码在 Java 8 下难以编译，错误有两处：`new MemberCard(\"小果\", 10)` 找不到匹配的构造方法（类里声明的是 `void MemberCard(...)` 普通方法，编译器只补默认无参构造方法）；`card.addPoints(5)` 在 `MemberShop` 中访问 `MemberCard` 的 private 方法。选项 C 错：`getPoints()` 在 `MemberCard` 类内部，可以访问本类的 private 字段。D 错：private 的边界是类，不是文件。E 错：`card.getPoints()` 通过对象调用实例方法，合法，不需要把 `getPoints()` 改成静态。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "让库存和积分都守住规则",
+    "intro": "封装写好了，接下来用三道门检验：读静态成员、拼构造方法、判断 final 与 this 的规则。全部通过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l12-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：静态账本与实例编号",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后的输出是什么？",
+        "filename": "BossStatic.java",
+        "code": [
+          "public class BossStatic {",
+          "    private static int total;",
+          "    private int id;",
+          "",
+          "    public BossStatic() {",
+          "        total++;",
+          "        id = total;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        BossStatic a = new BossStatic();",
+          "        BossStatic b = new BossStatic();",
+          "        BossStatic c = new BossStatic();",
+          "        System.out.println(a.id + \",\" + b.id + \",\" + c.id + \",\" + BossStatic.total);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`1,2,3,3`"
+          },
+          {
+            "id": "B",
+            "label": "`1,1,1,3`"
+          },
+          {
+            "id": "C",
+            "label": "`1,2,3,1`"
+          },
+          {
+            "id": "D",
+            "label": "`3,3,3,3`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`1,2,3,3`。",
+        "hint": "`total` 是 static，所有对象共享；`id` 是实例字段，每个对象各有一份。",
+        "insight": "`total++` 每 new 一次加一，所以分别是 1、2、3；每个对象的 `id` 记录创建时的 total，因此 a.id = 1、b.id = 2、c.id = 3；最后 total = 3。",
+        "explanation": "A 正确。三次构造让共享的 `total` 依次变为 1、2、3，每个对象的实例字段 `id` 保存了当时的值；最后读取 `BossStatic.total` 得到 3。B 错在把 `id` 也当成共享字段；C 错在以为 total 不会累加；D 错在把创建顺序当成了倒序。"
+      },
+      {
+        "id": "l12-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：按顺序拼出 FruitBox",
+        "xp": 15,
+        "prompt": "下面是 `FruitBox.java` 里被打乱的 14 行。请按“类声明 → 字段 → 构造方法 → 普通方法 → main 方法”的顺序点击，让它输出 `5`。",
+        "filename": "FruitBox.java",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class FruitBox {"
+          },
+          {
+            "id": "field",
+            "text": "    private int count;"
+          },
+          {
+            "id": "ctor",
+            "text": "    public FruitBox(int count) {"
+          },
+          {
+            "id": "ctor-body",
+            "text": "        this.count = count;"
+          },
+          {
+            "id": "ctor-close",
+            "text": "    }"
+          },
+          {
+            "id": "add",
+            "text": "    public void add(int n) {"
+          },
+          {
+            "id": "add-body",
+            "text": "        this.count += n;"
+          },
+          {
+            "id": "add-close",
+            "text": "    }"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "new",
+            "text": "        FruitBox box = new FruitBox(2);"
+          },
+          {
+            "id": "call",
+            "text": "        box.add(3);"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(box.count);"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "class-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "field",
+          "ctor",
+          "ctor-body",
+          "ctor-close",
+          "add",
+          "add-body",
+          "add-close",
+          "main",
+          "new",
+          "call",
+          "print",
+          "main-close",
+          "class-close"
+        ],
+        "answer": [
+          "public class FruitBox {",
+          "    private int count;",
+          "    public FruitBox(int count) {",
+          "        this.count = count;",
+          "    }",
+          "    public void add(int n) {",
+          "        this.count += n;",
+          "    }",
+          "    public static void main(String[] args) {",
+          "        FruitBox box = new FruitBox(2);",
+          "        box.add(3);",
+          "        System.out.println(box.count);",
+          "    }",
+          "}"
+        ],
+        "hint": "先写类和字段；构造方法负责给 count 初值；add 修改的是同一个对象的 this.count；最后 main 里 new → add → print。",
+        "insight": "`new FruitBox(2)` 调用构造方法把 count 设为 2；`box.add(3)` 把同一个对象的 count 加到 5；`main` 在类内部，可以直接读取 private 字段。",
+        "explanation": "按顺序拼好后，`count` 先由构造方法设为 2，再由 `add(3)` 变为 5，最后打印 5。`this.count` 始终指向当前对象自己的字段；构造方法没有写返回类型，`add` 也是实例方法，通过 `box.add(3)` 调用。"
+      },
+      {
+        "id": "l12-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：构造链、static 与 final",
+        "xp": 10,
+        "prompt": "下面程序在 Java 8 下运行。关于它的输出和规则，下列哪些说法正确？选出所有正确选项。",
+        "filename": "BossCard.java",
+        "code": [
+          "public class BossCard {",
+          "    private static int created;",
+          "    private final String name;",
+          "    private int points;",
+          "",
+          "    public BossCard(String name) {",
+          "        this(name, 0);",
+          "    }",
+          "",
+          "    public BossCard(String name, int points) {",
+          "        this.name = name;",
+          "        this.points = points;",
+          "        created++;",
+          "    }",
+          "",
+          "    public void addPoints(int n) {",
+          "        if (n > 0) {",
+          "            points += n;",
+          "        }",
+          "    }",
+          "",
+          "    public int getPoints() {",
+          "        return points;",
+          "    }",
+          "",
+          "    public static int getCreated() {",
+          "        return created;",
+          "    }",
+          "",
+          "    public static void main(String[] args) {",
+          "        BossCard a = new BossCard(\"小果\");",
+          "        BossCard b = new BossCard(\"小香\", 18);",
+          "        a.addPoints(5);",
+          "        a.addPoints(-3);",
+          "        System.out.println(a.getPoints() + \",\" + b.getPoints() + \",\" + BossCard.getCreated());",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "程序输出 `5,18,2`。"
+          },
+          {
+            "id": "B",
+            "label": "`private final String name;` 在构造方法中赋值；`final` 保证这个引用在构造完成后不可再指向别的字符串，但不代表所有 `final` 对象的内容都不可变。"
+          },
+          {
+            "id": "C",
+            "label": "如果把 `private static int created;` 改成 `private int created;`，其他代码不变，每个对象会各有一份 `created`，而 `BossCard.getCreated()` 将在编译时报错（静态方法里不可直接访问实例字段）。"
+          },
+          {
+            "id": "D",
+            "label": "`this(name, 0);` 可以移到 `this.name = name;` 后面，只要仍出现在构造方法里就行。"
+          },
+          {
+            "id": "E",
+            "label": "`a.addPoints(-3)` 会把积分减到 2。"
+          },
+          {
+            "id": "F",
+            "label": "因为两个构造方法都没有写 `return`，编译器会自动给它们补上 `return this;`。"
+          },
+          {
+            "id": "G",
+            "label": "`BossCard(String name)` 与 `BossCard(String name, int points)` 构成构造方法重载；重载判定看方法名和参数列表，返回类型不参与。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C",
+          "G"
+        ],
+        "answer": "A、B、C、G。",
+        "hint": "先按顺序追踪两次构造和两次 addPoints；再检查 this(...) 的位置、static 方法的访问范围，以及两个 BossCard(...) 的关系。",
+        "insight": "`a` 通过 `this(name, 0)` 走双参构造，points = 0；`addPoints(5)` 加 5，`addPoints(-3)` 因 `n > 0` 不成立被忽略，所以 a = 5；b = 18；created 共自增 2 次，输出 `5,18,2`，A 对。`final` 约束引用不换指向，B 对。把 created 改成实例字段后，getCreated 是 static，不可直接访问实例字段，编译失败，C 对。`this(name, 0)` 必须是构造方法第一条语句，D 错；E 错；构造方法没有返回值，也不存在自动补 `return this;`，F 错。两个构造方法名字相同、参数个数不同，构成重载，G 对。",
+        "explanation": "A 对：两次构造让 created 变成 2；`a.addPoints(5)` 得 5，负参数被忽略，b 为 18。B 对：final 限制的是引用只能赋值一次，对象自身内容可变（例如 final StringBuilder 仍可 append）。C 对：静态方法 getCreated 直接访问实例字段 created 会编译失败。D 错：`this(...)` 与 `super(...)` 必须是构造方法第一条语句；E 错：负数不满足 `n > 0`；F 错：构造方法没有返回值，也不会自动补 `return this;`。G 对：两个构造方法同名而参数个数不同，正是构造方法重载；返回类型不是重载的判定条件，构造方法本身也没有返回类型。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 对象和封装",
+    "intro": "如果你已经学过封装、构造方法与 static，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 12 关学习。",
+    "exercises": [
+      {
+        "id": "l12-place-1",
+        "type": "single-choice",
+        "title": "方法重载的判定",
+        "xp": 0,
+        "prompt": "关于方法重载，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`int add(int a, int b)` 与 `double add(int a, int b)` 构成重载，因为返回类型不同。"
+          },
+          {
+            "id": "B",
+            "label": "`int add(int a, int b)` 与 `int add(int x, int y)` 构成重载，因为参数名不同。"
+          },
+          {
+            "id": "C",
+            "label": "`int add(int a, int b)` 与 `int add(int a, int b, int c)` 构成重载；调用 `add(1, 2)` 和 `add(1, 2, 3)` 时，编译器按参数个数选择对应的方法。"
+          },
+          {
+            "id": "D",
+            "label": "重载必须发生在有继承关系的两个类中，同一个类里不可有重载。"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。",
+        "hint": "重载看方法名和参数列表；返回类型、参数名、访问修饰符都不算。",
+        "insight": "A 错：只改返回类型，方法签名冲突，编译错误。B 错：参数名不参与重载，签名相同，编译错误。C 对：参数个数不同，两个方法合法重载，编译器在调用点根据实参选择。D 错：同一个类里就可以重载，继承关系不是必要条件。",
+        "explanation": "C 正确。重载的判定只看方法名与参数列表（个数、类型、顺序）；返回类型、参数名、访问修饰符和异常声明都不参与。因此 A、B 都会造成重复定义，D 把重载和重写的前提混淆了。"
+      },
+      {
+        "id": "l12-place-2",
+        "type": "single-choice",
+        "title": "protected 的跨包规则",
+        "xp": 0,
+        "prompt": "关于访问权限，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "省略修饰符（默认权限）的成员，不同包中的子类也能访问，因为子类继承了父类。"
+          },
+          {
+            "id": "B",
+            "label": "`protected` 成员在同一包内可访问；不同包的子类也可以在自己的代码中通过继承关系访问它；不同包的非子类不可访问。"
+          },
+          {
+            "id": "C",
+            "label": "`private` 成员在同一个源文件的另一个顶层类中也能访问。"
+          },
+          {
+            "id": "D",
+            "label": "只要类声明为 `public`，它的所有成员就都自动是 `public`。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。",
+        "hint": "对照“同一类 / 同一包 / 不同包子类 / 不同包非子类”四列；同文件不等于同类。",
+        "insight": "protected 同包可访问，跨包时只有子类能按继承规则访问；默认权限跨包（包括跨包子类）不可访问；private 只属于声明它的类；public 类只决定类本身可见，成员仍各有权限。",
+        "explanation": "B 正确。protected 的跨包访问必须通过继承关系，并且受“子类类型的引用”规则约束；不同包的非子类拿不到它。A 错：默认权限跨包子类也不可访问。C 错：private 的边界是类，不是文件。D 错：类的 public 与成员的 public 是两层修饰，成员可以有自己的 private / 默认 / protected。"
+      },
+      {
+        "id": "l12-place-3",
+        "type": "single-choice",
+        "title": "构造方法与初始化",
+        "xp": 0,
+        "prompt": "关于构造方法与初始化，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "构造方法可以声明返回类型，只要写 `void` 即可。"
+          },
+          {
+            "id": "B",
+            "label": "静态代码块在每次创建对象时都会执行一次。"
+          },
+          {
+            "id": "C",
+            "label": "构造方法中可以用 `return 值;` 提前返回一个初始化结果。"
+          },
+          {
+            "id": "D",
+            "label": "一旦声明了任意构造方法，编译器就不再自动生成默认无参构造方法；需要无参版本要自己写。"
+          }
+        ],
+        "correct": [
+          "D"
+        ],
+        "answer": "D。",
+        "hint": "回想构造方法的三条硬规则，以及默认构造方法何时生成。",
+        "insight": "构造方法没有返回类型（写 void 就变成普通方法）；静态代码块在类初始化时执行一次，不是每个对象一次；构造方法只能写 `return;` 提前结束，不可返回值。只有声明任意构造方法后默认无参构造不再生成，D 对。",
+        "explanation": "D 正确。默认无参构造方法只在类里完全没有声明构造方法时由编译器生成；一旦声明了任意构造方法，就需要自己补无参版本。A 错：构造方法省略返回类型，void 会把它变成普通方法。B 错：静态块在类初始化时执行一次，与创建多少对象无关。C 错：构造方法没有返回值，只能写不带值的 return;。"
+      }
+    ]
+  }
+}

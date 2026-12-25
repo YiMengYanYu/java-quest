@@ -1,0 +1,1493 @@
+{
+  "schemaVersion": 1,
+  "id": 14,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第三章",
+  "title": "多态",
+  "headline": "同一个动作，不同的精彩。",
+  "intro": "父类引用接住子类对象之后，字段、重写方法、静态方法分别听谁的？这一关把“多态”从口号变成逐行可验证的规则，再学会安全地向下转型。",
+  "minutes": 35,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "pink",
+  "objectives": [
+    {
+      "icon": "shuffle",
+      "title": "说清三要素",
+      "text": "继承或接口实现、方法重写、父类或接口引用指向子类对象，三条同时成立才有运行时多态。"
+    },
+    {
+      "icon": "eye",
+      "title": "读懂动态分派",
+      "text": "被重写的实例方法看运行时对象；字段、static 方法、private 方法不参与多态；重载在编译期选签名。"
+    },
+    {
+      "icon": "shield-check",
+      "title": "安全向下转型",
+      "text": "向上转型自动、安全；向下转型先判断 instanceof，再强转，否则可能抛出 ClassCastException。"
+    },
+    {
+      "icon": "bot",
+      "title": "审查 AI 的保证",
+      "text": "不信“父类引用一定调用父类方法”或“字段也会重写”这类结论，用规则逐项核对。"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 的“统一播报”：两行输出，它猜对了吗？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要给苹果树和玉米地做一套统一的“收获播报”。AI 接过需求，很快交来下面这段代码，还附了一句解释：对象是 `AppleTree`，所以两行输出都会按 `AppleTree` 的版本来。"
+      },
+      {
+        "type": "code",
+        "filename": "FruitShop.java",
+        "language": "java",
+        "code": [
+          "public class FruitShop {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        // AI：对象是 AppleTree，所以下面两行都按 AppleTree 的版本输出",
+          "        System.out.println(crop.label);",
+          "        crop.harvest();",
+          "    }",
+          "}",
+          "",
+          "class Crop {",
+          "    String label = \"作物\";",
+          "    void harvest() {",
+          "        System.out.println(\"收获作物\");",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String label = \"苹果树\";",
+          "    @Override",
+          "    void harvest() {",
+          "        System.out.println(\"摘苹果\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "你没急着运行，先把 AI 的预测写在纸上：`苹果树`、`摘苹果`。然后盯着 `crop.label` 和 `crop.harvest()` 看了一会儿——它们看起来一样，都是通过 `crop` 访问的。"
+      },
+      {
+        "type": "paragraph",
+        "text": "真的会一样吗？这一关要拆开的，正是这种“看起来一样”背后的不同规则。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先押一个答案",
+        "text": "如果让你现在猜，`crop.label` 和 `crop.harvest()` 各会输出什么？先写下来，学完知识讲解再回来对。答错不扣分。"
+      },
+      {
+        "type": "quote",
+        "text": "多态不是让父类变成子类，而是让同一句调用，在运行时找到正确的实现。",
+        "source": "—— 这一关想陪你练的眼力"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关的路线不长，五步走完："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的预测"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "拆开引用与对象"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "逐条核对输出"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把播报送上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都在 Java 8 下编译、运行。`instanceof` 在 Java 8 中只负责判断，后面跟类型名，**不可**直接声明变量；需要另写一行强转。Java 16+ 才有 `if (crop instanceof AppleTree apple)` 这样的模式匹配，Java 21 也支持，但本关只把它当补充了解，不进入必答。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先把“父类引用”和“运行时对象”这两个角色分开看。准备好了吗？我们从三要素开始。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "多态：同一句调用，运行时见真章",
+    "subtitle": "先认清“引用类型”和“运行时类型”，再理解动态分派、转型与 instanceof。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 什么是运行时多态？",
+        "anchor": "what"
+      },
+      {
+        "type": "paragraph",
+        "text": "**多态**（polymorphism）指同一个方法调用，在不同对象上表现出不同的行为。Java 里常说的运行时多态，靠的不是一个关键字，而是三个条件同时成立："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "有继承或接口实现关系：子类 `extends` 父类，或类 `implements` 接口；",
+          "子类或实现类**重写**了父类或接口中的方法；",
+          "用父类或接口类型的引用，指向子类或实现类的对象（向上转型）。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "三条都满足时，通过引用调用被重写的方法，JVM 会在运行时根据对象的**实际类型**选择方法体。接口同样参与多态：`Payable p = new WechatPay(); p.pay(68);` 也是标准的多态调用。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：转型不是“多态的类型”",
+        "text": "原笔记把“向上转型、向下转型”列成多态的类型，这不准确。它们是**引用之间的转换方式**，属于多态的用法；运行时多态的核心是“继承或接口实现 + 重写 + 父类或接口引用指向子类对象”，再加上运行时的动态分派。"
+      },
+      {
+        "type": "flow",
+        "title": "一次实例方法调用的分派路线",
+        "steps": [
+          {
+            "icon": "file-code",
+            "title": "编译期：看引用类型",
+            "subtitle": "crop.harvest() 先检查 Crop 里有没有可调用的 harvest()"
+          },
+          {
+            "icon": "eye",
+            "title": "运行期：看对象实际类型",
+            "subtitle": "引用实际指向 AppleTree；它重写了 harvest()，就选它的版本"
+          },
+          {
+            "icon": "check-circle",
+            "title": "没重写？用继承到的版本",
+            "subtitle": "只有“签名相同且可重写”才算重写；新增重载不会改变分派"
+          },
+          {
+            "icon": "monitor",
+            "title": "执行选中的方法体",
+            "subtitle": "输出“摘苹果”，或父类版本“收获作物”"
+          }
+        ],
+        "caption": "先过编译关，再在运行时选实现。口诀：方法看对象，字段看引用；但“方法”只指被重写的实例方法。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 向上转型：子类对象，父类引用",
+        "anchor": "upcast"
+      },
+      {
+        "type": "paragraph",
+        "text": "把子类对象赋给父类（或接口）类型的引用，叫**向上转型**。它是自动的、隐式的，也是安全的：苹果树本来就是作物，微信支付本来就是一种支付方式。"
+      },
+      {
+        "type": "code",
+        "filename": "UpcastDemo.java",
+        "language": "java",
+        "code": [
+          "public class UpcastDemo {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree(); // 向上转型：自动、隐式",
+          "        crop.harvest();              // 能调用：Crop 中声明了 harvest()",
+          "        // crop.graft();             // 取消注释会编译失败：Crop 中没有 graft()",
+          "",
+          "        AppleTree apple = new AppleTree();",
+          "        Crop other = apple;          // 同样会丢失“苹果树专属成员”的可见性",
+          "        other.harvest();",
+          "    }",
+          "}",
+          "",
+          "class Crop {",
+          "    void harvest() {",
+          "        System.out.println(\"收获作物\");",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    void graft() {",
+          "        System.out.println(\"给苹果树嫁接\");",
+          "    }",
+          "",
+          "    @Override",
+          "    void harvest() {",
+          "        System.out.println(\"摘苹果\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · UpcastDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 UpcastDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java UpcastDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "摘苹果",
+              "摘苹果"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "向上转型后，能调用什么？",
+        "text": "**能调用哪些成员，由引用类型（编译期类型）决定**。`Crop crop = new AppleTree();` 之后，`crop` 只能直接访问 `Crop` 中可见的成员（包括它从父类继承来的）；`graft()` 是 `AppleTree` 新增的，必须向下转型后才能调用。反过来，重写方法执行哪一版，则由运行时对象决定。"
+      },
+      {
+        "type": "paragraph",
+        "text": "这也解释了为什么向上转型是安全的：你只把子类对象当成更一般的父类来用，没有增加任何能力；代价是暂时看不见子类独有的成员。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 动态分派：方法看对象，字段看引用",
+        "anchor": "dispatch"
+      },
+      {
+        "type": "paragraph",
+        "text": "“方法看对象，字段看引用”是一句好用的口诀，但它只适用于**被重写的实例方法**。下面这张表把五种常见成员放在一起比较："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "成员",
+          "决定时机",
+          "看什么",
+          "`Crop c = new AppleTree()` 的结果"
+        ],
+        "rows": [
+          [
+            "被重写的实例方法 `harvest()`",
+            "运行期（动态分派）",
+            "对象的实际类型",
+            "执行 `AppleTree` 的版本；若未重写，则执行从 `Crop` 继承的版本"
+          ],
+          [
+            "字段 `label`",
+            "编译期",
+            "引用类型 `Crop`",
+            "取 `Crop` 中声明的 `label`；字段是被**隐藏**，不是被重写"
+          ],
+          [
+            "`static` 方法 `introduce()`",
+            "编译期",
+            "引用类型 `Crop`（推荐直接用类名）",
+            "调用 `Crop.introduce()`；`static` 方法只能被隐藏，不参与动态分派"
+          ],
+          [
+            "重载方法 `show(...)`",
+            "编译期先选签名",
+            "引用类型 + 实参类型",
+            "先按 `Crop` 中可见的重载选出签名；若选中的是可重写实例方法，再按运行时对象分派"
+          ],
+          [
+            "`private` 方法 `secret()`",
+            "编译期",
+            "声明它的类",
+            "不继承、不重写；父类内部调用仍执行父类自己的 `private` 方法"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "最容易混淆的是 `static` 方法和字段：它们看起来也能用 `引用.成员` 访问，但选择的依据是**引用类型**，与运行时对象无关。`private` 方法不被继承，子类写同名方法只是新增一个方法，不是重写；在它上面加 `@Override` 会编译失败。"
+      },
+      {
+        "type": "code",
+        "filename": "DispatchDemo.java",
+        "language": "java",
+        "code": [
+          "public class DispatchDemo {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        System.out.println(crop.label); // 字段：Crop 的 label",
+          "        crop.harvest();                 // 实例方法：AppleTree 的版本",
+          "        crop.introduce();               // static：Crop 的版本（静态调用，不推荐）",
+          "        crop.inside();                  // 未重写，执行 Crop.inside()",
+          "    }",
+          "}",
+          "",
+          "class Crop {",
+          "    String label = \"作物\";",
+          "",
+          "    void harvest() {",
+          "        System.out.println(\"收获作物\");",
+          "    }",
+          "",
+          "    static void introduce() {",
+          "        System.out.println(\"我是作物\");",
+          "    }",
+          "",
+          "    private void secret() {",
+          "        System.out.println(\"作物的私有笔记\");",
+          "    }",
+          "",
+          "    void inside() {",
+          "        secret();",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String label = \"苹果树\";",
+          "",
+          "    @Override",
+          "    void harvest() {",
+          "        System.out.println(\"摘苹果\");",
+          "    }",
+          "",
+          "    static void introduce() {",
+          "        System.out.println(\"我是苹果树\");",
+          "    }",
+          "",
+          "    private void secret() {",
+          "        System.out.println(\"苹果树的私有笔记\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · DispatchDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 DispatchDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java DispatchDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "作物",
+              "摘苹果",
+              "我是作物",
+              "作物的私有笔记"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "一句口诀的边界",
+        "text": "“方法看对象，字段看引用”：前半句的主语是**被重写的实例方法**；字段、`static` 方法、`private` 方法都不在动态分派的范围里。`final` 方法也不可被重写，自然不会出现“子类版本”。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 重载 vs 重写：一个在编译期，一个在运行期",
+        "anchor": "overload"
+      },
+      {
+        "type": "paragraph",
+        "text": "重载和重写长得很像，都是“同名方法”，但选择时机完全不同。重载发生在**编译期**：编译器根据引用类型和实参类型挑出签名；重写发生在**运行期**：JVM 根据对象实际类型决定执行哪份实现。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比项",
+          "重载 Overload",
+          "重写 Override"
+        ],
+        "rows": [
+          [
+            "发生在哪",
+            "同一个类，或子类新增一个同名但参数不同的方法",
+            "子类重新实现父类（或接口）中可重写的方法"
+          ],
+          [
+            "判定依据",
+            "方法名相同，参数列表不同（个数、类型或顺序至少一项不同）",
+            "方法名和参数列表相同；返回类型可协变；访问权限不可更严；检查异常不可更宽"
+          ],
+          [
+            "选择时机",
+            "编译期（静态选择）",
+            "运行期（动态分派）"
+          ],
+          [
+            "返回类型",
+            "不参与重载判定，不可只靠返回类型区分",
+            "可以是父类返回类型的子类型（协变返回）"
+          ],
+          [
+            "常见标记",
+            "没有专门的注解",
+            "`@Override` 让编译器核对；写错签名时会报错"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "OverloadDemo.java",
+        "language": "java",
+        "code": [
+          "public class OverloadDemo {",
+          "    public static void main(String[] args) {",
+          "        Printer printer = new FancyPrinter();",
+          "        printer.show(\"苹果\");",
+          "        printer.show(Integer.valueOf(8));",
+          "    }",
+          "}",
+          "",
+          "class Printer {",
+          "    void show(Object value) {",
+          "        System.out.println(\"父类 Object 版：\" + value);",
+          "    }",
+          "",
+          "    void show(String value) {",
+          "        System.out.println(\"父类 String 版：\" + value);",
+          "    }",
+          "}",
+          "",
+          "class FancyPrinter extends Printer {",
+          "    @Override",
+          "    void show(Object value) {",
+          "        System.out.println(\"子类重写 Object 版：\" + value);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · OverloadDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 OverloadDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java OverloadDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "父类 String 版：苹果",
+              "子类重写 Object 版：8"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "先选签名，再选实现",
+        "text": "`printer` 的编译期类型是 `Printer`：`show(\"苹果\")` 选中 `Printer.show(String)`，这个方法没被重写，所以执行父类版本；`show(Integer.valueOf(8))` 选中 `Printer.show(Object)`，它在运行时被 `FancyPrinter` 重写，所以执行子类版本。注意：`FancyPrinter` 自己新增的 `show(String)` 重载，并不会通过 `Printer` 引用被选中。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "笔记纠错：父类引用一定调用父类方法？",
+        "text": "原笔记说“通过父类引用变量调用的方法是子类覆盖或继承的子类方法，不是父类的方法”，这句话两个方向都不准确。正确说法：**若子类重写了该方法，运行时执行子类版本；若没有重写，则执行从父类继承来的版本**；字段、`static` 方法、`private` 方法不参与这种动态分派，重载则在编译期选签名。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "补充：父类构造器里调用可重写方法？",
+        "badge": "补充",
+        "text": "如果父类构造方法里调用了被子类重写的方法，创建子类对象时会先分派到子类版本；而此时子类的字段初始化还没执行，方法可能读到字段的默认值（0、false 或 null）。所以构造方法里尽量别调用可被重写的方法；确实需要时，可以把该方法声明为 `final`。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 向下转型：先判断，再强转",
+        "anchor": "downcast"
+      },
+      {
+        "type": "paragraph",
+        "text": "当父类引用背后实际是某个子类对象，而你想调用子类新增的方法时，需要**向下转型**。它必须显式写强制转换；而且只在对象实际类型确实是目标类型（或其子类）时才安全，否则运行时会抛 `ClassCastException`。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比",
+          "向上转型",
+          "向下转型"
+        ],
+        "rows": [
+          [
+            "写法",
+            "`Crop c = new AppleTree();`（自动）",
+            "`AppleTree a = (AppleTree) c;`（显式强转）"
+          ],
+          [
+            "安全性",
+            "总是安全，因为子类对象本来就是父类的一种",
+            "不一定安全；实际对象不是目标类型时抛 `ClassCastException`"
+          ],
+          [
+            "能访问的成员",
+            "只能访问引用类型中可见的成员（包括它继承来的）",
+            "转型成功后，可以调用目标类型新增的成员"
+          ],
+          [
+            "常见场景",
+            "多态调用、参数和返回值面向父类或接口",
+            "需要调用子类独有方法时，先 `instanceof` 判断再转"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "CastDemo.java",
+        "language": "java",
+        "code": [
+          "public class CastDemo {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        if (crop instanceof AppleTree) {",
+          "            AppleTree apple = (AppleTree) crop;",
+          "            apple.graft();",
+          "        }",
+          "",
+          "        Crop corn = new Corn();",
+          "        if (corn instanceof AppleTree) {",
+          "            System.out.println(\"不会进入这里\");",
+          "        } else {",
+          "            System.out.println(\"这筐不是苹果树\");",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "class Crop { }",
+          "",
+          "class AppleTree extends Crop {",
+          "    void graft() {",
+          "        System.out.println(\"给苹果树嫁接\");",
+          "    }",
+          "}",
+          "",
+          "class Corn extends Crop { }"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · CastDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 CastDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java CastDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "给苹果树嫁接",
+              "这筐不是苹果树"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "先判断，再强转，再使用",
+        "text": "三步走：`if (crop instanceof AppleTree)` → `AppleTree apple = (AppleTree) crop;` → 调用 `apple.graft()`。`instanceof` 只回答“是不是”，不会帮你完成转换；Java 8 必须分开写。想避免强转，另一种办法是让父类或接口也声明这个方法，再在子类里重写它。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "instanceof 的三个边界",
+        "badge": "补充",
+        "text": "① `null instanceof 任意类型` 都是 `false`，不会抛异常；② 编译器会检查引用类型与目标类型是否可能相容：两个毫无继承关系的类通常直接报类型不兼容（JDK 8 的提示是 `incompatible types`）；③ 涉及接口时检查更宽松，因为子类可能实现该接口，但编译器已能确定不可能时（例如 `final` 类明确没有实现该接口）仍会报错。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 16+ 的模式匹配：只作了解",
+        "badge": "补充 · 版本",
+        "text": "Java 16 起可以用 `if (crop instanceof AppleTree apple) { apple.graft(); }`，判断成功时直接绑定变量；Java 21 也支持。Java 8 不支持这种写法，必须用上面的先判断、再强转。本关必答题一律按 Java 8 写法作答。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 接口多态：面向契约编程",
+        "anchor": "interface"
+      },
+      {
+        "type": "paragraph",
+        "text": "多态不要求一定是“父子类”。把一组共同能力提炼成接口，让每个实现类提供自己的做法，再通过接口引用调用，是更常用的多态方式。这样调用方只依赖接口，更换实现时不需要改写调用逻辑。"
+      },
+      {
+        "type": "code",
+        "filename": "PayDemo.java",
+        "language": "java",
+        "code": [
+          "public class PayDemo {",
+          "    public static void main(String[] args) {",
+          "        Payable[] methods = { new WechatPay(), new BalancePay() };",
+          "        for (Payable method : methods) {",
+          "            method.pay(68);",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "interface Payable {",
+          "    void pay(int amount);",
+          "}",
+          "",
+          "class WechatPay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        System.out.println(\"微信支付：\" + amount + \" 元\");",
+          "    }",
+          "}",
+          "",
+          "class BalancePay implements Payable {",
+          "    @Override",
+          "    public void pay(int amount) {",
+          "        System.out.println(\"余额支付：\" + amount + \" 元\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · PayDemo",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 PayDemo.java"
+          },
+          {
+            "kind": "command",
+            "text": "java PayDemo"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "微信支付：68 元",
+              "余额支付：68 元"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "三要素在接口版本里同样成立：接口与实现类之间是**实现关系**；`pay` 被重写；`Payable` 引用指向实现类对象。注意：实现接口方法的访问权限必须是 `public`，接口中的抽象方法隐式就是 `public abstract`。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "接口多态的常见用法",
+        "badge": "补充",
+        "text": "把接口放在方法参数或数组元素里，调用方只面向接口编程。例如 `void checkout(Payable payable) { payable.pay(68); }`，传入任何实现类都能工作。这也是下一关“抽象类与接口”要展开的方向。"
+      },
+      {
+        "type": "heading",
+        "text": "7. 常见的五个坑",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "shuffle",
+            "title": "把转型当多态的类型",
+            "text": "把“向上转型、向下转型”当成多态的分类，忽略了重写和动态分派。",
+            "fix": "记住三要素：继承或接口实现、重写、父类或接口引用指向子类对象；转型只是用法。"
+          },
+          {
+            "icon": "square-code",
+            "title": "以为字段也会“重写”",
+            "text": "`Crop c = new AppleTree(); c.label` 取的是 `Crop` 的 `label`，字段只是隐藏。",
+            "fix": "字段看引用类型；需要多态行为时，用方法封装字段读取，并重写该方法。"
+          },
+          {
+            "icon": "layers",
+            "title": "认为父类引用只会调用父类版本",
+            "text": "若子类重写了方法，运行时就执行子类版本；未重写才执行父类版本。",
+            "fix": "方法看运行时对象；不确定时看有没有 `@Override` 和实际对象类型。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "不做判断就向下转型",
+            "text": "编译通过只能说明类型可能相容；实际对象不对时，运行时抛 `ClassCastException`。",
+            "fix": "先 `instanceof` 判断，再强转；`null` 的 `instanceof` 结果是 `false`。"
+          },
+          {
+            "icon": "list-ordered",
+            "title": "把重载当成重写",
+            "text": "重载在编译期按引用类型和实参选签名；重写在运行期按对象类型选实现。",
+            "fix": "重载看参数列表，重写看签名一致与继承关系；加上 `@Override` 让编译器核对。"
+          },
+          {
+            "icon": "layers",
+            "title": "用引用调用 static 方法",
+            "text": "`crop.introduce()` 能编译，但执行的是 `Crop.introduce()`；`static` 方法不参与动态分派。",
+            "fix": "用类名调用 `Crop.introduce()`；别用对象调用静态方法。"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "8. 带走这 6 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "运行时多态三要素：继承或接口实现、方法重写、父类或接口引用指向子类对象。",
+          "向上转型自动且安全，但能调用哪些成员由引用类型决定；向下转型必须显式强转，并用 `instanceof` 先判断。",
+          "被重写的实例方法看运行时对象；字段、`static` 方法、`private` 方法不参与多态；`final` 方法不可被重写。",
+          "重载在编译期按引用类型和实参选签名，重写在运行期按对象实际类型选实现；`@Override` 是编译器检查器。",
+          "接口多态同样常见：`Payable p = new WechatPay(); p.pay(68);`，实现方法必须是 `public`。",
+          "Java 8 的 `instanceof` 只判断、不绑定变量；`if (x instanceof T t)` 是 Java 16+ 的补充写法。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "下一关，我们会把“抽象类”和“接口”这两种抽象工具放在一起比较：什么时候用抽象类，什么时候用接口，Java 8 的 default 与 static 又带来哪些变化。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把多态变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都先给提示、再给思路、最后展示答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l14-predict",
+        "type": "predict-output",
+        "title": "预测输出：一筐作物，各说各话",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出 6 行输出（行末空格可忽略）。",
+        "filename": "PolyOutput.java",
+        "code": [
+          "public class PolyOutput {",
+          "    public static void main(String[] args) {",
+          "        Crop[] crops = { new AppleTree(), new Corn(), new AppleTree() };",
+          "        for (Crop crop : crops) {",
+          "            System.out.println(crop.label);",
+          "            crop.harvest();",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "class Crop {",
+          "    String label = \"作物\";",
+          "",
+          "    void harvest() {",
+          "        System.out.println(\"收获作物\");",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String label = \"苹果树\";",
+          "",
+          "    @Override",
+          "    void harvest() {",
+          "        System.out.println(\"摘苹果\");",
+          "    }",
+          "}",
+          "",
+          "class Corn extends Crop {",
+          "    String label = \"玉米\";",
+          "",
+          "    @Override",
+          "    void harvest() {",
+          "        System.out.println(\"掰玉米\");",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行写出输出……",
+        "answer": [
+          "作物",
+          "摘苹果",
+          "作物",
+          "掰玉米",
+          "作物",
+          "摘苹果"
+        ],
+        "hint": "`crop.label` 是字段访问，先看引用类型 `Crop` 中声明了什么；`crop.harvest()` 是实例方法调用，再看对象实际是 `AppleTree` 还是 `Corn`。",
+        "insight": "循环变量 `crop` 的编译期类型始终是 `Crop`。数组里三个对象的实际类型依次是 `AppleTree`、`Corn`、`AppleTree`。每个 `label` 都取 `Crop` 的字段“作物”；每个 `harvest()` 都分派到实际类型重写后的版本：摘苹果、掰玉米、摘苹果。",
+        "explanation": "逐行看：第 1 个元素是 `AppleTree`，`label` 取“作物”，`harvest()` 输出“摘苹果”；第 2 个元素是 `Corn`，字段仍是“作物”，方法输出“掰玉米”；第 3 个元素又是 `AppleTree`，输出“作物”“摘苹果”。所以 6 行输出为：作物、摘苹果、作物、掰玉米、作物、摘苹果。若把 `label` 换成被子类重写的 `getLabel()` 方法，才会跟着对象类型走；字段本身不参与动态分派。"
+      },
+      {
+        "id": "l14-bug",
+        "type": "find-bug",
+        "title": "找 Bug：能编译，为什么一运行就崩？",
+        "xp": 15,
+        "prompt": "`DowncastBug.java` 能通过编译，但运行时会抛出异常。请指出导致异常的那一行（只有一行）。",
+        "filename": "DowncastBug.java",
+        "codeLines": [
+          "public class DowncastBug {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new Corn();",
+          "        AppleTree apple = (AppleTree) crop;",
+          "        apple.graft();",
+          "        System.out.println(\"嫁接完成\");",
+          "    }",
+          "}",
+          "",
+          "class Crop { }",
+          "",
+          "class AppleTree extends Crop {",
+          "    void graft() { System.out.println(\"给苹果树嫁接\"); }",
+          "}",
+          "",
+          "class Corn extends Crop { }"
+        ],
+        "correctLines": [
+          4
+        ],
+        "answer": "第 4 行：`AppleTree apple = (AppleTree) crop;`。`crop` 实际指向 `Corn` 对象，强转失败，抛出 `ClassCastException`。",
+        "hint": "编译只检查 `Crop` 和 `AppleTree` 是否有继承关系，不会知道运行时放进 `crop` 的到底是哪种作物。先找出第 3 行创建的对象类型。",
+        "insight": "第 3 行 `Crop crop = new Corn();` 中，对象实际是 `Corn`。`Corn` 和 `AppleTree` 都是 `Crop` 的子类，但 `Corn` 不是 `AppleTree`，所以第 4 行把 `crop` 强转为 `AppleTree` 时，JVM 在运行时抛出 `ClassCastException`。",
+        "explanation": "第 4 行的强转语法合法，编译器不会阻止；但运行时对象是 `Corn`，不可当作 `AppleTree` 使用。正确做法是先判断 `if (crop instanceof AppleTree)` 再强转，或者根本不要强转——调用父类已有的方法。第 5 行 `apple.graft()` 本身没问题，它的执行要以第 4 行成功为前提。"
+      },
+      {
+        "id": "l14-fill",
+        "type": "fill-blank",
+        "title": "代码填空：补全安全的向下转型",
+        "xp": 15,
+        "prompt": "从词库里选词填空，补齐 `SafeCast.java`。填完后程序应能编译运行，并输出“嫁接成功”。",
+        "filename": "SafeCast.java",
+        "template": [
+          "public class SafeCast {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        if (crop {{1}} AppleTree) {",
+          "            {{2}} apple = (AppleTree) crop;",
+          "            apple.graft();",
+          "        } else {",
+          "            System.out.println(\"不是苹果树\");",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "class Crop { }",
+          "",
+          "class AppleTree {{3}} Crop {",
+          "    void graft() {",
+          "        System.out.println(\"嫁接成功\");",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "instanceof"
+          },
+          {
+            "id": "2",
+            "answer": "AppleTree"
+          },
+          {
+            "id": "3",
+            "answer": "extends"
+          }
+        ],
+        "bank": [
+          "instanceof",
+          "AppleTree",
+          "extends",
+          "implements",
+          "new",
+          "Crop"
+        ],
+        "answer": "`instanceof`；`AppleTree`；`extends`。",
+        "hint": "判断对象是不是某个类型，用哪个关键字？要调用 `graft()`，变量 `apple` 应该声明成哪个类型？类继承类用哪个关键字？",
+        "insight": "`crop {{1}} AppleTree` 是在做类型判断，填 `instanceof`；要调用 `AppleTree` 新增的 `graft()`，变量必须声明为 `AppleTree`，空 2 填 `AppleTree`；`AppleTree extends Crop`，空 3 填 `extends`。",
+        "explanation": "填好后：`if (crop instanceof AppleTree)` 先判断，再强转为 `AppleTree` 并调用 `graft()`；`AppleTree apple = (AppleTree) crop;` 让 `apple` 具备调用 `graft()` 的类型；`AppleTree extends Crop` 表示继承。`implements` 用于实现接口，`new` 用来创建对象，`Crop` 类型的变量缺少 `graft()` 方法，都会编译失败，不符合空位。"
+      },
+      {
+        "id": "l14-order",
+        "type": "order-lines",
+        "title": "代码排序：让接口多态跑起来",
+        "xp": 15,
+        "prompt": "下面 11 行代码被打乱了。请把 `OrderPay.java` 排成能编译、输出“微信支付：50 元”和“true”两行的程序。",
+        "lines": [
+          {
+            "id": "impl-body",
+            "text": "    public void pay(int amount) { System.out.println(\"微信支付：\" + amount + \" 元\"); }"
+          },
+          {
+            "id": "main-head",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "impl-head",
+            "text": "class WechatPay implements Payable {"
+          },
+          {
+            "id": "order-close",
+            "text": "} // OrderPay 结束"
+          },
+          {
+            "id": "ref",
+            "text": "        Payable pay = new WechatPay();"
+          },
+          {
+            "id": "iface",
+            "text": "interface Payable { void pay(int amount); }"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(pay instanceof WechatPay);"
+          },
+          {
+            "id": "order-head",
+            "text": "public class OrderPay {"
+          },
+          {
+            "id": "impl-close",
+            "text": "} // WechatPay 结束"
+          },
+          {
+            "id": "call",
+            "text": "        pay.pay(50);"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          }
+        ],
+        "correctOrder": [
+          "order-head",
+          "main-head",
+          "ref",
+          "call",
+          "print",
+          "main-close",
+          "order-close",
+          "iface",
+          "impl-head",
+          "impl-body",
+          "impl-close"
+        ],
+        "answer": [
+          "public class OrderPay {",
+          "    public static void main(String[] args) {",
+          "        Payable pay = new WechatPay();",
+          "        pay.pay(50);",
+          "        System.out.println(pay instanceof WechatPay);",
+          "    }",
+          "} // OrderPay 结束",
+          "interface Payable { void pay(int amount); }",
+          "class WechatPay implements Payable {",
+          "    public void pay(int amount) { System.out.println(\"微信支付：\" + amount + \" 元\"); }",
+          "} // WechatPay 结束"
+        ],
+        "hint": "类先包住 `main`。`main` 里先创建 `Payable` 引用指向 `WechatPay`，再调用 `pay(50)`，最后打印 `instanceof` 结果。接口和实现类写在 `OrderPay` 后面。两行以 `}` 开头的结束行都有注释，能帮你区分。",
+        "insight": "`public class OrderPay` 包住 `main`；`main` 内三句的顺序是：创建引用 → 调用方法 → 打印判断结果；关闭 `main` 再关闭主类；随后声明 `Payable` 接口和 `WechatPay` 实现类，实现类中重写 `public void pay(int amount)`。",
+        "explanation": "排好后依次输出：`微信支付：50 元`；`pay` 实际指向 `WechatPay`，所以 `pay instanceof WechatPay` 为 `true`。实现接口方法必须加 `public`；`Payable pay = new WechatPay();` 是接口多态的向上转型。"
+      },
+      {
+        "id": "l14-why",
+        "type": "short-answer",
+        "title": "解释为什么：同一条引用，两种结果",
+        "xp": 15,
+        "prompt": "设 `Crop` 声明了字段 `label = \"作物\"` 和实例方法 `harvest()`（输出“收获作物”）；`AppleTree` 继承 `Crop`，重新声明字段 `label = \"苹果树\"` 并重写 `harvest()`（输出“摘苹果”）。现在写 `Crop c = new AppleTree();`，为什么 `c.label` 输出“作物”，而 `c.harvest()` 却输出“摘苹果”？请用一段话解释，并点明这体现了哪条规则。",
+        "placeholder": "试着写成一段完整的“因为……所以……”",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 `harvest()` 是被 `AppleTree` 重写的实例方法，运行时按对象实际类型分派，所以输出“摘苹果”",
+            "hint": "实例方法调用时，看的是运行时对象还是引用类型？"
+          },
+          {
+            "id": "r2",
+            "label": "指出 `label` 是字段，字段不参与动态分派；通过 `Crop` 引用访问时取 `Crop` 中声明的字段，所以输出“作物”",
+            "hint": "字段是被隐藏还是被重写？访问字段时看哪个类型？"
+          },
+          {
+            "id": "r3",
+            "label": "指出 `Crop c = new AppleTree()` 是向上转型：引用类型是 `Crop`、实际对象是 `AppleTree`，两套规则因此给出不同结果",
+            "hint": "父类引用指向子类对象时，能访问的成员由谁决定？"
+          }
+        ],
+        "referenceAnswer": "`c` 的引用类型是 `Crop`，实际对象是 `AppleTree`。`harvest()` 是被 `AppleTree` 重写的实例方法，调用时在运行期按对象实际类型分派，因此输出“摘苹果”；`label` 是字段，字段不参与动态分派、只会被隐藏，访问字段时按引用类型 `Crop` 选择，因此输出“作物”。",
+        "answer": "`harvest()` 是被重写的实例方法，运行时按对象实际类型分派，输出“摘苹果”；`label` 是字段，字段不参与多态，按引用类型 `Crop` 访问，输出“作物”。",
+        "hint": "分别问两个问题：这个方法有没有被重写？这个成员是字段还是实例方法？",
+        "insight": "`Crop c = new AppleTree();` 是向上转型：引用类型是 `Crop`，运行时对象是 `AppleTree`。对实例方法，JVM 看运行时对象，选中被重写的版本；对字段，编译器只看引用类型，选中 `Crop.label`。两套规则不同，所以同一引用能走出两种结果。",
+        "explanation": "字段没有“重写”一说：子类声明同名字段只会**隐藏**父类字段，值由引用类型决定。实例方法则不同，只要被重写，运行时就会分派到子类版本；`@Override` 能帮编译器确认重写签名。若 `AppleTree` 没有重写 `harvest()`，`c.harvest()` 就会执行 `Crop` 的版本。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次 AI 交来一段“统一收获播报”，还逐行预测了输出。代码能编译，但它的解释里混进了旧笔记的错误。请把审查员模式打开：先读代码，再逐条核对 AI 的判断。",
+    "exercise": {
+      "id": "l14-ai",
+      "type": "multi-choice",
+      "title": "AI 的播报预测，错在哪里？",
+      "xp": 20,
+      "aiClaim": "对象实际是 AppleTree，所以字段 label、实例方法 harvest()、静态方法 introduce() 都会执行 AppleTree 的版本，输出依次是：苹果树、摘苹果、我是苹果树、true。",
+      "filename": "AiPoly.java",
+      "prompt": "下面的程序可以在 Java 8 下编译运行。AI 对 4 行输出的预测中，哪些判断是**正确**的？选出所有正确项。",
+      "code": [
+        "public class AiPoly {",
+        "    public static void main(String[] args) {",
+        "        Crop crop = new AppleTree();",
+        "        System.out.println(crop.label);",
+        "        crop.harvest();",
+        "        crop.introduce();",
+        "        System.out.println(crop instanceof AppleTree);",
+        "    }",
+        "}",
+        "",
+        "class Crop {",
+        "    String label = \"作物\";",
+        "",
+        "    void harvest() {",
+        "        System.out.println(\"收获作物\");",
+        "    }",
+        "",
+        "    static void introduce() {",
+        "        System.out.println(\"我是作物\");",
+        "    }",
+        "}",
+        "",
+        "class AppleTree extends Crop {",
+        "    String label = \"苹果树\";",
+        "",
+        "    @Override",
+        "    void harvest() {",
+        "        System.out.println(\"摘苹果\");",
+        "    }",
+        "",
+        "    static void introduce() {",
+        "        System.out.println(\"我是苹果树\");",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "第 1 行实际输出“作物”：`label` 是字段，字段不参与动态分派，访问时看引用类型 `Crop`。"
+        },
+        {
+          "id": "B",
+          "label": "第 2 行实际输出“摘苹果”：`harvest()` 被 `AppleTree` 重写，实例方法按对象实际类型分派。"
+        },
+        {
+          "id": "C",
+          "label": "第 3 行实际输出“我是苹果树”：`static` 方法也会被重写，并按运行时对象分派。"
+        },
+        {
+          "id": "D",
+          "label": "`crop.introduce()` 会编译失败，因为 `static` 方法不可用对象引用调用。"
+        },
+        {
+          "id": "E",
+          "label": "第 4 行 `crop instanceof AppleTree` 为 `false`，因为 `crop` 的引用类型是 `Crop`。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。",
+      "hint": "分别用三把尺子量：字段看引用类型，重写的实例方法看运行时对象，`static` 方法看引用类型（且应通过类名调用）。`instanceof` 判断的是引用背后的实际对象。",
+      "insight": "`crop` 的引用类型是 `Crop`，运行时对象是 `AppleTree`。字段 `label` 取 `Crop` 的“作物”；`harvest()` 被重写，执行 `AppleTree` 的“摘苹果”；`crop.introduce()` 虽然可以用对象引用调用（能编译），但 `static` 方法不参与动态分派，所以执行 `Crop` 的“我是作物”；`crop` 实际指向 `AppleTree`，`instanceof` 为 `true`。",
+      "explanation": "A、B 正确。C 错在把 `static` 方法当成了可重写方法：`AppleTree.introduce()` 只是隐藏，不是重写；D 错在 `引用.staticMethod()` 语法上是合法的（会有静态调用提示，但不推荐），不会编译失败；E 错在 `instanceof` 看的是运行时对象类型，不是引用类型。程序实际输出：作物、摘苹果、我是作物、true。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把“统一播报”送上线",
+    "intro": "果香小铺的支付与收获播报要一起上线。三道门分别考：编译期与运行期怎么分工、怎么安全调用子类独有方法、以及那些“看起来像多态”的成员到底听谁的。全部通过，本关通关。",
+    "steps": [
+      {
+        "id": "l14-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：到底调用了哪个 show？",
+        "xp": 15,
+        "prompt": "阅读程序，选出 Java 8 下的正确输出。",
+        "filename": "BossPoly.java",
+        "code": [
+          "public class BossPoly {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        crop.show(\"苹果\");",
+          "        crop.show(Integer.valueOf(8));",
+          "    }",
+          "}",
+          "",
+          "class Crop {",
+          "    void show(Object value) {",
+          "        System.out.println(\"作物看到：\" + value);",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    @Override",
+          "    void show(Object value) {",
+          "        System.out.println(\"苹果树看到：\" + value);",
+          "    }",
+          "",
+          "    void show(String value) {",
+          "        System.out.println(\"苹果树认识：\" + value);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "第一行“苹果树认识：苹果”，第二行“苹果树看到：8”。"
+          },
+          {
+            "id": "B",
+            "label": "第一行“苹果树看到：苹果”，第二行“苹果树看到：8”。"
+          },
+          {
+            "id": "C",
+            "label": "第一行“作物看到：苹果”，第二行“作物看到：8”。"
+          },
+          {
+            "id": "D",
+            "label": "编译失败：`Crop` 中没有 `show(String)` 方法。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。第一行“苹果树看到：苹果”，第二行“苹果树看到：8”。",
+        "hint": "先看 `crop` 的引用类型是 `Crop` 还是 `AppleTree`，再想在 `Crop` 中能看见哪些 `show` 重载；签名选好之后，再看它有没有被重写。",
+        "insight": "`crop` 的编译期类型是 `Crop`，只有 `show(Object)` 对它可见；`AppleTree.show(String)` 是子类新增的重载，不可通过 `Crop` 引用选中。因此两次调用都在编译期选中 `show(Object)`，而它被 `AppleTree` 重写，运行时分派到子类版本：`苹果树看到：苹果`、`苹果树看到：8`。",
+        "explanation": "重载在编译期按引用类型和实参选签名，重写在运行期按对象实际类型选实现。`Crop` 引用看不到 `AppleTree.show(String)`，所以不会调用“苹果树认识”；`show(Object)` 又已被重写，所以也不会输出“作物看到”。这与 D 相反：调用合法，且能编译。"
+      },
+      {
+        "id": "l14-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把安全转型的代码排好",
+        "xp": 15,
+        "prompt": "下面 13 行代码被打乱了。请按正确顺序点击，让 `BossOrder.java` 能编译并输出“嫁接成功”。",
+        "lines": [
+          {
+            "id": "graft",
+            "text": "    void graft() { System.out.println(\"嫁接成功\"); }"
+          },
+          {
+            "id": "if-head",
+            "text": "        if (crop instanceof AppleTree) {"
+          },
+          {
+            "id": "main-close",
+            "text": "    }"
+          },
+          {
+            "id": "crop-decl",
+            "text": "class Crop { }"
+          },
+          {
+            "id": "class-close",
+            "text": "} // BossOrder 结束"
+          },
+          {
+            "id": "create",
+            "text": "        Crop crop = new AppleTree();"
+          },
+          {
+            "id": "tree-head",
+            "text": "class AppleTree extends Crop {"
+          },
+          {
+            "id": "if-close",
+            "text": "        }"
+          },
+          {
+            "id": "main-head",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "cast",
+            "text": "            AppleTree apple = (AppleTree) crop;"
+          },
+          {
+            "id": "tree-close",
+            "text": "} // AppleTree 结束"
+          },
+          {
+            "id": "class-head",
+            "text": "public class BossOrder {"
+          },
+          {
+            "id": "call",
+            "text": "            apple.graft();"
+          }
+        ],
+        "correctOrder": [
+          "class-head",
+          "main-head",
+          "create",
+          "if-head",
+          "cast",
+          "call",
+          "if-close",
+          "main-close",
+          "class-close",
+          "crop-decl",
+          "tree-head",
+          "graft",
+          "tree-close"
+        ],
+        "answer": [
+          "public class BossOrder {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        if (crop instanceof AppleTree) {",
+          "            AppleTree apple = (AppleTree) crop;",
+          "            apple.graft();",
+          "        }",
+          "    }",
+          "} // BossOrder 结束",
+          "class Crop { }",
+          "class AppleTree extends Crop {",
+          "    void graft() { System.out.println(\"嫁接成功\"); }",
+          "} // AppleTree 结束"
+        ],
+        "hint": "先创建 `Crop` 引用指向 `AppleTree`；`if` 先判断，再在分支内强转并调用 `graft()`；闭合 `if` 和 `main`，再闭合 `BossOrder`；最后声明 `Crop` 与 `AppleTree` 两个类。两个 `}` 行带有注释，注意区分。",
+        "insight": "判断通过后，`crop` 实际是 `AppleTree`，强转安全，调用 `graft()` 输出“嫁接成功”。代码结构上，`if` 在 `main` 内，`main` 在 `BossOrder` 类内；`Crop` 与 `AppleTree` 是另外的顶层类。",
+        "explanation": "顺序为：类声明 → main → 创建引用 → instanceof 判断 → 强转 → 调用 graft → 闭合 if/main/类 → 声明 Crop → 声明 AppleTree（含 graft）→ 闭合。若先强转后判断，就失去了 `instanceof` 的保护；若把两个顶层类写进 `BossOrder` 的大括号内，`main` 的闭合顺序也会不对。"
+      },
+      {
+        "id": "l14-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些说法正确？",
+        "xp": 10,
+        "prompt": "下面程序可以编译运行。选出所有**正确**的说法。",
+        "filename": "BossCheck.java",
+        "code": [
+          "public class BossCheck {",
+          "    public static void main(String[] args) {",
+          "        Crop crop = new AppleTree();",
+          "        crop.harvest();",
+          "        System.out.println(crop.label);",
+          "        System.out.println(crop instanceof Crop);",
+          "        System.out.println(crop instanceof Corn);",
+          "    }",
+          "}",
+          "",
+          "class Crop {",
+          "    String label = \"作物\";",
+          "",
+          "    void harvest() {",
+          "        System.out.println(\"收获作物\");",
+          "    }",
+          "}",
+          "",
+          "class AppleTree extends Crop {",
+          "    String label = \"苹果树\";",
+          "",
+          "    @Override",
+          "    void harvest() {",
+          "        System.out.println(\"摘苹果\");",
+          "    }",
+          "}",
+          "",
+          "class Corn extends Crop { }"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`crop.harvest()` 实际执行 `AppleTree` 的版本，输出“摘苹果”。"
+          },
+          {
+            "id": "B",
+            "label": "`crop.label` 输出“苹果树”，因为对象是 `AppleTree`。"
+          },
+          {
+            "id": "C",
+            "label": "`crop instanceof Crop` 与 `crop instanceof Corn` 都编译通过，结果依次是 `true`、`false`。"
+          },
+          {
+            "id": "D",
+            "label": "如果把 `new AppleTree()` 换成 `new Corn()`，`crop instanceof AppleTree` 会在编译期报错。"
+          },
+          {
+            "id": "E",
+            "label": "`crop.harvest()` 的方法体在编译期就确定调用 `Crop` 的版本，运行时不会再改变。"
+          }
+        ],
+        "correct": [
+          "A",
+          "C"
+        ],
+        "answer": "A、C。",
+        "hint": "逐条对照：实例方法被重写后看运行时对象；字段看引用类型；`instanceof` 看实际对象，并且先过编译期类型检查。",
+        "insight": "`crop` 实际是 `AppleTree`。`harvest()` 被重写，运行“摘苹果”；`label` 是字段，取 `Crop` 的“作物”；`crop instanceof Crop` 为 `true`，`crop instanceof Corn` 为 `false`，两者都能编译，因为 `Crop` 与 `Corn` 有继承关系；`harvest()` 的实现不是在编译期定死的，而是在运行时按对象类型分派。",
+        "explanation": "A、C 正确，B 错在字段不参与多态；D 错在 `Crop` 与 `AppleTree` 有继承关系，`crop instanceof AppleTree` 能编译，只是当实际对象是 `Corn` 时结果为 `false`；E 错在把重写的实例方法当成了编译期绑定。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 多态",
+    "intro": "如果你已经学过继承与方法重写，可以用 3 道题测试自己是否掌握多态的核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 14 关学习。",
+    "exercises": [
+      {
+        "id": "l14-place-1",
+        "type": "single-choice",
+        "title": "同一对象，两种输出",
+        "xp": 0,
+        "prompt": "下面程序在 Java 8 下的输出是什么？",
+        "filename": "PlacePoly.java",
+        "code": [
+          "public class PlacePoly {",
+          "    public static void main(String[] args) {",
+          "        Fruit fruit = new Apple();",
+          "        System.out.println(fruit.name);",
+          "        fruit.taste();",
+          "        System.out.println(((Apple) fruit).name);",
+          "    }",
+          "}",
+          "",
+          "class Fruit {",
+          "    String name = \"水果\";",
+          "",
+          "    void taste() {",
+          "        System.out.println(\"水果的味道\");",
+          "    }",
+          "}",
+          "",
+          "class Apple extends Fruit {",
+          "    String name = \"苹果\";",
+          "",
+          "    @Override",
+          "    void taste() {",
+          "        System.out.println(\"脆甜\");",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "水果、脆甜、苹果"
+          },
+          {
+            "id": "B",
+            "label": "苹果、脆甜、苹果"
+          },
+          {
+            "id": "C",
+            "label": "水果、水果的味道、水果"
+          },
+          {
+            "id": "D",
+            "label": "苹果、脆甜、水果"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。水果、脆甜、苹果。",
+        "hint": "前两行分别通过 `Fruit` 引用访问字段和调用被重写的方法；第三行先向下转型，再访问 `Apple` 自己的字段。",
+        "insight": "`Fruit fruit = new Apple();` 中，`fruit.name` 按引用类型 `Fruit` 取“水果”；`fruit.taste()` 是重写方法，运行时执行 `Apple` 的“脆甜”；`((Apple) fruit).name` 先强转为 `Apple`，再按 `Apple` 访问字段“苹果”。",
+        "explanation": "字段看引用类型，重写方法看运行时对象。第一次字段访问的引用类型是 `Fruit`，第二次向下转型后引用类型是 `Apple`，所以同一对象的 `name` 在两处分别取到“水果”和“苹果”；`taste()` 则始终是 `Apple` 的重写版本。"
+      },
+      {
+        "id": "l14-place-2",
+        "type": "single-choice",
+        "title": "instanceof 与安全转型",
+        "xp": 0,
+        "prompt": "关于 Java 8 的 `instanceof` 和向下转型，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`null instanceof Object` 的结果是 `false`，不会抛出空指针异常。"
+          },
+          {
+            "id": "B",
+            "label": "`null instanceof Object` 会抛出 `NullPointerException`。"
+          },
+          {
+            "id": "C",
+            "label": "两个毫无继承关系的类之间也可以随意使用 `instanceof`，编译器不会检查。"
+          },
+          {
+            "id": "D",
+            "label": "只要向下转型的代码能编译通过，运行时就一定成功。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。`null instanceof 任意类型` 都是 `false`。",
+        "hint": "`instanceof` 先看左边是不是 `null`；编译器也会检查类型是否相容；强转只保证语法可能成立。",
+        "insight": "`null instanceof T` 恒为 `false`；`instanceof` 的编译期检查会不允许明显不可能的类型组合；向下转型是否成功，要看运行时对象的实际类型，不安全时抛 `ClassCastException`。",
+        "explanation": "A 正确，B 的“抛空指针”与事实相反；C 错，编译器会检查类型相容性；D 错，编译只证明类型之间可能相容，不证明实际对象就是目标类型。"
+      },
+      {
+        "id": "l14-place-3",
+        "type": "single-choice",
+        "title": "三要素与常见误区",
+        "xp": 0,
+        "prompt": "关于运行时多态，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "只要子类写了同名方法，通过父类引用调用它就一定会执行子类版本，即使它是 `static` 方法或字段。"
+          },
+          {
+            "id": "B",
+            "label": "三要素是：继承或接口实现关系、方法重写、父类或接口引用指向子类对象。"
+          },
+          {
+            "id": "C",
+            "label": "向上转型必须显式强转，而且可能抛出 `ClassCastException`。"
+          },
+          {
+            "id": "D",
+            "label": "字段、`static` 方法和 `private` 方法都会像被重写的实例方法一样动态分派。"
+          }
+        ],
+        "correct": [
+          "B"
+        ],
+        "answer": "B。三要素是继承或接口实现、方法重写、父类或接口引用指向子类对象。",
+        "hint": "把三要素想清楚：关系、重写、指向。再排除把字段、静态、私有方法混进来的选项。",
+        "insight": "运行时多态需要三个条件同时成立：继承或接口实现、方法重写、父类或接口引用指向子类对象。向上转型自动完成且安全；字段、`static` 方法、`private` 方法不参与动态分派；字段只能被隐藏，`static` 方法只能被隐藏。",
+        "explanation": "B 是三要素的准确表述。A、D 把字段、`static` 方法、`private` 方法当成了可动态分派的成员；C 把向上转型和向下转型的安全性说反了：向上转型自动且安全，向下转型才需要强转，并可能抛 `ClassCastException`。"
+      }
+    ]
+  }
+}

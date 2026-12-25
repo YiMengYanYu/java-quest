@@ -1,0 +1,1571 @@
+{
+  "schemaVersion": 1,
+  "id": 10,
+  "part": "基础篇",
+  "chapterRef": "基础篇 · 第十章",
+  "title": "有参方法与对象数组",
+  "headline": "把数据递进去，把对象排成队。",
+  "intro": "方法开始接收参数，对象开始排成数组。这一关拆开形参实参、访问权限、值传递、对象数组与对象组合，顺手纠正“new 完数组就完事”的常见误会。",
+  "minutes": 40,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "cyan",
+  "objectives": [
+    {
+      "icon": "puzzle",
+      "title": "看懂形参实参与兼容匹配",
+      "text": "按位置传参，分清形参与实参，认识方法重载"
+    },
+    {
+      "icon": "shield",
+      "title": "分清四种访问权限",
+      "text": "public、protected、默认、private 各管到哪里"
+    },
+    {
+      "icon": "layers",
+      "title": "掌握值传递的两条路径",
+      "text": "基本类型复制值，对象类型复制引用"
+    },
+    {
+      "icon": "boxes",
+      "title": "逐个实例化对象数组",
+      "text": "数组槽位、组合字段默认都是 null"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说，数组建好学生就都在了",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺要一次给三位新生建档。AI 新建了一个长度为 3 的 `Student[]`，说：“数组已经建好，三个学生都在里面，直接写名字就行。”"
+      },
+      {
+        "type": "code",
+        "filename": "RosterStory.java",
+        "language": "java",
+        "code": [
+          "public class RosterStory {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[3];",
+          "        students[0].name = \"小桃\";",
+          "        students[1].name = \"小梨\";",
+          "        students[2].name = \"小杏\";",
+          "        System.out.println(students.length + \" 位同学已建档\");",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "    int score;",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "这段代码能通过 `javac`，AI 的保证听起来也合理：数组都 new 出来了，元素总该有了吧？"
+      },
+      {
+        "type": "paragraph",
+        "text": "真正运行却抛出 `NullPointerException`，停在第一句 `students[0].name = ...`。三个学生到底在哪里？"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "数组有长度，不等于元素有对象",
+        "text": "`new Student[3]` 只创建数组对象，三个槽位里都是 null 引用。要访问 `students[0].name`，先让 `students[0]` 指向一个真正的 Student。"
+      },
+      {
+        "type": "quote",
+        "text": "数组只是排好了三个座位；每个座位上有没有人，要逐个 new 出来。",
+        "source": "—— 这一关最想送给你的一句话"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关，我们先把参数递进方法，再把学生对象一个个放进数组。先看路线："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的“空座位”"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "参数、权限、值传递与数组"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出 null 与引用误会"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "让学生名册上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；少看答案，三星才会为你亮起。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都在 **Java 8** 下编译验证。`new Student[3]`、引用默认 null、值传递规则在 Java 8 下都成立；后续关卡还会学构造方法、封装和集合，本关不依赖它们。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "为什么值传递这么重要？",
+        "badge": "补充",
+        "text": "AI 审查中最常见的误会之一：以为方法里的 `student = new Student()` 能替换调用方的对象。这一关把基本类型与引用类型两条路径画清，后面学封装、集合、继承都会反复用到。"
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，先记住这个画面：数组里有三个座位，但每个座位上还没有人。我们从“把数据递进方法”开始拆。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "参数、权限、值传递与对象数组",
+    "subtitle": "读短段、看代码、画引用图。先理解，再记忆。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 有参方法：把数据递进去",
+        "anchor": "params"
+      },
+      {
+        "type": "paragraph",
+        "text": "没有参数的方法每次做同样的事；有参方法把每次不同的数据从调用处递进来。声明时写出每个形参的类型和名字，调用时按位置传入实参。参数让方法从“固定动作”变成“可复用的能力”。"
+      },
+      {
+        "type": "code",
+        "filename": "ParamIntroDemo.java",
+        "language": "java",
+        "code": [
+          "public class ParamIntroDemo {",
+          "    public static void main(String[] args) {",
+          "        ParamIntroDemo demo = new ParamIntroDemo();",
+          "        demo.welcome(\"小桃\", 3);",
+          "        demo.welcome(\"小梨\", 5);",
+          "    }",
+          "",
+          "    void welcome(String name, int count) {",
+          "        System.out.println(name + \"，今日有 \" + count + \" 个果篮待打包\");",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "anatomy",
+        "title": "逐块认领：void welcome(String name, int count)",
+        "items": [
+          {
+            "token": "void",
+            "label": "无返回值",
+            "desc": "只执行动作，不交回结果；方法体可以省略 return。"
+          },
+          {
+            "token": "welcome",
+            "label": "方法名",
+            "desc": "调用时用这个名字。"
+          },
+          {
+            "token": "String name",
+            "label": "形参",
+            "desc": "方法声明里的占位变量，调用时接收实参的值。"
+          },
+          {
+            "token": "int count",
+            "label": "形参",
+            "desc": "多个形参用逗号分隔，位置决定配对。"
+          },
+          {
+            "token": "demo.welcome(\"小桃\", 3)",
+            "label": "调用与实参",
+            "desc": "按声明顺序传入两个实参；调用开始时形参分别得到它们的值。"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "headers": [
+          "对比",
+          "形参",
+          "实参"
+        ],
+        "rows": [
+          [
+            "出现位置",
+            "方法声明/定义的参数列表",
+            "方法调用时括号里传入的值"
+          ],
+          [
+            "作用",
+            "方法体里使用的局部变量名",
+            "为形参提供本次调用的实际值"
+          ],
+          [
+            "例子",
+            "`welcome(String name, int count)` 里的 name、count",
+            "`demo.welcome(\"小桃\", 3)` 里的 `\"小桃\"`、`3`"
+          ],
+          [
+            "关系",
+            "每次调用都重新绑定一次",
+            "按位置与形参配对，类型要兼容"
+          ],
+          [
+            "生命周期",
+            "只在本次方法调用中有效",
+            "表达式求值后传给方法（对象类型传引用副本）"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记说实参必须和形参“类型、数量、顺序一一对应”，太严了。数量与顺序要对应；类型不必完全相同，但要能兼容匹配：`int` 可以传给 `long` 或 `double` 形参（自动拓宽），在后续继承中，子类对象也可以传给父类形参。反过来，`long` 实参不可自动塞进 `int` 形参，需要显式转换。"
+      },
+      {
+        "type": "code",
+        "filename": "OverloadDemo.java",
+        "language": "java",
+        "code": [
+          "public class OverloadDemo {",
+          "    public static void main(String[] args) {",
+          "        OverloadDemo demo = new OverloadDemo();",
+          "        System.out.println(demo.cost(3));",
+          "        System.out.println(demo.cost(3, 5));",
+          "        demo.cost(3.0);",
+          "    }",
+          "",
+          "    double cost(int count) {",
+          "        return count * 2.0;",
+          "    }",
+          "",
+          "    double cost(int count, double price) {",
+          "        return count * price;",
+          "    }",
+          "",
+          "    void cost(double price) {",
+          "        System.out.println(\"单价：\" + price);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "重载：同名方法，不同参数列表",
+        "badge": "补充",
+        "text": "同一个类里可以写多个同名方法，只要参数个数、参数类型或参数顺序不同，这叫方法重载。调用时编译器根据实参选择匹配的版本，优先精确匹配，其次才考虑自动拓宽。返回类型不同不算重载：`int cost(int)` 与 `double cost(int)` 不可共存。上面的 `cost(3)` 选中一个参数的 int 版本（返回 6.0），`cost(3, 5)` 选中两个参数的版本（5 自动拓宽为 double，返回 15.0）。第 12 关会系统展开重载与构造方法重载。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "调用方式不是只有一种",
+        "badge": "笔记纠错",
+        "text": "原笔记说必须“先实例化对象，再用对象名.方法名()”。实例方法确实需要对象；静态方法用 `类名.方法名(...)`；同一个类的实例方法之间可以直接调用；`new Student()` 是创建对象，不是调用普通方法。第 12 关会展开构造方法与 static。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 访问修饰符：谁能看见这个成员",
+        "anchor": "access"
+      },
+      {
+        "type": "paragraph",
+        "text": "方法可以带四种访问级别：public、protected、默认（省略修饰符）、private。不要漏掉默认权限：它表示“同包可见”。顶层类只有 public 和默认两种；方法还可以带 static、final 等非访问修饰符，别把它们混成一类。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "修饰符",
+          "同一类",
+          "同一包",
+          "不同包的子类",
+          "不同包非子类"
+        ],
+        "rows": [
+          [
+            "`public`",
+            "✓",
+            "✓",
+            "✓",
+            "✓"
+          ],
+          [
+            "`protected`",
+            "✓",
+            "✓",
+            "✓（通过继承访问，具体引用规则第 13 关展开）",
+            "✗"
+          ],
+          [
+            "默认（省略）",
+            "✓",
+            "✓",
+            "✗",
+            "✗"
+          ],
+          [
+            "`private`",
+            "✓",
+            "✗",
+            "✗",
+            "✗"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "AccessDemo.java",
+        "language": "java",
+        "code": [
+          "public class AccessDemo {",
+          "    public static void main(String[] args) {",
+          "        AccessDemo demo = new AccessDemo();",
+          "        System.out.println(demo.publicLabel());",
+          "        System.out.println(demo.packageLabel());",
+          "        System.out.println(demo.protectedLabel());",
+          "        System.out.println(demo.privateLabel());",
+          "    }",
+          "",
+          "    public String publicLabel() {",
+          "        return \"public：任何地方可见\";",
+          "    }",
+          "",
+          "    String packageLabel() {",
+          "        return \"默认：同包可见\";",
+          "    }",
+          "",
+          "    protected String protectedLabel() {",
+          "        return \"protected：同包可见，跨包子类通过继承访问\";",
+          "    }",
+          "",
+          "    private String privateLabel() {",
+          "        return \"private：仅本类可见\";",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "顶层类只有 public 或默认",
+        "badge": "补充",
+        "text": "顶层类（直接写在 .java 文件里的类）只能声明为 `public class` 或省略修饰符的 `class`，不可写 `private class` 或 `protected class`。同一个文件里至多一个 public 顶层类，文件名必须与它一致。内部类可以有更多访问级别，后续再学。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "访问修饰符 vs 非访问修饰符",
+        "text": "`public`、`protected`、默认（省略）、`private` 是访问级别；`static`、`final`、`abstract` 等是别的修饰维度。一个方法可以同时写 `public static`、`private final` 等；不要问“static 和 private 哪个权限更大”。"
+      },
+      {
+        "type": "heading",
+        "text": "3. 值传递：方法拿到的是什么",
+        "anchor": "passbyvalue"
+      },
+      {
+        "type": "paragraph",
+        "text": "（补充）Java 的参数传递只有一种：值传递。基本类型把值的副本交给形参；对象类型把引用的副本交给形参——副本和实参指向同一个对象。因此：通过引用改对象字段，调用方能看到；但给形参重新赋值，只改变这个副本的指向，不会改变调用方变量。"
+      },
+      {
+        "type": "code",
+        "filename": "PrimitivePassDemo.java",
+        "language": "java",
+        "code": [
+          "public class PrimitivePassDemo {",
+          "    public static void main(String[] args) {",
+          "        PrimitivePassDemo demo = new PrimitivePassDemo();",
+          "        int balls = 3;",
+          "        demo.addBalls(balls);",
+          "        System.out.println(balls);",
+          "    }",
+          "",
+          "    void addBalls(int balls) {",
+          "        balls = balls + 2;",
+          "        System.out.println(\"方法内：\" + balls);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "PassObjectDemo.java",
+        "language": "java",
+        "code": [
+          "public class PassObjectDemo {",
+          "    public static void main(String[] args) {",
+          "        PassObjectDemo demo = new PassObjectDemo();",
+          "        Member member = new Member();",
+          "        member.name = \"小桃\";",
+          "        demo.rename(member);",
+          "        System.out.println(member.name);",
+          "        demo.replace(member);",
+          "        System.out.println(member.name);",
+          "    }",
+          "",
+          "    void rename(Member member) {",
+          "        member.name = \"小梨\";",
+          "    }",
+          "",
+          "    void replace(Member member) {",
+          "        member = new Member();",
+          "        member.name = \"小杏\";",
+          "    }",
+          "}",
+          "",
+          "class Member {",
+          "    String name;",
+          "}"
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "值传递的两条路径",
+        "steps": [
+          {
+            "icon": "target",
+            "title": "实参是基本类型：int balls = 3",
+            "subtitle": "把 3 复制给形参 balls"
+          },
+          {
+            "icon": "cog",
+            "title": "方法内 balls = balls + 2",
+            "subtitle": "只改副本，变成 5；调用方仍是 3"
+          },
+          {
+            "icon": "boxes",
+            "title": "实参是对象引用：Member member",
+            "subtitle": "把引用的副本交给形参，两个引用指向同一对象"
+          },
+          {
+            "icon": "keyboard",
+            "title": "通过形参改字段 member.name",
+            "subtitle": "调用方看得到变化"
+          },
+          {
+            "icon": "refresh",
+            "title": "给形参重新赋值：member = new Member()",
+            "subtitle": "只改副本的指向，调用方变量仍指向原对象"
+          }
+        ],
+        "caption": "两条路径的共同点：方法拿到的都是副本。区别在于副本是值，还是引用的副本。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "情况",
+          "方法拿到",
+          "通过形参改字段/内容",
+          "给形参重新赋值"
+        ],
+        "rows": [
+          [
+            "基本类型（int、double 等）",
+            "值的副本",
+            "只改副本，不影响调用方",
+            "不影响调用方"
+          ],
+          [
+            "对象类型（Student、数组等）",
+            "引用的副本",
+            "修改对象状态，调用方可见",
+            "不影响调用方变量（它仍指向原对象）"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "引用类型参数不是“引用传递”",
+        "badge": "补充",
+        "text": "“Java 是值传递”和“对象参数可以改对象状态”并不矛盾：方法复制的是引用值，不是把调用方变量本身交出去。请用两句话检查：① 通过形参改对象字段，是否可见？是。② 给形参重新 new 一个对象，调用方变量会不会跟着变？不会。"
+      },
+      {
+        "type": "heading",
+        "text": "4. 对象数组：先建数组，再逐个 new",
+        "anchor": "array"
+      },
+      {
+        "type": "paragraph",
+        "text": "对象数组和基本类型数组的创建语法一样，但元素初始值都是 null。`Student[] students = new Student[3];` 只创建数组对象，三个槽位还没有 Student；必须逐个 `students[i] = new Student();` 后，才能访问该元素的字段或方法。"
+      },
+      {
+        "type": "code",
+        "filename": "ArrayCreateDemo.java",
+        "language": "java",
+        "code": [
+          "public class ArrayCreateDemo {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[3];",
+          "        System.out.println(students[0] == null);",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            students[i] = new Student();",
+          "            students[i].name = \"同学\" + (i + 1);",
+          "        }",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            System.out.println(students[i].name);",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "}"
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "对象数组的三步",
+        "steps": [
+          {
+            "icon": "file-code",
+            "title": "Student[] students = new Student[3];",
+            "subtitle": "创建数组对象，length = 3，三个元素都是 null"
+          },
+          {
+            "icon": "eye",
+            "title": "检查 students[0] == null",
+            "subtitle": "此时访问 students[0].name 会抛 NullPointerException"
+          },
+          {
+            "icon": "package",
+            "title": "students[i] = new Student();",
+            "subtitle": "逐个创建 Student 对象，把引用放进槽位"
+          },
+          {
+            "icon": "keyboard",
+            "title": "students[i].name = ...",
+            "subtitle": "现在才能安全访问成员"
+          }
+        ],
+        "caption": "数组长度只说明有几个槽位；每个槽位有没有对象，要看你是否逐个 new 过。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "原笔记的对象数组少了“逐个 new”",
+        "badge": "笔记纠错",
+        "text": "原笔记写 `Student[] students = new Student[30];` 后就直接访问 `students[i].name`，这会抛 NullPointerException。创建数组只完成第一步；要使用的每个元素都要 `students[i] = new Student();`。另外原笔记列数组四要素时漏了“元素类型”：`Student[] students` 中，标识符是 students，元素类型是 Student，元素是三个槽位，下标是 students[i] 里的 i。"
+      },
+      {
+        "type": "heading",
+        "text": "5. 对象组合与分层：Student、StuScore、StudentBiz、TestStudent",
+        "anchor": "composition"
+      },
+      {
+        "type": "paragraph",
+        "text": "一个对象可以把另一个对象作为字段，这叫对象组合（has-a）。下面让学生 Student 持有一份 StuScore：`student.score` 保存的是 StuScore 对象的引用，所以光创建 Student 还不够，还要给 score 创建对象。StudentBiz 负责规则，TestStudent 负责创建和验证。"
+      },
+      {
+        "type": "code",
+        "filename": "TestStudent.java",
+        "language": "java",
+        "code": [
+          "public class TestStudent {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[2];",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            students[i] = new Student();",
+          "            students[i].score = new StuScore();",
+          "        }",
+          "        students[0].name = \"小桃\";",
+          "        students[0].score.java = 92;",
+          "        students[0].score.math = 88;",
+          "        students[1].name = \"小梨\";",
+          "        students[1].score.java = 75;",
+          "        students[1].score.math = 80;",
+          "",
+          "        StudentBiz biz = new StudentBiz();",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            biz.printReport(students[i]);",
+          "        }",
+          "        System.out.println(biz.total(students[0].score));",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "    StuScore score;",
+          "}",
+          "",
+          "class StuScore {",
+          "    int java;",
+          "    int math;",
+          "}",
+          "",
+          "class StudentBiz {",
+          "    int total(StuScore score) {",
+          "        return score.java + score.math;",
+          "    }",
+          "",
+          "    void printReport(Student student) {",
+          "        if (student == null || student.score == null) {",
+          "            System.out.println(\"档案信息不完整\");",
+          "            return;",
+          "        }",
+          "        System.out.println(student.name + \" 总分：\" + total(student.score));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "终端 · 运行 TestStudent",
+        "transcript": [
+          {
+            "kind": "command",
+            "text": "javac -encoding UTF-8 TestStudent.java"
+          },
+          {
+            "kind": "command",
+            "text": "java TestStudent"
+          },
+          {
+            "kind": "output",
+            "lines": [
+              "小桃 总分：180",
+              "小梨 总分：155",
+              "180"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "实际项目中通常把四个类分别放进 Student.java、StuScore.java、StudentBiz.java、TestStudent.java，并在各自的文件里声明为 public。这里为了在一个文件里演示，把四个类放在一起，所以只有 TestStudent 声明为 public；其余三个类是默认访问权限。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "类",
+          "角色",
+          "负责什么",
+          "关键点"
+        ],
+        "rows": [
+          [
+            "`Student`",
+            "entity 实体",
+            "保存姓名和一份成绩对象引用",
+            "`score` 是组合字段，默认 null"
+          ],
+          [
+            "`StuScore`",
+            "entity 实体",
+            "保存 java、math 两门分数",
+            "字段默认 0，先创建对象再赋值"
+          ],
+          [
+            "`StudentBiz`",
+            "biz 业务",
+            "计算总分、输出档案报告",
+            "方法接收对象参数，先判空"
+          ],
+          [
+            "`TestStudent`",
+            "test 测试",
+            "创建对象数组、逐个初始化并调用业务",
+            "数组元素先 new 才能用"
+          ]
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "对象组合：has-a",
+        "badge": "补充",
+        "text": "`Student` 有一个 `StuScore` 字段，这叫对象组合：学生“有”一份成绩。`Student s = new Student();` 后 `s.score` 仍是 null，必须再 `s.score = new StuScore();` 才能访问 `s.score.java`。第 12 关学了构造方法后，可以把初始化放进构造方法；现在先手动赋值并判空。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "原笔记的引用字段也会默认 null",
+        "badge": "笔记纠错",
+        "text": "原笔记写 `public StuScore stuScore;`（还是全角分号，会编译失败），而引用字段默认是 null，并不会自动 new 出一个 StuScore。正确写法用英文分号；在使用前先 `stuScore = new StuScore();`，或像 `TestStudent` 那样在循环里给每个学生的 `score` 字段创建对象。"
+      },
+      {
+        "type": "heading",
+        "text": "6. 新手高频翻车点：AI 也常犯",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "boxes",
+            "title": "对象数组 new 完就访问元素",
+            "text": "`Student[] students = new Student[3]; students[0].name = ...;` 编译通过，运行抛 NullPointerException，因为 students[0] 是 null。",
+            "fix": "创建数组后逐个 `students[i] = new Student();`；元素可能为 null 时先判空。"
+          },
+          {
+            "icon": "package",
+            "title": "引用字段没有初始化",
+            "text": "`Student` 里声明 `StuScore score;` 后，score 默认 null；直接 `student.score.java = 92;` 会抛 NullPointerException。",
+            "fix": "先 `student.score = new StuScore();`，再给 java、math 赋值。"
+          },
+          {
+            "icon": "shuffle",
+            "title": "以为方法里的 new 能替换调用方对象",
+            "text": "`void replace(Student s) { s = new Student(); }` 只让形参副本指向新对象，调用方变量仍指向原对象。",
+            "fix": "通过引用改对象字段；若要替换调用方变量，需要用返回值接收，或修改数组/对象的字段。"
+          },
+          {
+            "icon": "shield",
+            "title": "漏写默认访问权限",
+            "text": "方法省略 public、protected、private 时是默认（同包可见），不是 private，也不是所有地方都能访问。",
+            "fix": "明确写出访问修饰符；跨包访问要结合继承规则来理解。"
+          },
+          {
+            "icon": "keyboard",
+            "title": "实参顺序写反或类型不兼容",
+            "text": "`welcome(3, \"小桃\")` 难以匹配 `welcome(String, int)`，顺序也按位置对应。",
+            "fix": "按声明顺序传入；用编译器和 IDE 的参数提示检查。"
+          },
+          {
+            "icon": "cog",
+            "title": "把 static 当成访问修饰符",
+            "text": "`static` 不是访问级别；它表示成员属于类。`private static` 方法既属于类，又仅本类可见。",
+            "fix": "访问级别看 public、protected、默认、private；static、final 等是另一个维度。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "审查 AI 代码时，可以按这个顺序看："
+      },
+      {
+        "type": "list",
+        "ordered": true,
+        "items": [
+          "这个数组的每个元素都 new 过吗？这个引用字段有对象吗？",
+          "方法是实例方法还是 static？访问修饰符写全了吗？",
+          "方法里修改的是对象字段，还是给形参重新赋值？调用方期望哪一种？",
+          "实参顺序和类型兼容吗？有没有可能传进 null？"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "7. 带走这 5 件事",
+        "anchor": "recap"
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "有参方法声明形参，调用按位置传实参；数量与顺序要对应，类型按 Java 转换规则兼容匹配；方法名相同、参数列表不同可以重载。",
+          "访问级别有 public、protected、默认（省略）、private；顶层类只有 public 与默认；static、final 不是访问修饰符。",
+          "Java 只有值传递：基本类型复制值，对象类型复制引用的副本。通过引用可以改对象状态，给形参重新赋值不会改变调用方变量。",
+          "`new Student[3]` 只创建三个 null 槽位；必须逐个 `students[i] = new Student();` 后才能访问成员。",
+          "对象组合让一个对象持有另一个对象（如 Student 持有 StuScore）；引用字段默认 null，要先实例化或判空。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "现在，去小练习里试一试：这次不只看一行代码，还要追踪引用、数组槽位和每个形参副本。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把参数与对象数组变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l10-predict",
+        "type": "predict-output",
+        "title": "预测输出：基本类型、对象字段与形参重新赋值",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台会输出什么？请按行写出结果（行末空格可忽略）。",
+        "filename": "PassQuiz.java",
+        "code": [
+          "public class PassQuiz {",
+          "    public static void main(String[] args) {",
+          "        PassQuiz quiz = new PassQuiz();",
+          "        int n = 10;",
+          "        n = quiz.twice(n);",
+          "        System.out.println(n);",
+          "",
+          "        Basket basket = new Basket();",
+          "        basket.apples = 2;",
+          "        quiz.fill(basket, 5);",
+          "        System.out.println(basket.apples);",
+          "",
+          "        quiz.replace(basket);",
+          "        System.out.println(basket.apples);",
+          "    }",
+          "",
+          "    int twice(int n) {",
+          "        n = n * 2;",
+          "        return n;",
+          "    }",
+          "",
+          "    void fill(Basket basket, int add) {",
+          "        basket.apples = basket.apples + add;",
+          "    }",
+          "",
+          "    void replace(Basket basket) {",
+          "        basket = new Basket();",
+          "        basket.apples = 99;",
+          "    }",
+          "}",
+          "",
+          "class Basket {",
+          "    int apples;",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "20",
+          "7",
+          "7"
+        ],
+        "hint": "`twice` 返回新值给 main 的 n；`fill` 通过引用副本改了 basket 的字段；`replace` 只是让形参指向新对象。",
+        "insight": "`n = quiz.twice(n)`：twice 把形参副本变成 20 并返回，main 的 n 被赋值为 20，打印 20。`fill(basket, 5)`：形参与 main 的 basket 指向同一个对象，apples 从 2 变成 7，打印 7。`replace(basket)`：方法内先 `basket = new Basket()`，之后改的是新对象的 apples；main 的 basket 仍指向原对象，所以再打印还是 7。",
+        "explanation": "输出 20、7、7。基本类型参数拿到值的副本，方法内修改形参不会影响 main 的 n，但返回值被接收后 n 变成 20。对象参数拿到引用的副本：通过副本改字段可见（fill），给副本重新指向新对象不可见（replace）。"
+      },
+      {
+        "id": "l10-bug",
+        "type": "find-bug",
+        "title": "找 Bug：第一次访问元素就空指针",
+        "xp": 15,
+        "prompt": "文件已经正确命名为 `RosterBug.java`。下面程序能通过编译，但运行时会在某一行第一次抛出 `NullPointerException`。请点出这一行。",
+        "filename": "RosterBug.java",
+        "codeLines": [
+          "public class RosterBug {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[2];",
+          "        students[0].name = \"小桃\";",
+          "        students[1].name = \"小梨\";",
+          "        System.out.println(students[0].name);",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "}"
+        ],
+        "correctLines": [
+          4
+        ],
+        "answer": "第 4 行：`students[0]` 还是 null，访问 `.name` 会抛 NullPointerException；应先逐个 `students[i] = new Student();`。",
+        "hint": "`new Student[2]` 创建的是数组还是两个学生对象？数组元素现在是什么默认值？",
+        "insight": "第 3 行只创建数组对象，两个槽位都是 null；第 4 行读取 `students[0]` 后访问 `.name`，相当于对 null 解引用，所以抛 NullPointerException。",
+        "explanation": "`new Student[2]` 只创建数组对象，两个元素都是 null，第一次失败出现在第 4 行。修的时候不可只改第 4 行：两个元素都要在访问前实例化，例如先循环 `for (int i = 0; i < students.length; i++) { students[i] = new Student(); }`，再给 name 赋值。"
+      },
+      {
+        "id": "l10-fill",
+        "type": "fill-blank",
+        "title": "代码填空：数组、成绩对象与业务方法",
+        "xp": 15,
+        "prompt": "从词库里选出正确的词填进空位（点击空位，再点词块）。填完后程序处理 2 位学生，输出他们的 Java 平均分 `90`。",
+        "filename": "ArrayFill.java",
+        "template": [
+          "public class ArrayFill {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[{{1}}];",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            students[i] = new Student();",
+          "            students[i].score = {{2}} StuScore();",
+          "            students[i].score.java = 90 + i;",
+          "        }",
+          "        StudentBiz biz = new StudentBiz();",
+          "        System.out.println(biz.averageJava(students));",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    StuScore score;",
+          "}",
+          "",
+          "class StuScore {",
+          "    int java;",
+          "}",
+          "",
+          "class StudentBiz {",
+          "    {{3}} int averageJava(Student[] students) {",
+          "        int total = 0;",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            if (students[i] != {{4}} && students[i].score != null) {",
+          "                total += students[i].score.java;",
+          "            }",
+          "        }",
+          "        return total / students.length;",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "2"
+          },
+          {
+            "id": "2",
+            "answer": "new"
+          },
+          {
+            "id": "3",
+            "answer": "public"
+          },
+          {
+            "id": "4",
+            "answer": "null"
+          }
+        ],
+        "bank": [
+          "2",
+          "new",
+          "public",
+          "null",
+          "private",
+          "void",
+          "return"
+        ],
+        "answer": "`new Student[2]`；`students[i].score = new StuScore();`；`public int averageJava(Student[] students)`；`students[i] != null`",
+        "hint": "空位 1 填数组长度（词库里只有一个数字）；创建 StuScore 要用创建对象的关键字；方法要能被 ArrayFill 调用并且返回 int；空位 4 是对象元素的默认值。",
+        "insight": "students 长度为 2，循环给每个槽位创建 Student，并为每个学生的 score 创建 StuScore；两位学生的 java 成绩分别是 90 和 91，所以 averageJava 需要是可访问的 public 返回 int 的方法。循环里先确认槽位不是 null，再加分。总分 181，整数除以 2 得 90。",
+        "explanation": "填好后，两个数组元素都指向 Student 对象，并且各自 `score` 字段都指向 StuScore 对象，因此 `students[i].score.java` 不会空指针。`public` 让 averageJava 能在此文件中被 ArrayFill 调用；`private` 会导致不可见，`void` 不可与 int 返回值配合，`return` 不是合法的返回类型，`null` 不可作为数组长度。`total / students.length` 是整数除法：181 / 2 = 90。"
+      },
+      {
+        "id": "l10-order",
+        "type": "order-lines",
+        "title": "代码排序：先把两个座位都填上学生",
+        "xp": 15,
+        "prompt": "下面 14 行被打乱了。请按正确顺序点击，让 `OrchardArrayOrder.java` 编译通过，并输出 `小桃小梨`。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class OrchardArrayOrder {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "new-array",
+            "text": "        Student[] students = new Student[2];"
+          },
+          {
+            "id": "for",
+            "text": "        for (int i = 0; i < students.length; i++) {"
+          },
+          {
+            "id": "instantiate",
+            "text": "            students[i] = new Student();"
+          },
+          {
+            "id": "close-for",
+            "text": "        }"
+          },
+          {
+            "id": "name-0",
+            "text": "        students[0].name = \"小桃\";"
+          },
+          {
+            "id": "name-1",
+            "text": "        students[1].name = \"小梨\";"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(students[0].name + students[1].name);"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          },
+          {
+            "id": "helper-class",
+            "text": "class Student {"
+          },
+          {
+            "id": "helper-field",
+            "text": "    String name;"
+          },
+          {
+            "id": "helper-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "new-array",
+          "for",
+          "instantiate",
+          "close-for",
+          "name-0",
+          "name-1",
+          "print",
+          "close-main",
+          "close-class",
+          "helper-class",
+          "helper-field",
+          "helper-close"
+        ],
+        "answer": [
+          "public class OrchardArrayOrder {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[2];",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            students[i] = new Student();",
+          "        }",
+          "        students[0].name = \"小桃\";",
+          "        students[1].name = \"小梨\";",
+          "        System.out.println(students[0].name + students[1].name);",
+          "    }",
+          "}",
+          "class Student {",
+          "    String name;",
+          "}"
+        ],
+        "hint": "先 new 数组，再在循环里给每个槽位 new Student，循环结束后才能访问 name；Student 类定义在 public 类外面。",
+        "insight": "students 数组创建后元素都是 null；循环逐个 `students[i] = new Student();`，之后 students[0] 与 students[1] 才能访问 name；最后拼接输出小桃小梨。",
+        "explanation": "数组长度 2，循环执行两次，每个槽位都指向一个 Student 对象。若漏掉 `students[i] = new Student();`，运行时会抛 NullPointerException。`class Student` 是同一文件里的非 public 顶层类，放在 public 类后面合法。"
+      },
+      {
+        "id": "l10-why",
+        "type": "short-answer",
+        "title": "解释为什么：数组创建了，元素为什么还是 null？",
+        "xp": 15,
+        "prompt": "执行 `Student[] students = new Student[30];` 后，为什么 `students[0].name = \"小桃\";` 会抛出 `NullPointerException`？请解释原因，并说明怎样安全地给数组里的对象赋值。",
+        "placeholder": "先分清 new 的是数组还是学生对象，再说怎么修……",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 `new Student[30]` 只创建数组对象，30 个槽位里都是 null 引用，并没有创建 Student 实例。",
+            "hint": "new 的是数组，还是 30 个学生？"
+          },
+          {
+            "id": "r2",
+            "label": "说明 `students[0]` 为 null，访问 `.name` 是对 null 解引用，所以抛 NullPointerException；数组长度和下标本身没有问题。",
+            "hint": "异常发生在读数组的时候，还是访问元素成员的时候？"
+          },
+          {
+            "id": "r3",
+            "label": "给出正确做法：先 `students[0] = new Student();`（或用循环逐个 `students[i] = new Student();`）再赋 name；可在访问前判空。",
+            "hint": "先让槽位指向对象，再访问成员。"
+          }
+        ],
+        "referenceAnswer": "`new Student[30]` 只创建了数组对象，30 个槽位里都是 null 引用，并没有创建任何 Student 对象。因此 `students[0]` 为 null，访问 `students[0].name` 就是对 null 解引用，会抛出 NullPointerException。安全做法是先逐个实例化，例如 `students[0] = new Student();` 后再赋值；常用写法是循环 `for (int i = 0; i < students.length; i++) { students[i] = new Student(); }`，访问前也可以先判空。",
+        "answer": "`new Student[30]` 只创建数组对象，30 个槽位都是 null；`students[0]` 尚未指向 Student 实例，访问 `.name` 就是对 null 解引用，所以抛 NPE。应先用 `students[0] = new Student();` 或循环逐个实例化，再访问成员。",
+        "hint": "先看 `new Student[30]` 里 new 的是数组还是学生；`students[0].name` 访问成员前，`students[0]` 指向哪里？",
+        "insight": "数组创建后元素是默认值：Student 是引用类型，所以每个槽位都是 null。`students[0]` 本身存在（下标 0 合法），但它指向的 Student 不存在；访问 `.name` 相当于对 null 解引用，抛 NullPointerException。要先让槽位指向一个 new 出来的 Student，再赋字段。",
+        "explanation": "数组长度 30 只表示有 30 个槽位，不表示有 30 个 Student 实例。数组元素默认 null 是对象数组最常见的陷阱；创建数组后要逐个 `students[i] = new Student();`，之后才能 `students[i].name = ...`。需要多个对象时通常用循环实例化；只用一个元素时，单独给那个槽位赋值也可以。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的交付，真的能上线吗？",
+    "intro": "这次，AI 交来一段“重置与替换学生”的代码，还解释了数组和参数如何工作。请把审查员模式打开：先看数组元素怎么创建，再看每个方法对形参做了什么。",
+    "exercise": {
+      "id": "l10-ai",
+      "type": "multi-choice",
+      "title": "调包事故调查：reset 与 replace",
+      "xp": 20,
+      "aiClaim": "`new Student[2]` 已经建好两个学生；`reset` 会改名字，`replace` 会把数组第 0 个学生换成“替补”。",
+      "filename": "ReassignReview.java",
+      "prompt": "AI 的说明有两处关键错误。以下哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "public class ReassignReview {",
+        "    public static void main(String[] args) {",
+        "        Student[] students = new Student[2];",
+        "        for (int i = 0; i < students.length; i++) {",
+        "            students[i] = new Student();",
+        "            students[i].name = \"同学\" + i;",
+        "        }",
+        "        StudentBiz biz = new StudentBiz();",
+        "        biz.reset(students[0]);",
+        "        System.out.println(students[0].name);",
+        "        biz.replace(students[0]);",
+        "        System.out.println(students[0].name);",
+        "    }",
+        "}",
+        "",
+        "class Student {",
+        "    String name;",
+        "}",
+        "",
+        "class StudentBiz {",
+        "    public void reset(Student student) {",
+        "        student.name = \"新同学\";",
+        "    }",
+        "",
+        "    public void replace(Student student) {",
+        "        student = new Student();",
+        "        student.name = \"替补\";",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "`reset(students[0])` 能改动数组里第 0 个学生的 name，因为传入的是引用的副本，仍指向同一个对象。"
+        },
+        {
+          "id": "B",
+          "label": "`replace(students[0])` 后，第二行仍输出“新同学”：给形参重新赋值只改了副本的指向，数组槽位里的引用没有变。"
+        },
+        {
+          "id": "C",
+          "label": "`new Student[2]` 会创建两个 Student 对象，所以数组元素一开始就不是 null。"
+        },
+        {
+          "id": "D",
+          "label": "`replace` 中 `student = new Student();` 会同时改掉调用方的 `students[0]`，这正是 Java 引用传递的证据。"
+        },
+        {
+          "id": "E",
+          "label": "即使把 `replace` 的参数改成 `Student[]`，在方法里写 `students[0] = new Student();` 也不会影响调用方，因为 Java 只有值传递。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。",
+      "hint": "先看数组元素是怎么来的；再看 reset 与 replace 分别对形参做了什么，是改对象字段还是让形参指向新对象。",
+      "insight": "循环里的 `students[i] = new Student()` 才创建了对象；`reset(students[0])` 得到引用的副本，仍指向第 0 个学生，所以改 name 可见，第一行输出“新同学”。`replace` 里 `student = new Student()` 只让形参副本指向新对象，数组槽位没有变，第二行仍是“新同学”。`new Student[2]` 本身只放两个 null。E 错：把参数改成 `Student[]` 后，副本仍指向同一个数组对象，执行 `students[0] = new Student()` 会修改数组元素，调用方确实能看到变化；Java 只有值传递并不等于“不可通过引用副本修改共享对象”。",
+      "explanation": "A、B 正确：引用副本能修改原对象字段，但重新给形参赋值不影响调用方变量。C 错：`new Student[2]` 只创建数组，元素是 null，代码里的循环才实例化它们。D 错：replace 没有替换数组元素。E 错：数组引用同样是值传递，但通过副本可以修改共享的数组对象，所以 `students[0] = ...` 会影响调用方。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把学生名册送上线",
+    "intro": "果香小铺的学生名册要今天上线。你是最后一道关卡：先判断方法到底改到了谁，再亲手拼出处理对象数组的业务类，最后核对访问权限、static 与重载。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l10-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：方法改的是字段还是形参？",
+        "xp": 15,
+        "prompt": "下面程序运行后，控制台输出什么？",
+        "code": [
+          "public class BossPass {",
+          "    public static void main(String[] args) {",
+          "        Bag bag = new Bag();",
+          "        bag.apples = 3;",
+          "        BossPass demo = new BossPass();",
+          "        demo.add(bag, 2);",
+          "        demo.swap(bag);",
+          "        System.out.println(bag.apples);",
+          "    }",
+          "",
+          "    void add(Bag bag, int count) {",
+          "        bag.apples += count;",
+          "    }",
+          "",
+          "    void swap(Bag bag) {",
+          "        bag = new Bag();",
+          "        bag.apples = 100;",
+          "    }",
+          "}",
+          "",
+          "class Bag {",
+          "    int apples;",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`5`"
+          },
+          {
+            "id": "B",
+            "label": "`100`"
+          },
+          {
+            "id": "C",
+            "label": "`3`"
+          },
+          {
+            "id": "D",
+            "label": "编译失败，因为 swap 给形参重新赋值后没有 return"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `5`。",
+        "hint": "add 改的是 bag 指向对象的字段；swap 里先 `bag = new Bag()`，这个新对象还和 main 里的 bag 有关系吗？",
+        "insight": "bag.apples 初值 3。add(bag, 2) 通过引用副本修改对象字段，变成 5。swap(bag) 让形参副本指向新的 Bag，并把新对象的 apples 设为 100；main 的 bag 仍指向原对象，所以打印 5。",
+        "explanation": "Java 只有值传递，对象参数传递的是引用的副本。通过副本改字段可见（add），给副本重新赋值不可见（swap）。方法没有返回值并不影响编译。"
+      },
+      {
+        "id": "l10-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：拼出统计及格人数的业务方法",
+        "xp": 15,
+        "prompt": "下面代码行被打乱了。请按正确顺序点击，让 `BossRoster.java` 编译通过，并输出 `1`。",
+        "lines": [
+          {
+            "id": "class",
+            "text": "public class BossRoster {"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "new-array",
+            "text": "        Student[] students = new Student[2];"
+          },
+          {
+            "id": "for-fill",
+            "text": "        for (int i = 0; i < students.length; i++) {"
+          },
+          {
+            "id": "new-student",
+            "text": "            students[i] = new Student();"
+          },
+          {
+            "id": "score-value",
+            "text": "            students[i].score = 50 + i * 10;"
+          },
+          {
+            "id": "close-fill-for",
+            "text": "        }"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(new StudentBiz().passCount(students));"
+          },
+          {
+            "id": "close-main",
+            "text": "    }"
+          },
+          {
+            "id": "close-class",
+            "text": "}"
+          },
+          {
+            "id": "student-class",
+            "text": "class Student {"
+          },
+          {
+            "id": "student-field",
+            "text": "    int score;"
+          },
+          {
+            "id": "student-close",
+            "text": "}"
+          },
+          {
+            "id": "biz-class",
+            "text": "class StudentBiz {"
+          },
+          {
+            "id": "method",
+            "text": "    public int passCount(Student[] students) {"
+          },
+          {
+            "id": "init-count",
+            "text": "        int count = 0;"
+          },
+          {
+            "id": "for-count",
+            "text": "        for (int i = 0; i < students.length; i++) {"
+          },
+          {
+            "id": "if",
+            "text": "            if (students[i].score >= 60) {"
+          },
+          {
+            "id": "increment",
+            "text": "                count++;"
+          },
+          {
+            "id": "close-if",
+            "text": "            }"
+          },
+          {
+            "id": "close-count-for",
+            "text": "        }"
+          },
+          {
+            "id": "return-count",
+            "text": "        return count;"
+          },
+          {
+            "id": "close-method",
+            "text": "    }"
+          },
+          {
+            "id": "biz-close",
+            "text": "}"
+          }
+        ],
+        "correctOrder": [
+          "class",
+          "main",
+          "new-array",
+          "for-fill",
+          "new-student",
+          "score-value",
+          "close-fill-for",
+          "print",
+          "close-main",
+          "close-class",
+          "student-class",
+          "student-field",
+          "student-close",
+          "biz-class",
+          "method",
+          "init-count",
+          "for-count",
+          "if",
+          "increment",
+          "close-if",
+          "close-count-for",
+          "return-count",
+          "close-method",
+          "biz-close"
+        ],
+        "answer": [
+          "public class BossRoster {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[2];",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            students[i] = new Student();",
+          "            students[i].score = 50 + i * 10;",
+          "        }",
+          "        System.out.println(new StudentBiz().passCount(students));",
+          "    }",
+          "}",
+          "class Student {",
+          "    int score;",
+          "}",
+          "class StudentBiz {",
+          "    public int passCount(Student[] students) {",
+          "        int count = 0;",
+          "        for (int i = 0; i < students.length; i++) {",
+          "            if (students[i].score >= 60) {",
+          "                count++;",
+          "            }",
+          "        }",
+          "        return count;",
+          "    }",
+          "}"
+        ],
+        "hint": "先建 2 个槽位并在 for 中逐个 new Student、写成绩；再打印 `new StudentBiz().passCount(students)`；两个辅助类放在 public 类外。passCount 先初始化 count，再遍历、if 计数、return。",
+        "insight": "成绩分别是 50 和 60；只有 60 达到 >=60 的条件，count 从 0 变 1；输出 1。",
+        "explanation": "没有逐个 new 会抛 NullPointerException；内层 if 要用花括号包住 count++，两个 for 的花括号分别闭合；最后 return count 结束方法。`new StudentBiz().passCount(students)` 创建业务对象并调用方法，返回值被 println 打印。"
+      },
+      {
+        "id": "l10-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：权限、static 与重载",
+        "xp": 10,
+        "prompt": "阅读程序，选出所有正确的说法。",
+        "code": [
+          "public class FruitShop {",
+          "    public String name() {",
+          "        return \"果香小铺\";",
+          "    }",
+          "",
+          "    String category() {",
+          "        return \"水果\";",
+          "    }",
+          "",
+          "    protected String familyRule() {",
+          "        return \"家族价\";",
+          "    }",
+          "",
+          "    private String secret() {",
+          "        return \"配方\";",
+          "    }",
+          "",
+          "    public static String help() {",
+          "        return \"欢迎光临\";",
+          "    }",
+          "",
+          "    public double price(int count) {",
+          "        return count * 2.0;",
+          "    }",
+          "",
+          "    public double price(int count, double unitPrice) {",
+          "        return count * unitPrice;",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "同一个包中的另一个类可以调用 `name()` 和 `category()`，但不可调用 `secret()`；`familyRule()` 的跨包规则要等继承关展开。"
+          },
+          {
+            "id": "B",
+            "label": "`new FruitShop().help()` 和 `FruitShop.help()` 都能编译；静态方法不需要实例，`static` 也不属于访问修饰符。"
+          },
+          {
+            "id": "C",
+            "label": "`price(3, 2)` 会匹配 `price(int, double)`，因为 `int` 实参可以自动拓宽为 `double` 形参。"
+          },
+          {
+            "id": "D",
+            "label": "顶层类可以声明为 `private class FruitShop`。"
+          },
+          {
+            "id": "E",
+            "label": "因为第二个 `price` 有两个参数，Java 会把它当成另一个方法名，不叫重载。"
+          },
+          {
+            "id": "F",
+            "label": "`FruitShop` 没有 `main`，所以这个类难以通过编译。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "C"
+        ],
+        "answer": "A、B、C。",
+        "hint": "访问修饰符决定可见范围；static 是另一个维度；重载看方法名和参数列表；没有 main 的类也能编译，只是不可直接用 java 启动。",
+        "insight": "同包可访问 public、protected、默认，不可访问 private。`help` 是 static，既可通过类名也可通过对象引用调用（后者不推荐），static 不是访问修饰符。`price(3, 2)` 的第二个 2 可以自动拓宽成 double，匹配两个参数的版本。顶层类只能 public 或默认；重载要求方法名相同，两个 price 满足；没有 main 只影响启动，不影响编译。",
+        "explanation": "A、B、C 正确，描述了同包可见性、静态方法调用和重载匹配。D 错：顶层类不可是 private。E 错：两个 price 同名但参数列表不同，正是重载。F 错：类没有 main 照样能通过编译，只是不可用 `java FruitShop` 启动它。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 有参方法与对象数组",
+    "intro": "如果你已经掌握形参实参、访问修饰符、值传递和对象数组，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到本关学习。",
+    "exercises": [
+      {
+        "id": "l10-place-1",
+        "type": "single-choice",
+        "title": "对象数组的初始元素",
+        "xp": 0,
+        "prompt": "下面程序运行后，控制台会输出什么？",
+        "filename": "PlaceArray.java",
+        "code": [
+          "public class PlaceArray {",
+          "    public static void main(String[] args) {",
+          "        Student[] students = new Student[3];",
+          "        System.out.println(students.length);",
+          "        System.out.println(students[0] == null);",
+          "    }",
+          "}",
+          "",
+          "class Student {",
+          "    String name;",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "第一行 `3`，第二行 `true`"
+          },
+          {
+            "id": "B",
+            "label": "第一行 `3`，第二行 `false`"
+          },
+          {
+            "id": "C",
+            "label": "第一行 `0`，第二行 `true`"
+          },
+          {
+            "id": "D",
+            "label": "编译失败：数组元素没有逐个 new"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。第一行 `3`，第二行 `true`。",
+        "hint": "`new Student[3]` 创建的是长度为 3 的数组，元素默认值是什么？",
+        "insight": "`new Student[3]` 创建数组对象，length 为 3；三个元素都是 null 引用，所以 `students[0] == null` 为 true。此时直接访问 `students[0].name` 才会 NPE。",
+        "explanation": "对象数组的长度是 3，元素还没有指向任何 Student，默认都是 null。仅仅读取 length 或判断元素是否为 null 不会触发空指针。"
+      },
+      {
+        "id": "l10-place-2",
+        "type": "single-choice",
+        "title": "Java 的参数传递",
+        "xp": 0,
+        "prompt": "关于 Java 的参数传递，哪一项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "Java 只有值传递：基本类型传值的副本，对象类型传引用的副本；方法内可通过引用改对象状态，但重新给形参赋值不影响调用方变量。"
+          },
+          {
+            "id": "B",
+            "label": "Java 对象参数是引用传递，方法内 `student = new Student()` 会让调用方变量指向新对象。"
+          },
+          {
+            "id": "C",
+            "label": "基本类型传参时，方法内修改形参的值会影响调用方变量。"
+          },
+          {
+            "id": "D",
+            "label": "数组作为参数时会被整体复制，方法内修改 `arr[0]` 不影响调用方。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "方法拿到的到底是变量本身，还是变量值的副本？对象引用这个“值”又是什么？",
+        "insight": "Java 的参数都是值传递：基本类型复制值，对象类型复制引用的值。通过引用副本可以修改共享对象的字段或数组元素；但给形参重新赋值只改变副本，不影响调用方。",
+        "explanation": "A 正确概括了两条路径。B 把重新给形参赋值误认为引用传递；C 忽略了基本类型复制的是值；D 忽略了数组变量同样传引用副本，修改 arr[0] 会影响调用方看到的数组。"
+      },
+      {
+        "id": "l10-place-3",
+        "type": "single-choice",
+        "title": "默认访问权限",
+        "xp": 0,
+        "prompt": "想让同一包中的其他类可以访问这个方法，同时不同包中的任何类（包括子类）都不可访问，应使用哪种访问级别？",
+        "options": [
+          {
+            "id": "A",
+            "label": "`public`"
+          },
+          {
+            "id": "B",
+            "label": "`protected`"
+          },
+          {
+            "id": "C",
+            "label": "默认（省略修饰符）"
+          },
+          {
+            "id": "D",
+            "label": "`private`"
+          }
+        ],
+        "correct": [
+          "C"
+        ],
+        "answer": "C。默认（省略修饰符）。",
+        "hint": "public 到处可见；private 只在本类可见；protected 和默认哪个会让跨包子类也能访问？",
+        "insight": "public 任意位置可见；private 仅本类可见；protected 同包可见，不同包的子类也可通过继承访问；默认（省略修饰符）同包可见、跨包（包括子类）不可见。题目要求同包可访问且跨包包括子类都不行，因此选默认。",
+        "explanation": "默认访问权限介于 protected 与 private 之间：同包可见，包外不可见。protected 允许跨包子类访问，不满足题目条件。"
+      }
+    ]
+  }
+}

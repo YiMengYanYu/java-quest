@@ -1,0 +1,1731 @@
+{
+  "schemaVersion": 1,
+  "id": 17,
+  "part": "面向对象篇",
+  "chapterRef": "面向对象篇 · 第六章",
+  "title": "集合框架",
+  "headline": "装得下，也找得到——选对容器，代码才不乱。",
+  "intro": "数据一多，数组就不够用了：长度固定、插入要自己搬、去重要自己比。集合框架把“存、取、查、删、遍历”做成一套可替换的容器。选对容器，比背方法更重要。",
+  "minutes": 50,
+  "xp": 150,
+  "difficulty": "进阶",
+  "accent": "cyan",
+  "objectives": [
+    {
+      "icon": "layers",
+      "title": "看懂容器层级",
+      "text": "Collection 与 Map 两条线，List、Set 各管什么；全章用泛型写代码"
+    },
+    {
+      "icon": "boxes",
+      "title": "用对 List",
+      "text": "索引访问、set 返回旧元素、remove(Object) 只删一个，再谈 ArrayList 与 LinkedList 的取舍"
+    },
+    {
+      "icon": "target",
+      "title": "看穿去重与映射",
+      "text": "HashSet 先找桶再用 equals 比较；Map 的 key、value 与 Entry"
+    },
+    {
+      "icon": "refresh",
+      "title": "安全地遍历",
+      "text": "Iterator.remove 的调用时机、fail-fast，以及增强 for 中删除的陷阱"
+    }
+  ],
+  "story": {
+    "kicker": "01 · 情境导入",
+    "title": "AI 说 HashSet 会自动去重，货架怎么还是多出一条？",
+    "xp": 5,
+    "blocks": [
+      {
+        "type": "paragraph",
+        "lead": true,
+        "text": "果香小铺的货架要电子化了。AI 说它用 `HashSet` 做好了自动去重，写完还补了一句：“同类水果只会留一条。”代码是这样的："
+      },
+      {
+        "type": "code",
+        "filename": "FruitShelf.java",
+        "language": "java",
+        "code": [
+          "import java.util.HashSet;",
+          "import java.util.Set;",
+          "",
+          "public class FruitShelf {",
+          "    public static void main(String[] args) {",
+          "        Set<Fruit> shelf = new HashSet<Fruit>();",
+          "        shelf.add(new Fruit(\"苹果\", 8));",
+          "        shelf.add(new Fruit(\"苹果\", 8));",
+          "        shelf.add(new Fruit(\"梨\", 6));",
+          "",
+          "        System.out.println(\"货架种类：\" + shelf.size());",
+          "        for (Fruit fruit : shelf) {",
+          "            System.out.println(fruit.name + \" \" + fruit.price + \" 元\");",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "class Fruit {",
+          "    String name;",
+          "    int price;",
+          "",
+          "    Fruit(String name, int price) {",
+          "        this.name = name;",
+          "        this.price = price;",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "代码能编译，也能运行。但你一算：明明只有苹果和梨两种，`shelf.size()` 应该是 2 才对。"
+      },
+      {
+        "type": "paragraph",
+        "text": "AI 的解释很自信：“`HashSet` 会自动去重，我用的又是泛型，类型也没错。”"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "先别急着改，先看清 AI 的假设",
+        "text": "AI 说对了一半：泛型和 `HashSet` 都没用错，错的是它以为 `HashSet` 会把新元素和所有现有元素“逐个比内容”。这一关我们拆开看：哈希桶、`equals` 与 `hashCode`，以及为什么两个“看起来一样”的 `Fruit` 会被当成不同元素。"
+      },
+      {
+        "type": "quote",
+        "text": "容器不会替你思考“什么叫相同”；相同，是你用 equals 和 hashCode 定义出来的。",
+        "source": "—— 果香小铺的货架规则"
+      },
+      {
+        "type": "paragraph",
+        "text": "这一关先补泛型，再依次拆开 List、Set、Map 和 Iterator。路线如下："
+      },
+      {
+        "type": "flow",
+        "steps": [
+          {
+            "icon": "flag",
+            "title": "情境导入",
+            "subtitle": "接住 AI 的“自动去重”"
+          },
+          {
+            "icon": "book-open",
+            "title": "知识讲解",
+            "subtitle": "泛型 → List → Set → Map → Iterator"
+          },
+          {
+            "icon": "swords",
+            "title": "小练习",
+            "subtitle": "5 种题型热身"
+          },
+          {
+            "icon": "bot",
+            "title": "审查 AI",
+            "subtitle": "抓出遍历时删除的坑"
+          },
+          {
+            "icon": "crown",
+            "title": "Boss 关",
+            "subtitle": "把库存系统排上线"
+          }
+        ],
+        "caption": "5 个阶段全部完成，就能通关；泛型会贯穿整关，务必自己敲一遍。"
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "答错不扣分，真的",
+        "text": "经验只增不减，答错也不扣星。每道题都把反馈拆成三步：先给**提示**，再给**思路**，最后才展示**答案与解析**。独立答对拿满经验；看过答案也能继续前进，只是经验会少一些。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Java 8 验证基线",
+        "badge": "补充 · 版本",
+        "text": "本关所有示例都在 **Java 8** 下验证。泛型从 Java 5 起可用，菱形写法 `new ArrayList<>()` 从 Java 7 起可用；`List.of` / `Map.of` 是 Java 9+ 的不可变工厂，本关只作版本补充，不作为必答内容。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "这一关的主线：把类型写清楚",
+        "badge": "补充",
+        "text": "原笔记全章使用原始类型和强制转换。本关会先补一段“泛型入门”，之后所有示例一律写成 `List<Fruit>`、`Map<String, Fruit>`、`Iterator<Fruit>` 这样的泛型形式。类型写清楚，编译器才能替你抓错。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先记住这个悬念：`new Fruit(\"苹果\", 8)` 写两次，会得到几个对象？带着问题往下看。"
+      }
+    ]
+  },
+  "concept": {
+    "kicker": "02 · 知识讲解",
+    "title": "从“装得下”到“找得到”",
+    "subtitle": "先认识容器家族，再学会用泛型、按场景选实现、按规则去重与遍历。",
+    "xp": 10,
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "1. 从数组到集合：为什么需要容器家族",
+        "anchor": "why"
+      },
+      {
+        "type": "paragraph",
+        "text": "数组长度固定、按下标存取；要“插入一个就自动变长”“判断包不包含”“去重”“按键查找”，都得自己写循环。集合框架（`java.util`）提供一组现成接口和实现：存、取、查、删、遍历都有统一的 API，底层结构不同，性能也不同。"
+      },
+      {
+        "type": "paragraph",
+        "text": "先纠正原笔记最容易带偏的一句：**Collection 不是“一组不唯一、无序的对象”**。`Collection` 只是 `List` 和 `Set` 的父接口，表示一组对象；**是否有序、是否允许重复，要由子接口和具体实现决定**：`List` 按位置有序、允许重复；`Set` 不允许重复；`Map` 根本不在 `Collection` 这条继承线上。"
+      },
+      {
+        "type": "anatomy",
+        "title": "容器家族成员表",
+        "items": [
+          {
+            "token": "Collection<E>",
+            "label": "List 与 Set 的父接口",
+            "desc": "定义 add、remove、contains、size、iterator 等通用操作；它是接口，不可直接 new。"
+          },
+          {
+            "token": "List<E>",
+            "label": "有序、可重复、可按索引访问",
+            "desc": "常用实现：ArrayList（数组）、LinkedList（双向链表）。索引从 0 开始。"
+          },
+          {
+            "token": "Set<E>",
+            "label": "不允许重复元素、没有索引",
+            "desc": "常用实现：HashSet（哈希桶 + equals）、LinkedHashSet（保留插入顺序）、TreeSet（排序）。"
+          },
+          {
+            "token": "Map<K,V>",
+            "label": "键值映射，和 Collection 不是继承关系",
+            "desc": "key 不允许重复，value 可以重复；常用实现：HashMap、LinkedHashMap、TreeMap。"
+          },
+          {
+            "token": "Iterator<E>",
+            "label": "统一的遍历器",
+            "desc": "由集合的 iterator() 创建，提供 hasNext()/next()/remove()。它不是容器，不存数据。"
+          }
+        ]
+      },
+      {
+        "type": "flow",
+        "title": "选容器，先问三个问题",
+        "steps": [
+          {
+            "icon": "target",
+            "title": "要按 key 查 value 吗？",
+            "subtitle": "是 → Map；不是 → 继续"
+          },
+          {
+            "icon": "layers",
+            "title": "要保留重复、按位置取吗？",
+            "subtitle": "是 → List；不是 → 继续"
+          },
+          {
+            "icon": "boxes",
+            "title": "要自动去重、判断存在吗？",
+            "subtitle": "是 → Set；要插入顺序用 LinkedHashSet，要排序用 TreeSet"
+          },
+          {
+            "icon": "refresh",
+            "title": "最后再选实现",
+            "subtitle": "多数场景先用 ArrayList / HashSet / HashMap；有明确顺序或性能需求再换"
+          }
+        ],
+        "caption": "先按语义选接口，再按场景选实现；别一上来就纠结 ArrayList 还是 LinkedList。"
+      },
+      {
+        "type": "heading",
+        "text": "2. 泛型入门：把类型写进尖括号（补充）",
+        "anchor": "generics"
+      },
+      {
+        "type": "paragraph",
+        "text": "没有泛型时，集合里装的都是 `Object`：取出来必须强制转换，类型不匹配只能在运行时炸成 `ClassCastException`。泛型（Generics，Java 5 起）把元素的类型写成类型参数 `<E>`，让编译期就知道容器里装什么。"
+      },
+      {
+        "type": "code",
+        "filename": "GenericsBasics.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.List;",
+          "",
+          "public class GenericsBasics {",
+          "    public static void main(String[] args) {",
+          "        List<String> fruits = new ArrayList<String>();",
+          "        fruits.add(\"苹果\");",
+          "        fruits.add(\"梨\");",
+          "        // fruits.add(42); // 编译期就会被拦截",
+          "",
+          "        String first = fruits.get(0);",
+          "        System.out.println(\"第一个：\" + first);",
+          "        System.out.println(\"数量：\" + fruits.size());",
+          "",
+          "        for (String fruit : fruits) {",
+          "            System.out.println(\"水果：\" + fruit);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "GenericsBasics 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "第一个：苹果",
+              "数量：2",
+              "水果：苹果",
+              "水果：梨"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "读法：`List<String>` 表示“元素是 String 的 List”。左边写接口、右边写实现：`List<String> fruits = new ArrayList<String>();`。Java 7 起右边可以简写为 `new ArrayList<>()`（菱形运算符），编译器从左边推断类型；Java 8 两种都支持。"
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "泛型的四条硬规则",
+        "badge": "补充",
+        "text": "① 类型参数不可是基本类型：`List<int>` 不行，要写 `List<Integer>`；② 不可直接 `new List<String>()`——接口不可实例化，要 new 实现类；③ 不可 `new E()`、`new E[10]` 或 `new ArrayList<String>[10]`；④ 泛型信息在运行时会擦除（类型擦除），所以不可靠 `instanceof List<String>` 判断。初学先记住前三条，第四条知道名字即可。"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记用 `List fruits`、`Iterator it` 和 `(Fruit) it.next()`，这属于原始类型（raw type）。它能编译，但换来一堆 unchecked 警告，也把类型错误推迟到了运行时。从这一关起，所有集合代码都写泛型。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "泛型让编译期替你查类型",
+        "badge": "笔记纠错",
+        "text": "`List<Fruit> fruits = new ArrayList<Fruit>(); fruits.add(\"苹果\");` 会直接编译失败，因为 String 不是 Fruit。类型错误越早暴露，修复成本越低。"
+      },
+      {
+        "type": "heading",
+        "text": "3. Collection 与 List：有序、可重复、按索引",
+        "anchor": "list"
+      },
+      {
+        "type": "paragraph",
+        "text": "`List` 继承 `Collection`，额外提供按索引操作的方法。它按元素插入的先后位置排列（除非你主动排序），允许重复元素，也允许 `null`（ArrayList 与 LinkedList 都允许）。索引从 0 开始，最后一个元素的下标是 `size() - 1`。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "返回什么",
+          "要点"
+        ],
+        "rows": [
+          [
+            "`add(E e)`",
+            "`boolean`",
+            "加到末尾；对 List 通常总是返回 true"
+          ],
+          [
+            "`add(int index, E e)`",
+            "`void`",
+            "在 index 处插入，原位置及后面的元素后移；index 必须在 0..size 之间"
+          ],
+          [
+            "`get(int index)`",
+            "元素 `E`",
+            "按索引读取；越界抛 IndexOutOfBoundsException"
+          ],
+          [
+            "`set(int index, E e)`",
+            "**被替换的旧元素**",
+            "原笔记写成“返回新元素”是错的；旧元素常被用来做替换前的处理"
+          ],
+          [
+            "`remove(int index)`",
+            "被删除的元素 `E`",
+            "按位置删除，返回被删元素"
+          ],
+          [
+            "`remove(Object o)`",
+            "`boolean`",
+            "删除**一个**匹配元素（通常是第一个），原笔记写成“所有重复都删”是错的"
+          ],
+          [
+            "`indexOf(Object o)` / `lastIndexOf(Object o)`",
+            "`int`",
+            "第一次 / 最后一次出现的下标；找不到返回 -1"
+          ],
+          [
+            "`subList(int from, int to)`",
+            "`List<E>`",
+            "左闭右开 `[from, to)` 的视图；对原集合做结构性修改会让视图失效（可能抛 ConcurrentModificationException）"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "ListMethods.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.List;",
+          "",
+          "public class ListMethods {",
+          "    public static void main(String[] args) {",
+          "        List<String> fruits = new ArrayList<String>();",
+          "        fruits.add(\"苹果\");",
+          "        fruits.add(\"梨\");",
+          "        fruits.add(\"苹果\");",
+          "        fruits.add(1, \"香蕉\");",
+          "",
+          "        System.out.println(\"列表：\" + fruits);",
+          "        System.out.println(\"set 返回：\" + fruits.set(1, \"草莓\"));",
+          "        System.out.println(\"删除下标 0：\" + fruits.remove(0));",
+          "        System.out.println(\"删除对象 苹果：\" + fruits.remove(\"苹果\"));",
+          "        System.out.println(\"列表：\" + fruits);",
+          "        System.out.println(\"橘子下标：\" + fruits.indexOf(\"橘子\"));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ListMethods 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "列表：[苹果, 香蕉, 梨, 苹果]",
+              "set 返回：香蕉",
+              "删除下标 0：苹果",
+              "删除对象 苹果：true",
+              "列表：[草莓, 梨]",
+              "橘子下标：-1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "remove 的两个重载，别选错",
+        "badge": "笔记纠错",
+        "text": "`list.remove(0)` 按**索引**删除，返回被删元素；`list.remove(\"苹果\")` 按**对象**删除，只删第一个匹配项，返回 boolean。对于 `List<Integer>`，`list.remove(1)` 删的是下标 1，不是值为 1 的元素；想按值删要写 `list.remove(Integer.valueOf(1))`。"
+      },
+      {
+        "type": "paragraph",
+        "text": "`retainAll(c)` 只保留与 c 的交集，`removeAll(c)` 删除与 c 相同的元素；两者都返回“集合是否发生变化”。`clear()`、`isEmpty()`、`size()`、`contains()` 属于 Collection 通用方法，List 与 Set 都能用。"
+      },
+      {
+        "type": "heading",
+        "text": "4. ArrayList 与 LinkedList：底层结构决定成本",
+        "anchor": "arraylist"
+      },
+      {
+        "type": "paragraph",
+        "text": "`ArrayList` 用可扩容数组存元素，`LinkedList` 用双向链表。它们都实现 `List`、都允许重复和 null，但成本不同："
+      },
+      {
+        "type": "table",
+        "headers": [
+          "操作 / 特性",
+          "ArrayList",
+          "LinkedList"
+        ],
+        "rows": [
+          [
+            "随机访问 `get(i)`",
+            "O(1)：数组按下标直接定位",
+            "O(n)：必须从头或尾沿链接查找"
+          ],
+          [
+            "尾部 `add(e)`",
+            "摊销 O(1)；偶尔扩容并复制数组",
+            "O(1)：修改尾节点链接"
+          ],
+          [
+            "按索引在中间插入 / 删除",
+            "O(n)：定位 + `System.arraycopy` 搬移后续元素，但内存连续，复制很快",
+            "O(n)：先从头或尾定位，改指针 O(1)；节点分散，缓存不友好"
+          ],
+          [
+            "内存开销",
+            "元素引用 + 数组头开销",
+            "每个节点多存前驱 / 后继引用，额外开销更大"
+          ],
+          [
+            "常见定位",
+            "默认首选；遍历和按下标访问多",
+            "需要频繁在头尾增删，或把它当双端队列用时再考虑"
+          ]
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "所以，“LinkedList 插入删除一定比 ArrayList 快”不成立：按索引去中间插，两者都要 O(n) 找位置，ArrayList 的连续内存往往让 `System.arraycopy` 更快。**没有测量就不要下性能结论**；日常代码先用 ArrayList。原笔记前后两段自相矛盾，这里统一成按场景分析的结论。"
+      },
+      {
+        "type": "code",
+        "filename": "ListChoice.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.LinkedList;",
+          "import java.util.List;",
+          "",
+          "public class ListChoice {",
+          "    public static void main(String[] args) {",
+          "        List<String> arrayList = new ArrayList<String>();",
+          "        arrayList.add(\"苹果\");",
+          "        arrayList.add(null);",
+          "        arrayList.add(\"苹果\");",
+          "        System.out.println(\"ArrayList：\" + arrayList + \"，大小 \" + arrayList.size());",
+          "",
+          "        LinkedList<String> linkedList = new LinkedList<String>();",
+          "        linkedList.addFirst(\"梨\");",
+          "        linkedList.addLast(\"苹果\");",
+          "        linkedList.addFirst(\"草莓\");",
+          "        System.out.println(\"LinkedList：\" + linkedList);",
+          "        System.out.println(\"第一个：\" + linkedList.getFirst());",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "ListChoice 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "ArrayList：[苹果, null, 苹果]，大小 3",
+              "LinkedList：[草莓, 梨, 苹果]",
+              "第一个：草莓"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "tip",
+        "title": "LinkedList 还能当双端队列用",
+        "badge": "补充",
+        "text": "`LinkedList` 实现了 `Deque`，提供 `addFirst`、`addLast`、`getFirst`、`getLast`、`removeFirst`、`removeLast` 等头尾操作。如果只是“按下标取元素”，请用 ArrayList；若需要队列 / 栈语义，还有 `ArrayDeque` 等更专用的选择。"
+      },
+      {
+        "type": "heading",
+        "text": "5. Set 与 HashSet：先定位桶，再比内容",
+        "anchor": "set"
+      },
+      {
+        "type": "paragraph",
+        "text": "`Set` 也是 `Collection` 的子接口，特点是**不允许重复元素**，没有索引方法，也不可用 `get(i)` 遍历。原笔记说“Set 无序”只对了一部分：Set 接口不保证迭代顺序；`HashSet` 的迭代顺序不确定（且不承诺等于插入顺序）；`LinkedHashSet` 保持插入顺序；`TreeSet` 按排序规则排列。"
+      },
+      {
+        "type": "flow",
+        "title": "HashSet.add 的真实过程",
+        "steps": [
+          {
+            "icon": "cog",
+            "title": "算哈希",
+            "subtitle": "调用元素的 hashCode()，把结果映射到某个桶"
+          },
+          {
+            "icon": "target",
+            "title": "找桶",
+            "subtitle": "桶为空就直接放进去，不比较内容"
+          },
+          {
+            "icon": "list-checks",
+            "title": "桶内逐个比",
+            "subtitle": "只和同一个桶里哈希匹配的已有元素调用 equals()，不是和全集合逐个比"
+          },
+          {
+            "icon": "check-circle",
+            "title": "决定去留",
+            "subtitle": "有 equals 为 true 的 → 不放；否则加入"
+          }
+        ],
+        "caption": "“HashSet 把新元素和所有已有元素逐个比较”是原笔记的错误；有哈希在前，大部分比较被跳过了。"
+      },
+      {
+        "type": "code",
+        "filename": "HashSetDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.HashSet;",
+          "import java.util.Set;",
+          "",
+          "public class HashSetDemo {",
+          "    public static void main(String[] args) {",
+          "        Set<String> names = new HashSet<String>();",
+          "        System.out.println(\"首次添加苹果：\" + names.add(\"苹果\"));",
+          "        names.add(\"梨\");",
+          "        System.out.println(\"再次添加苹果：\" + names.add(\"苹果\"));",
+          "        System.out.println(\"种类数：\" + names.size());",
+          "        System.out.println(\"是否包含梨：\" + names.contains(\"梨\"));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "HashSetDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "首次添加苹果：true",
+              "再次添加苹果：false",
+              "种类数：2",
+              "是否包含梨：true"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "String 已经正确重写了 equals 与 hashCode，所以内容相同的“苹果”会被识别为重复。但自定义类如果没有重写它们，就会沿用 Object 的版本：equals 比较对象身份（是不是同一个对象），hashCode 也通常不同。回到开头的情境：两个 `new Fruit(\"苹果\", 8)` 是两个对象，HashSet 当然留下两条。"
+      },
+      {
+        "type": "code",
+        "filename": "FruitSetDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.HashSet;",
+          "import java.util.Objects;",
+          "import java.util.Set;",
+          "",
+          "public class FruitSetDemo {",
+          "    public static void main(String[] args) {",
+          "        Set<Fruit> shelf = new HashSet<Fruit>();",
+          "        shelf.add(new Fruit(\"苹果\", 8));",
+          "        shelf.add(new Fruit(\"苹果\", 8));",
+          "        shelf.add(new Fruit(\"梨\", 6));",
+          "        System.out.println(\"货架种类：\" + shelf.size());",
+          "        System.out.println(\"是否包含 8 元苹果：\" + shelf.contains(new Fruit(\"苹果\", 8)));",
+          "    }",
+          "}",
+          "",
+          "class Fruit {",
+          "    private final String name;",
+          "    private final int price;",
+          "",
+          "    Fruit(String name, int price) {",
+          "        this.name = name;",
+          "        this.price = price;",
+          "    }",
+          "",
+          "    @Override",
+          "    public boolean equals(Object o) {",
+          "        if (this == o) {",
+          "            return true;",
+          "        }",
+          "        if (!(o instanceof Fruit)) {",
+          "            return false;",
+          "        }",
+          "        Fruit other = (Fruit) o;",
+          "        return price == other.price && Objects.equals(name, other.name);",
+          "    }",
+          "",
+          "    @Override",
+          "    public int hashCode() {",
+          "        return Objects.hash(name, price);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "FruitSetDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "货架种类：2",
+              "是否包含 8 元苹果：true"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "equals 与 hashCode 必须一起重写",
+        "badge": "笔记纠错 · 补充",
+        "text": "只重写 equals：两个“内容相同”的对象可能落在不同桶里，HashSet 里仍会出现重复。只重写 hashCode：能落到同一个桶，但默认 equals 比较身份，仍会判为不同。使用 `Objects.equals(a, b)` 与 `Objects.hash(...)`（Java 7+）可以少写判空；参与判断的字段在对象作为 HashSet 元素或 HashMap 的 key 期间不要修改。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "TreeSet / LinkedHashSet 怎么选",
+        "badge": "补充",
+        "text": "需要按大小排序 → `TreeSet`（元素实现 Comparable，或在构造时传入 Comparator；自然排序下不允许 null 元素）。需要保留插入顺序 → `LinkedHashSet`。普通去重、不关心顺序 → `HashSet`。另外，`HashSet` 允许存储一个 null 元素；`TreeSet` 自然排序下不允许 null。"
+      },
+      {
+        "type": "heading",
+        "text": "6. Map：键值对，和 Collection 不是一家人",
+        "anchor": "map"
+      },
+      {
+        "type": "paragraph",
+        "text": "`Map<K,V>` 存“键 → 值”的映射，**不继承 Collection**。key 不允许重复，value 可以重复；HashMap 允许一个 null key 和多个 null value，key 的迭代顺序不保证。`get(key)` 在键不存在时返回 `null`——如果值本身也可能是 null，要先用 `containsKey` 判断。"
+      },
+      {
+        "type": "table",
+        "headers": [
+          "方法",
+          "返回什么",
+          "说明"
+        ],
+        "rows": [
+          [
+            "`put(K key, V value)`",
+            "旧值或 `null`",
+            "key 已存在则覆盖并返回旧值；不存在则新增并返回 null"
+          ],
+          [
+            "`get(Object key)`",
+            "值或 `null`",
+            "没有该 key 时返回 null；注意值本身为 null 的情况"
+          ],
+          [
+            "`remove(Object key)`",
+            "被删除的值或 `null`",
+            "按 key 删除整个键值对"
+          ],
+          [
+            "`containsKey(Object key)`",
+            "`boolean`",
+            "是否存在某个 key；判断 null 值时尤其可靠"
+          ],
+          [
+            "`keySet()`",
+            "`Set<K>`",
+            "所有 key 的视图（原笔记拼成 keyset 是错的）"
+          ],
+          [
+            "`values()`",
+            "`Collection<V>`",
+            "所有 value 的视图，可以有重复"
+          ],
+          [
+            "`entrySet()`",
+            "`Set<Map.Entry<K,V>>`",
+            "键值对条目的集合视图，遍历 Map 最常用"
+          ],
+          [
+            "`size()` / `isEmpty()` / `clear()`",
+            "int / boolean / void",
+            "元素数量、是否为空、清空"
+          ]
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "FruitMapDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.HashMap;",
+          "import java.util.Map;",
+          "",
+          "public class FruitMapDemo {",
+          "    public static void main(String[] args) {",
+          "        Map<String, Integer> stock = new HashMap<String, Integer>();",
+          "        stock.put(\"苹果\", 12);",
+          "        stock.put(\"梨\", 8);",
+          "        System.out.println(\"苹果库存：\" + stock.get(\"苹果\"));",
+          "        System.out.println(\"覆盖前：\" + stock.put(\"苹果\", 15));",
+          "        System.out.println(\"草莓库存：\" + stock.get(\"草莓\"));",
+          "        System.out.println(\"是否包含橘子键：\" + stock.containsKey(\"橘子\"));",
+          "        System.out.println(\"键值对数量：\" + stock.size());",
+          "        System.out.println(\"删除苹果，返回：\" + stock.remove(\"苹果\"));",
+          "        System.out.println(\"剩余：\" + stock);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "FruitMapDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "苹果库存：12",
+              "覆盖前：12",
+              "草莓库存：null",
+              "是否包含橘子键：false",
+              "键值对数量：2",
+              "删除苹果，返回：15",
+              "剩余：{梨=8}"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "遍历 Map 有三种常见方式：`keySet()` 拿 key 再 `get(key)`；`values()` 只看值；`entrySet()` 一次拿到 key 和 value。推荐第三种，尤其是需要同时读键和值时，可以少一次查找。原笔记那段 Map 遍历缺了右花括号，下面给出完整写法。"
+      },
+      {
+        "type": "code",
+        "filename": "MapTraverse.java",
+        "language": "java",
+        "code": [
+          "import java.util.HashMap;",
+          "import java.util.Map;",
+          "",
+          "public class MapTraverse {",
+          "    public static void main(String[] args) {",
+          "        Map<String, Integer> stock = new HashMap<String, Integer>();",
+          "        stock.put(\"苹果\", 12);",
+          "        stock.put(\"梨\", 8);",
+          "        stock.put(\"草莓\", 5);",
+          "",
+          "        for (Map.Entry<String, Integer> entry : stock.entrySet()) {",
+          "            System.out.println(entry.getKey() + \" → \" + entry.getValue());",
+          "        }",
+          "",
+          "        System.out.println(\"值集合：\" + stock.values());",
+          "        System.out.println(\"是否包含 8：\" + stock.containsValue(8));",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "HashMap 的遍历顺序不保证：换一个实现、容量或 JDK 版本，屏幕上键的先后都可能不同；不要依赖它，也不要为了“固定顺序”去背某个 JDK 的巧合。需要插入顺序用 LinkedHashMap，需要按 key 排序用 TreeMap。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Entry 与视图",
+        "badge": "补充",
+        "text": "`Map.Entry<K,V>` 有 `getKey()`、`getValue()`，以及 `setValue(V)`——它返回**被替换的旧值**，并直接修改 Map 中对应的值。`keySet()`、`values()`、`entrySet()` 返回的是受 Map 支持的视图：从视图删除会删掉 Map 里的映射，反向也看得到变化；但它们不是继承关系图里的一条线。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "不可变集合：Java 9+ 才有的便利",
+        "badge": "补充 · 版本",
+        "text": "`List.of(...)`、`Set.of(...)`、`Map.of(...)` 是 Java 9+ 的工厂方法，创建后不可增删改，也不允许 null 元素 / 键值。本课程基线是 Java 8，代码里请用 `new ArrayList<...>()`、`new HashSet<...>()`、`new HashMap<...>()`；需要只读视图可用 `Collections.unmodifiableList(...)`。"
+      },
+      {
+        "type": "heading",
+        "text": "7. Iterator 与 fail-fast：遍历时别乱删",
+        "anchor": "iterator"
+      },
+      {
+        "type": "paragraph",
+        "text": "`Iterator<E>` 是集合的“游标”：`hasNext()` 问还有没有下一个，`next()` 取出并前移，`remove()` 删除上一次 `next()` 返回的元素。Iterator 只负责遍历，不存储数据；它的 `remove()` 有严格的使用条件。"
+      },
+      {
+        "type": "code",
+        "filename": "IteratorRemoveDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.Iterator;",
+          "import java.util.List;",
+          "",
+          "public class IteratorRemoveDemo {",
+          "    public static void main(String[] args) {",
+          "        List<String> fruits = new ArrayList<String>();",
+          "        fruits.add(\"苹果\");",
+          "        fruits.add(\"坏梨\");",
+          "        fruits.add(\"烂桃\");",
+          "        fruits.add(\"香蕉\");",
+          "",
+          "        Iterator<String> it = fruits.iterator();",
+          "        while (it.hasNext()) {",
+          "            String fruit = it.next();",
+          "            if (fruit.startsWith(\"坏\") || fruit.startsWith(\"烂\")) {",
+          "                it.remove();",
+          "            }",
+          "        }",
+          "        System.out.println(\"剩余：\" + fruits);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "IteratorRemoveDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "剩余：[苹果, 香蕉]"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`Iterator.remove()` 的规则：必须先调用 `next()`；每次 `next()` 之后、下一次 `next()` 之前只能调用一次 `remove()`。没调用过 next 就 remove，或连续 remove 两次，都会抛 `IllegalStateException`；next 越界则抛 `NoSuchElementException`。"
+      },
+      {
+        "type": "code",
+        "filename": "FailFastDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.ConcurrentModificationException;",
+          "import java.util.List;",
+          "",
+          "public class FailFastDemo {",
+          "    public static void main(String[] args) {",
+          "        List<String> fruits = new ArrayList<String>();",
+          "        fruits.add(\"坏苹果\");",
+          "        fruits.add(\"梨\");",
+          "        fruits.add(\"香蕉\");",
+          "",
+          "        try {",
+          "            for (String fruit : fruits) {",
+          "                if (fruit.startsWith(\"坏\")) {",
+          "                    fruits.remove(fruit);",
+          "                }",
+          "            }",
+          "        } catch (ConcurrentModificationException ex) {",
+          "            System.out.println(\"遍历时直接删除触发了 ConcurrentModificationException\");",
+          "        }",
+          "        System.out.println(\"剩余：\" + fruits);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "FailFastDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "遍历时直接删除触发了 ConcurrentModificationException",
+              "剩余：[梨, 香蕉]"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "callout",
+        "tone": "warn",
+        "title": "遍历时删除：用 Iterator.remove，别直接调集合的 remove",
+        "badge": "笔记纠错 · 补充",
+        "text": "增强 for 底层就是 Iterator，只是隐藏了迭代器变量，所以你没法在循环里调用 `it.remove()`。直接在循环体里 `fruits.remove(...)` 会让 ArrayList 的迭代器检测到结构变化并抛 `ConcurrentModificationException`（fail-fast）。它不保证“每次必抛”，只是尽早暴露问题的检测机制；并发场景应使用并发集合，而不是依赖这个异常。"
+      },
+      {
+        "type": "paragraph",
+        "text": "如果只是想删除满足条件的一批元素，还可以先收集到另一个 List，循环结束后调用 `removeAll`；或者使用 Java 8 新增的 `removeIf`（补充）。但“边遍历边通过集合删”这条红线要记住。"
+      },
+      {
+        "type": "heading",
+        "text": "8. 排序与工具：TreeSet、TreeMap、Comparable / Comparator、Collections（补充）",
+        "anchor": "sorting"
+      },
+      {
+        "type": "paragraph",
+        "text": "原笔记的集合图里出现了 TreeSet、TreeMap、Collections、Comparable / Comparator，正文却没有展开。这里补齐必需的部分：`TreeSet` / `TreeMap` 按“大小顺序”维护元素；`Collections` 和 `Arrays` 是**工具类**，不在集合继承层级里。"
+      },
+      {
+        "type": "list",
+        "ordered": false,
+        "items": [
+          "`TreeSet<E>` / `TreeMap<K,V>`：按自然顺序（元素实现 `Comparable`）或构造时传入的 `Comparator` 排序；自然排序下不可放 null，混入不可比较类型会抛 `ClassCastException`。",
+          "`Comparable<T>`：类自己实现 `compareTo(T other)`，表示“我天生可以比较”。`String`、`Integer` 都已实现。",
+          "`Comparator<T>`：外部比较器，实现 `compare(T a, T b)`，适合“同一类数据按不同规则排序”。",
+          "`Collections`：`sort(list)`、`reverse(list)`、`unmodifiableList(list)` 等；`Arrays`：`sort(array)`、`asList(...)`、`toString(array)` 等。",
+          "`List.sort(Comparator)` 是 Java 8 新增的 default 方法；`Collections.sort(list)` 在 Java 8 也仍然可用。"
+        ]
+      },
+      {
+        "type": "code",
+        "filename": "SortDemo.java",
+        "language": "java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.Collections;",
+          "import java.util.Comparator;",
+          "import java.util.List;",
+          "",
+          "public class SortDemo {",
+          "    public static void main(String[] args) {",
+          "        List<Fruit> fruits = new ArrayList<Fruit>();",
+          "        fruits.add(new Fruit(\"苹果\", 8));",
+          "        fruits.add(new Fruit(\"梨\", 6));",
+          "        fruits.add(new Fruit(\"草莓\", 15));",
+          "",
+          "        Collections.sort(fruits);",
+          "        System.out.println(\"自然顺序：\" + fruits);",
+          "",
+          "        Collections.sort(fruits, new Comparator<Fruit>() {",
+          "            @Override",
+          "            public int compare(Fruit a, Fruit b) {",
+          "                return Integer.compare(b.price, a.price);",
+          "            }",
+          "        });",
+          "        System.out.println(\"价格从高到低：\" + fruits);",
+          "    }",
+          "}",
+          "",
+          "class Fruit implements Comparable<Fruit> {",
+          "    final String name;",
+          "    final int price;",
+          "",
+          "    Fruit(String name, int price) {",
+          "        this.name = name;",
+          "        this.price = price;",
+          "    }",
+          "",
+          "    @Override",
+          "    public int compareTo(Fruit other) {",
+          "        return Integer.compare(this.price, other.price);",
+          "    }",
+          "",
+          "    @Override",
+          "    public String toString() {",
+          "        return name + \"(\" + price + \")\";",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "type": "terminal",
+        "title": "SortDemo 的输出（JDK 8）",
+        "transcript": [
+          {
+            "kind": "output",
+            "lines": [
+              "自然顺序：[梨(6), 苹果(8), 草莓(15)]",
+              "价格从高到低：[草莓(15), 苹果(8), 梨(6)]"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "`compare` / `compareTo` 返回负整数、0、正整数，分别表示“小于、等于、大于”。不要用 `a - b` 直接相减整数，差值可能溢出；用 `Integer.compare(a, b)` 更稳。"
+      },
+      {
+        "type": "callout",
+        "tone": "info",
+        "title": "Map 的视图不是继承",
+        "badge": "补充",
+        "text": "`Map` 不属于 `Collection`；它通过 `keySet()`、`values()`、`entrySet()` 提供集合视图。原笔记图中“Map 产生 Collection / Iterator”是视图 / 遍历关系，不是 extends / implements。画层级图时把 Map 单独放在一边。"
+      },
+      {
+        "type": "heading",
+        "text": "9. 选型与陷阱：把容易错的都过一遍",
+        "anchor": "pitfalls"
+      },
+      {
+        "type": "pitfalls",
+        "items": [
+          {
+            "icon": "layers",
+            "title": "把 Collection 说成“不唯一、无序”",
+            "text": "这是把 List 与 Set 的特征混在了一起；Map 也不属于 Collection。",
+            "fix": "List 有序可重复；Set 不允许重复；是否有序看实现；Map 是独立的键值映射。"
+          },
+          {
+            "icon": "pencil-line",
+            "title": "以为 List.set 返回新元素",
+            "text": "原笔记写“返回新元素”，会让替换前的旧值被忽略。",
+            "fix": "`set(i, e)` 返回被替换的旧元素。"
+          },
+          {
+            "icon": "list-checks",
+            "title": "以为 remove(Object) 会删除所有匹配项",
+            "text": "它只删一个（通常是第一个），并返回 boolean。",
+            "fix": "要删全部重复项，循环调用、用 removeAll，或用 removeIf。"
+          },
+          {
+            "icon": "target",
+            "title": "说 HashSet 会逐个和所有元素比较",
+            "text": "实际是先算 hashCode 定位桶，再只在桶内用 equals 比较。",
+            "fix": "正确重写 equals 与 hashCode，且 key 入集合后不要改参与哈希的字段。"
+          },
+          {
+            "icon": "boxes",
+            "title": "背“LinkedList 插删一定快”",
+            "text": "按索引到中间插删仍要 O(n) 定位；ArrayList 连续内存的复制可能更快。",
+            "fix": "默认用 ArrayList；确有头尾操作等需求再按场景选并测量。"
+          },
+          {
+            "icon": "bug",
+            "title": "遍历时直接删集合",
+            "text": "增强 for 中调用 `fruits.remove(...)` 可能抛 ConcurrentModificationException。",
+            "fix": "用 Iterator.remove（紧跟 next 后调用一次），或收集后用 removeAll / 用 removeIf。"
+          },
+          {
+            "icon": "triangle-alert",
+            "title": "原始类型 + 强转",
+            "text": "原笔记用 List、Iterator 加 `(Fruit)` 强转，类型错误被推迟到运行时。",
+            "fix": "全章用泛型：`List<Fruit>`、`Iterator<Fruit>`、`Map<String, Fruit>`。"
+          },
+          {
+            "icon": "circle-help",
+            "title": "“Set 都无序”",
+            "text": "Set 接口不保证顺序，但 LinkedHashSet 保持插入顺序，TreeSet 会排序。",
+            "fix": "选实现前先问：要不要顺序？要插入顺序还是大小顺序？"
+          }
+        ]
+      },
+      {
+        "type": "takeaways",
+        "title": "这一关的“通关暗号”",
+        "items": [
+          "Collection 是 List 和 Set 的父接口；List 有序可重复，Set 不重复，Map 独立且不属于 Collection。",
+          "集合代码一律写泛型：`List<Fruit>`、`Set<String>`、`Map<String, Integer>`、`Iterator<Fruit>`；接口在左、实现在右。",
+          "List：`set` 返回旧元素，`remove(int)` 返回被删元素，`remove(Object)` 只删一个；ArrayList 默认首选，LinkedList 适合头尾操作。",
+          "HashSet 先按 hashCode 找桶，再在桶内用 equals 比较；equals 与 hashCode 必须一起重写，参与哈希的字段入集合后不要改。",
+          "Map 用 entrySet() 同时取 key 和 value；keySet()、values()、entrySet() 是视图，不是继承关系。",
+          "Iterator.remove 必须紧跟 next 之后、下一次 next 之前调用一次；遍历时别直接调用集合的 remove。"
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "最后再回答开头的问题：`new Fruit(\"苹果\", 8)` 写两次会得到两个不同对象；只有重写 equals 与 hashCode，HashSet 才知道它们“内容相同”。去小练习里把这一关走扎实。"
+      }
+    ]
+  },
+  "practice": {
+    "kicker": "03 · 小练习",
+    "title": "5 种练法，把集合 API 变成手感",
+    "intro": "预测输出、找 Bug、代码填空、代码排序、解释为什么。每题都是先提示、再思路、最后答案与解析；答错不扣经验、不扣星，放心试。",
+    "exercises": [
+      {
+        "id": "l17-predict",
+        "type": "predict-output",
+        "title": "预测输出：set、remove 与剩下的苹果",
+        "xp": 15,
+        "prompt": "下面程序在 Java 8 下运行后，控制台会按顺序输出什么？请逐行写出。",
+        "filename": "ListQuiz.java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.List;",
+          "",
+          "public class ListQuiz {",
+          "    public static void main(String[] args) {",
+          "        List<String> fruits = new ArrayList<String>();",
+          "        fruits.add(\"苹果\");",
+          "        fruits.add(\"梨\");",
+          "        fruits.add(\"苹果\");",
+          "",
+          "        System.out.println(fruits.set(1, \"香蕉\"));",
+          "        System.out.println(fruits.remove(\"苹果\"));",
+          "        System.out.println(fruits.remove(0));",
+          "        System.out.println(fruits);",
+          "        System.out.println(fruits.indexOf(\"苹果\"));",
+          "    }",
+          "}"
+        ],
+        "placeholder": "一行一行地写出输出……",
+        "answer": [
+          "梨",
+          "true",
+          "香蕉",
+          "[苹果]",
+          "0"
+        ],
+        "hint": "`set` 返回的是被换下来的旧元素还是新元素？`remove(\"苹果\")` 会删掉几个？`remove(0)` 是删下标还是删对象？",
+        "insight": "初始列表是 `[苹果, 梨, 苹果]`。`set(1, \"香蕉\")` 把下标 1 的梨换成香蕉，返回旧元素“梨”；`remove(\"苹果\")` 按对象删除第一个苹果，返回 true，列表变为 `[香蕉, 苹果]`；`remove(0)` 按索引删掉香蕉并返回它，剩下 `[苹果]`；最后 indexOf 返回 0。",
+        "explanation": "输出依次是：`梨`、`true`、`香蕉`、`[苹果]`、`0`。这道题考三个易错点：set 返回旧元素；remove(Object) 只删一个匹配元素；remove(int) 删的是索引并返回被删元素。正因为第一个苹果已经被删，最后列表里才只剩一个苹果，indexOf 为 0。"
+      },
+      {
+        "id": "l17-bug",
+        "type": "find-bug",
+        "title": "找 Bug：把 Set 当成 List 用了",
+        "xp": 15,
+        "prompt": "文件已经正确命名为 `NameSet.java`，但 `javac` 报错。下面代码里有一行是问题所在，请点出那一行。",
+        "filename": "NameSet.java",
+        "codeLines": [
+          "import java.util.HashSet;",
+          "import java.util.Set;",
+          "",
+          "public class NameSet {",
+          "    public static void main(String[] args) {",
+          "        Set<String> names = new HashSet<String>();",
+          "        names.add(\"苹果\");",
+          "        names.add(\"梨\");",
+          "        System.out.println(names.get(0));",
+          "    }",
+          "}"
+        ],
+        "correctLines": [
+          9
+        ],
+        "answer": "第 9 行：`Set` 没有 `get(int)` 方法，不可按索引取元素。",
+        "hint": "Set 有索引吗？它有没有 `get(int)` 方法？",
+        "insight": "`Set<String>` 只承诺“不重复”，没有提供索引访问。`HashSet` 的迭代顺序也不确定，根本没有“第 0 个元素”这个概念；编译器在 Set 接口上找不到 `get(int)`，直接在调用处报错。",
+        "explanation": "第 9 行的 `names.get(0)` 难以编译，因为 `Set` 接口没有 `get(int)`。用 Set 时只能通过迭代器或增强 for 遍历，或用 `contains` 判断是否存在。如果确实要按位置取元素，应使用 `List<String>`；如果只是想打印全部名字，可以改成 `for (String name : names) { System.out.println(name); }`。"
+      },
+      {
+        "id": "l17-fill",
+        "type": "fill-blank",
+        "title": "代码填空：泛型 Map 与 Entry 遍历",
+        "xp": 15,
+        "prompt": "把 `StockMap.java` 补完整：key 是水果名（String），value 是库存数量（整数）。从词库选出正确词块。",
+        "filename": "StockMap.java",
+        "template": [
+          "import java.util.HashMap;",
+          "import java.util.Map;",
+          "",
+          "public class StockMap {",
+          "    public static void main(String[] args) {",
+          "        Map<String, Integer> stock = new HashMap<{{1}}, {{2}}>();",
+          "        stock.put(\"苹果\", 12);",
+          "        stock.put(\"苹果\", 15);",
+          "",
+          "        System.out.println(\"苹果库存：\" + stock.{{3}}(\"苹果\"));",
+          "        for (Map.Entry<String, Integer> entry : stock.{{4}}()) {",
+          "            System.out.println(entry.getKey() + \" = \" + entry.getValue());",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "blanks": [
+          {
+            "id": "1",
+            "answer": "String"
+          },
+          {
+            "id": "2",
+            "answer": "Integer"
+          },
+          {
+            "id": "3",
+            "answer": "get"
+          },
+          {
+            "id": "4",
+            "answer": "entrySet"
+          }
+        ],
+        "bank": [
+          "String",
+          "Integer",
+          "int",
+          "get",
+          "entrySet",
+          "keySet"
+        ],
+        "answer": "`new HashMap<String, Integer>()`；`stock.get(\"苹果\")`；`stock.entrySet()`。",
+        "hint": "泛型参数不可写基本类型 `int`，要写包装类；按 key 取值用 `get`；遍历键值对用 `entrySet`。",
+        "insight": "Map 的两个类型参数依次是 key 和 value：key 是 `String`，value 的“整数”必须写 `Integer`，`int` 不可作泛型参数。按 key 取库存用 `get(\"苹果\")`；`for (Map.Entry<...> entry : stock.???())` 要一次拿到 key 和 value，所以是 `entrySet()`。",
+        "explanation": "填完后运行输出 `苹果库存：15` 和 `苹果 = 15`。`stock.put(\"苹果\", 15)` 覆盖了之前 12 的库存，所以 get 返回 15；`entrySet()` 返回键值对视图。若填 `keySet()`，它的每个元素只是 String，不可赋给 `Map.Entry<String, Integer>`，编译不通过。"
+      },
+      {
+        "id": "l17-order",
+        "type": "order-lines",
+        "title": "代码排序：把 Iterator 删除流程排对",
+        "xp": 15,
+        "prompt": "下面 17 行代码被打乱了。请按正确顺序点击，拼成一个能编译并运行的 `CleanShelf.java`：遍历列表，用 Iterator 安全地删掉名字里带“坏”的水果。",
+        "lines": [
+          {
+            "id": "while",
+            "text": "        while (it.hasNext()) {"
+          },
+          {
+            "id": "import-list",
+            "text": "import java.util.List;"
+          },
+          {
+            "id": "if",
+            "text": "            if (fruit.startsWith(\"坏\")) {"
+          },
+          {
+            "id": "class",
+            "text": "public class CleanShelf {"
+          },
+          {
+            "id": "add-list",
+            "text": "        List<String> fruits = new ArrayList<String>(Arrays.asList(\"苹果\", \"坏梨\", \"香蕉\"));"
+          },
+          {
+            "id": "import-iterator",
+            "text": "import java.util.Iterator;"
+          },
+          {
+            "id": "remove",
+            "text": "                it.remove();"
+          },
+          {
+            "id": "end-class",
+            "text": "}"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "next",
+            "text": "            String fruit = it.next();"
+          },
+          {
+            "id": "import-arraylist",
+            "text": "import java.util.ArrayList;"
+          },
+          {
+            "id": "get-it",
+            "text": "        Iterator<String> it = fruits.iterator();"
+          },
+          {
+            "id": "end-while",
+            "text": "        }"
+          },
+          {
+            "id": "import-arrays",
+            "text": "import java.util.Arrays;"
+          },
+          {
+            "id": "print",
+            "text": "        System.out.println(fruits);"
+          },
+          {
+            "id": "end-if",
+            "text": "            }"
+          },
+          {
+            "id": "end-main",
+            "text": "    }"
+          }
+        ],
+        "correctOrder": [
+          "import-arraylist",
+          "import-arrays",
+          "import-iterator",
+          "import-list",
+          "class",
+          "main",
+          "add-list",
+          "get-it",
+          "while",
+          "next",
+          "if",
+          "remove",
+          "end-if",
+          "end-while",
+          "print",
+          "end-main",
+          "end-class"
+        ],
+        "answer": [
+          "import java.util.ArrayList;",
+          "import java.util.Arrays;",
+          "import java.util.Iterator;",
+          "import java.util.List;",
+          "public class CleanShelf {",
+          "    public static void main(String[] args) {",
+          "        List<String> fruits = new ArrayList<String>(Arrays.asList(\"苹果\", \"坏梨\", \"香蕉\"));",
+          "        Iterator<String> it = fruits.iterator();",
+          "        while (it.hasNext()) {",
+          "            String fruit = it.next();",
+          "            if (fruit.startsWith(\"坏\")) {",
+          "                it.remove();",
+          "            }",
+          "        }",
+          "        System.out.println(fruits);",
+          "    }",
+          "}"
+        ],
+        "hint": "import 在最上面；类的 `main` 里先创建列表、拿到迭代器；`while` 里先 `next()` 再判断，删除用 `it.remove()`，花括号要一层层闭合。",
+        "insight": "`it.next()` 必须发生在 `it.remove()` 之前，且每次循环只调用一次；`it.remove()` 删除的是刚返回的元素，不会触发并发修改异常。循环结束后打印列表，只剩“苹果”和“香蕉”。",
+        "explanation": "拼好后运行输出 `[苹果, 香蕉]`。import 四条在最前面，然后是类、main、列表创建、迭代器、while、next、if、remove、闭合 if 与 while、打印、闭合 main 与类。若把 `it.remove()` 换成 `fruits.remove(fruit)`，下一次 `next()` 会检测到迭代器的 expectedModCount 与集合的 modCount 不一致，抛出 ConcurrentModificationException。"
+      },
+      {
+        "id": "l17-why",
+        "type": "short-answer",
+        "title": "解释为什么：HashSet 判重为什么两个方法都要",
+        "xp": 15,
+        "prompt": "同学自定义了 `Fruit`，只按 name 和 price 重写了 `equals`，没有重写 `hashCode`；结果两个内容相同的 Fruit 都被加进了 HashSet。请解释原因，并说明怎样才能改对。",
+        "placeholder": "从“哈希桶 → 桶内 equals”这条路线写起……",
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "指出 HashSet 先用 hashCode 定位桶，hashCode 不同可能落到不同桶，根本不会调用 equals 比较",
+            "hint": "如果两个对象一开始就没进同一个桶，还有机会比内容吗？"
+          },
+          {
+            "id": "r2",
+            "label": "指出只重写 hashCode 也不够：桶相同后 equals 若仍比较身份，还是会被判为不同",
+            "hint": "进了同一个桶之后，靠哪个方法判断“相同”？"
+          },
+          {
+            "id": "r3",
+            "label": "给出修法：equals 与 hashCode 一起重写、使用同一组字段；加入集合后不要修改这些字段",
+            "hint": "两个“内容相同”的对象，哪些方法的返回结果必须一致？"
+          }
+        ],
+        "referenceAnswer": "HashSet 添加元素时先调用 hashCode() 找桶，只有当桶里已有元素时才在该桶内用 equals() 比较。只重写 equals 而沿用 Object.hashCode，两个内容相同的对象通常得到不同的哈希值，落入不同桶，不会互相比较，于是都留下；反过来只重写 hashCode、不重写 equals，桶相同但默认 equals 仍按对象身份判断，也会判为不同。正确做法是用同一组字段同时重写 equals 与 hashCode（例如 Objects.equals / Objects.hash），并避免在对象进入 HashSet 后修改参与哈希的字段。",
+        "answer": "HashSet 先用 hashCode 找桶，再在桶内用 equals 比较；只重写 equals 时两个内容相同的对象 hashCode 不同、落在不同桶，不会调用 equals，于是重复。必须用同一组字段同时重写 equals 与 hashCode。",
+        "hint": "回忆 HashSet.add 的流程：先算哈希，再找桶，最后才比 equals。",
+        "insight": "`Fruit` 没有重写 `hashCode` 时，继承 Object 的实现，通常返回基于对象身份的不同值。两个 `new Fruit(\"苹果\", 8)` 的哈希值不同，被放进不同桶；桶里没有可比较的对象，就直接加入。反过来只重写 `hashCode` 也只解决“同桶”，桶内调用继承自 Object 的 `equals` 仍然比较 `==`，结果还是不同。",
+        "explanation": "哈希容器的查找分两步：先按 `hashCode` 定位桶，再只在桶内用 `equals` 比较。两步都一致，才算“相同”。所以 equals 与 hashCode 必须一起重写，且使用同一组参与比较的字段；用 `Objects.equals`、`Objects.hash` 可以简化写法。还要注意：对象加入 HashSet 后如果修改了参与哈希的字段，它的哈希值会变化，后续 `contains` 可能找不到它——需要修改时先移除，改完再放回。"
+      }
+    ]
+  },
+  "aiReview": {
+    "kicker": "04 · 审查 AI 代码",
+    "title": "AI 的“一键清理”，真的清理干净了吗？",
+    "intro": "AI 交来一段库存清理程序，说用增强 for 看到缺货就删，最简单。请打开审查员模式：编译器不拦它，但运行时和遍历规则会。",
+    "exercise": {
+      "id": "l17-ai",
+      "type": "multi-choice",
+      "title": "库存清理事故调查：增强 for 里直接删",
+      "xp": 20,
+      "aiClaim": "我用增强 for 遍历，看到缺货就 remove，写法最简洁，保证能把缺货水果清干净。",
+      "filename": "StockCleanup.java",
+      "prompt": "AI 保证这段清理代码能删掉全部缺货水果。下面哪些判断是正确的？选出所有正确项。",
+      "code": [
+        "import java.util.ArrayList;",
+        "import java.util.List;",
+        "",
+        "public class StockCleanup {",
+        "    public static void main(String[] args) {",
+        "        List<String> fruits = new ArrayList<String>();",
+        "        fruits.add(\"苹果\");",
+        "        fruits.add(\"缺货梨\");",
+        "        fruits.add(\"香蕉\");",
+        "        fruits.add(\"缺货桃\");",
+        "",
+        "        for (String fruit : fruits) {",
+        "            if (fruit.startsWith(\"缺货\")) {",
+        "                fruits.remove(fruit);",
+        "            }",
+        "        }",
+        "        System.out.println(\"剩余：\" + fruits);",
+        "    }",
+        "}"
+      ],
+      "options": [
+        {
+          "id": "A",
+          "label": "程序运行时会在增强 for 的迭代过程中抛出 `ConcurrentModificationException`，因此不会执行到最后的输出语句。"
+        },
+        {
+          "id": "B",
+          "label": "增强 for 底层就是 Iterator；要在遍历中安全删除，应显式使用 `Iterator<String>`，并在 `next()` 之后调用一次 `it.remove()`。"
+        },
+        {
+          "id": "C",
+          "label": "异常的原因是集合被修改后，`String.startsWith` 不可再调用。"
+        },
+        {
+          "id": "D",
+          "label": "只要把 `fruits.remove(fruit)` 改成 `fruits.remove(0)`，就能既通过编译又安全删掉所有缺货水果。"
+        },
+        {
+          "id": "E",
+          "label": "这段代码难以通过编译，因为增强 for 不允许遍历 `List<String>`。"
+        }
+      ],
+      "correct": [
+        "A",
+        "B"
+      ],
+      "answer": "A、B。循环体直接调用集合的 remove 破坏了迭代器的一致性，运行时会抛 ConcurrentModificationException；应改用 Iterator.remove。",
+      "hint": "增强 for 编译后是什么？循环体里直接改集合，迭代器下次调用 `next()` 时会检查什么？",
+      "insight": "增强 for 编译后使用 `Iterator`；循环体里的 `fruits.remove(fruit)` 直接改集合，ArrayList 迭代器在下一次 `next()` 时发现 modCount 变化，抛 `ConcurrentModificationException`，所以最后的打印不会执行。正确做法是显式拿 `Iterator<String>`，用 `it.remove()` 删掉 `next()` 刚返回的元素。C 没有依据：startsWith 与集合修改无关；D 的 remove(0) 仍然直接改结构；E 错在增强 for 遍历泛型 List 完全合法。",
+      "explanation": "正确选项 A、B。第一次循环处理“苹果”不删除；处理“缺货梨”时从集合中删掉它，随后迭代器再次 `next()` 检查到集合结构已被修改（modCount 与 expectedModCount 不一致），抛出 `ConcurrentModificationException`，程序终止。想安全删除，应写成 `Iterator<String> it = fruits.iterator(); while (it.hasNext()) { String fruit = it.next(); if (fruit.startsWith(\"缺货\")) { it.remove(); } }`；也可以使用 Java 8 的 `removeIf`（补充），把判断条件交给集合批量处理，不需要在增强 for 里直接改集合。"
+    }
+  },
+  "boss": {
+    "kicker": "05 · Boss 关",
+    "title": "把库存系统送上线",
+    "intro": "货架系统上线前，还有三道门：自定义对象如何去重、Map 的完整遍历，以及集合知识总账。三道门全过，本关才算通关。",
+    "steps": [
+      {
+        "id": "l17-boss-1",
+        "type": "single-choice",
+        "title": "第一道门：让 HashSet 认出“相同的 Fruit”",
+        "xp": 15,
+        "prompt": "`Fruit` 按 `name` 与 `price` 判断内容是否相同。为了让 `HashSet<Fruit>` 正确去重，下面哪种做法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "同时重写 `equals` 和 `hashCode`，两者使用同一组字段（`name`、`price`）。"
+          },
+          {
+            "id": "B",
+            "label": "只重写 `equals`，`hashCode` 沿用 Object 的即可。"
+          },
+          {
+            "id": "C",
+            "label": "只重写 `hashCode`，`equals` 沿用 Object 的即可。"
+          },
+          {
+            "id": "D",
+            "label": "不需要重写，`HashSet` 会通过 `toString()` 自动比较内容。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "HashSet 判断重复分两步：先定位桶，再在桶内比较。两步分别依赖哪个方法？",
+        "insight": "HashSet 先用 `hashCode` 找桶，再在桶内用 `equals` 比较。只重写其中一个，都可能让两个内容相同的对象被当成不同元素。两个方法必须基于同一组字段实现。",
+        "explanation": "A 正确。B 错在 hashCode 不一致时两个对象可能落入不同桶，根本不会调用 equals；C 错在 equals 仍按对象身份比较时，同桶也会被判为不同；D 错在 HashSet 不会用 toString 判重，Object 默认的 equals 只比较是不是同一个对象。"
+      },
+      {
+        "id": "l17-boss-2",
+        "type": "order-lines",
+        "title": "第二道门：把 Map 的写入与遍历排对",
+        "xp": 15,
+        "prompt": "下面 13 行代码被打乱了。请按正确顺序点击，拼成能编译并运行的 `StockReport.java`：用 Map 记录库存，后一次 put 覆盖前一次，并用 entrySet 输出。",
+        "lines": [
+          {
+            "id": "entry-loop",
+            "text": "        for (Map.Entry<String, Integer> entry : stock.entrySet()) {"
+          },
+          {
+            "id": "put-first",
+            "text": "        stock.put(\"苹果\", 12);"
+          },
+          {
+            "id": "end-class",
+            "text": "}"
+          },
+          {
+            "id": "import-map",
+            "text": "import java.util.Map;"
+          },
+          {
+            "id": "print-entry",
+            "text": "            System.out.println(entry.getKey() + \" = \" + entry.getValue());"
+          },
+          {
+            "id": "create",
+            "text": "        Map<String, Integer> stock = new HashMap<String, Integer>();"
+          },
+          {
+            "id": "main",
+            "text": "    public static void main(String[] args) {"
+          },
+          {
+            "id": "print-get",
+            "text": "        System.out.println(\"库存：\" + stock.get(\"苹果\"));"
+          },
+          {
+            "id": "import-hashmap",
+            "text": "import java.util.HashMap;"
+          },
+          {
+            "id": "put-second",
+            "text": "        stock.put(\"苹果\", 20);"
+          },
+          {
+            "id": "end-loop",
+            "text": "        }"
+          },
+          {
+            "id": "class",
+            "text": "public class StockReport {"
+          },
+          {
+            "id": "end-main",
+            "text": "    }"
+          }
+        ],
+        "correctOrder": [
+          "import-hashmap",
+          "import-map",
+          "class",
+          "main",
+          "create",
+          "put-first",
+          "put-second",
+          "print-get",
+          "entry-loop",
+          "print-entry",
+          "end-loop",
+          "end-main",
+          "end-class"
+        ],
+        "answer": [
+          "import java.util.HashMap;",
+          "import java.util.Map;",
+          "public class StockReport {",
+          "    public static void main(String[] args) {",
+          "        Map<String, Integer> stock = new HashMap<String, Integer>();",
+          "        stock.put(\"苹果\", 12);",
+          "        stock.put(\"苹果\", 20);",
+          "        System.out.println(\"库存：\" + stock.get(\"苹果\"));",
+          "        for (Map.Entry<String, Integer> entry : stock.entrySet()) {",
+          "            System.out.println(entry.getKey() + \" = \" + entry.getValue());",
+          "        }",
+          "    }",
+          "}"
+        ],
+        "hint": "import 在最上面；先创建 Map，再按题目要求 put 两次，最后才是 get 和 entrySet 循环；右花括号一层层收。",
+        "insight": "`new HashMap<String, Integer>()` 先建空映射；两次 `put(\"苹果\", ...)` 的 key 相同，第二次覆盖第一次，所以 get 返回 20；`entrySet()` 遍历时只有一个条目，输出“苹果 = 20”。",
+        "explanation": "拼好后运行输出 `库存：20` 和 `苹果 = 20`。Map 的 key 不允许重复，同 key 的 put 会覆盖旧值并返回被覆盖的旧值（本题没有接返回值）。entrySet 的循环变量类型是 `Map.Entry<String, Integer>`，分别用 `getKey()`、`getValue()` 取出键值。"
+      },
+      {
+        "id": "l17-boss-3",
+        "type": "multi-choice",
+        "title": "Boss 终极判断：哪些集合说法是对的？",
+        "xp": 10,
+        "prompt": "上线前最后审查。关于 Java 集合框架，下面哪些说法正确？选出所有正确项。",
+        "options": [
+          {
+            "id": "A",
+            "label": "`List.set(i, e)` 返回被替换的旧元素；`List.remove(int)` 返回被删除的元素。"
+          },
+          {
+            "id": "B",
+            "label": "`Collection.remove(Object)` 在 List 中只会删除一个匹配元素；`HashSet.add` 会先按 `hashCode` 定位桶，再在桶内用 `equals` 比较。"
+          },
+          {
+            "id": "C",
+            "label": "`Set` 都没有顺序；`TreeSet` 的迭代顺序和插入顺序一致。"
+          },
+          {
+            "id": "D",
+            "label": "`ArrayList` 的随机访问是 O(1)；按索引在中间插入时仍要搬移元素。"
+          },
+          {
+            "id": "E",
+            "label": "遍历集合时直接调用集合的 `remove(Object)` 一定安全，因为 Java 会自动同步迭代器。"
+          },
+          {
+            "id": "F",
+            "label": "`keySet()` 返回的是 Map 中键的独立副本，从 keySet 删除元素不会影响原 Map。"
+          },
+          {
+            "id": "G",
+            "label": "按索引在 `LinkedList` 中间插入元素时，定位那一步仍是 O(n)，并不是所有插入都是 O(1)。"
+          }
+        ],
+        "correct": [
+          "A",
+          "B",
+          "D",
+          "G"
+        ],
+        "answer": "A、B、D、G。",
+        "hint": "逐条核对：set/remove 的返回值、remove(Object) 删除数量、Set 各实现的顺序、ArrayList 与 LinkedList 的成本、遍历时删除的规则、Map 视图的含义。",
+        "insight": "A、B、D、G 正确。A 对应 List 的 set 与 remove(int)；B 对应 remove(Object) 只删一个匹配项以及 HashSet 的桶内 equals 比较；D 对应 ArrayList 的数组结构；G 说明 LinkedList 改指针虽然 O(1)，但要先花 O(n) 按索引找到位置。C 错：Set 接口不保证顺序，但 LinkedHashSet 保留插入顺序、TreeSet 按大小排序，都不是“插入顺序”。E 错：增强 for 中直接调用集合的 remove 可能触发 ConcurrentModificationException；安全做法是 Iterator.remove。F 错：keySet() 是受 Map 支持的视图，从视图删除会同时删除 Map 中对应的映射。",
+        "explanation": "正确选项 A、B、D、G。A 对应 List 的 set 与 remove(int)；B 对应 remove(Object) 只删一个匹配项以及 HashSet 的桶内 equals 比较；D 与 G 合起来说明“不用背绝对结论”：ArrayList 随机访问 O(1) 但中间插删要搬移元素，LinkedList 改指针便宜但按索引定位仍要 O(n)。C 的后半句也不对：TreeSet 的迭代顺序是排序顺序；E 忽视了 fail-fast；F 把视图当成了独立副本。"
+      }
+    ]
+  },
+  "placement": {
+    "title": "跳关测试 · 集合框架",
+    "intro": "如果你已经学过 Java 集合，可以用 3 道题测试自己是否掌握本关核心。3 题全部独立答对即可直接通关，拿到完整经验与三星评价；答错不扣经验，可以随时重试或回到第 17 关学习。",
+    "exercises": [
+      {
+        "id": "l17-place-1",
+        "type": "single-choice",
+        "title": "泛型的边界",
+        "xp": 0,
+        "prompt": "关于 `List<Fruit> fruits = new ArrayList<Fruit>();`，哪项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "集合元素被限制为 `Fruit` 类型；向其中加入 `String` 会在编译期报错。"
+          },
+          {
+            "id": "B",
+            "label": "`List<Fruit>` 仍可存入任意类型，取出时再自动强转为 Fruit。"
+          },
+          {
+            "id": "C",
+            "label": "可以写 `List<Fruit> fruits = new List<Fruit>();`，效果相同。"
+          },
+          {
+            "id": "D",
+            "label": "可以把 `Fruit` 换成基本类型，写成 `List<int>`。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "泛型参数表示元素类型；接口能否 new？基本类型能否作类型参数？",
+        "insight": "`List<Fruit>` 把元素类型限定为 Fruit，编译器会在 add 等操作处检查类型；List 是接口，不可直接 new；泛型参数必须是引用类型，基本类型要用包装类。",
+        "explanation": "A 正确。B 错在泛型会在编译期拦截不兼容的类型，不必等到强转；C 错在 `List` 是接口，不可实例化，必须 `new ArrayList<Fruit>()`；D 错在 `List<int>` 非法，应写 `List<Integer>`。"
+      },
+      {
+        "id": "l17-place-2",
+        "type": "single-choice",
+        "title": "remove 的重载",
+        "xp": 0,
+        "prompt": "下面程序运行后的输出是什么？",
+        "filename": "RemoveQuiz.java",
+        "code": [
+          "import java.util.ArrayList;",
+          "import java.util.Arrays;",
+          "import java.util.List;",
+          "",
+          "public class RemoveQuiz {",
+          "    public static void main(String[] args) {",
+          "        List<Integer> nums = new ArrayList<Integer>(Arrays.asList(10, 20, 30, 20));",
+          "        nums.remove(Integer.valueOf(20));",
+          "        nums.remove(1);",
+          "        System.out.println(nums);",
+          "    }",
+          "}"
+        ],
+        "options": [
+          {
+            "id": "A",
+            "label": "`[10, 20]`"
+          },
+          {
+            "id": "B",
+            "label": "`[10, 30, 20]`"
+          },
+          {
+            "id": "C",
+            "label": "`[10, 30]`"
+          },
+          {
+            "id": "D",
+            "label": "`[10, 20, 30, 20]`"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。输出 `[10, 20]`。",
+        "hint": "`remove(Integer.valueOf(20))` 走的是 `remove(Object)` 还是 `remove(int)`？接着 `remove(1)` 删的是什么？",
+        "insight": "`Integer.valueOf(20)` 是 Integer 对象，所以第一次调用 `remove(Object)`，删掉第一个值为 20 的元素，列表变成 `[10, 30, 20]`。第二次 `remove(1)` 的参数是 int，走 `remove(int index)`，删掉下标 1 的 30，得到 `[10, 20]`。",
+        "explanation": "输出 `[10, 20]`。List 有两个 remove：`remove(int index)` 按位置删并返回被删元素，`remove(Object o)` 按内容删掉一个匹配项并返回 boolean。`Integer.valueOf(20)` 明确传的是对象；而数字字面量 1 匹配 int 重载，删的是下标。选 B 相当于把第二次 `remove(1)` 也当成按值删除（集合里没有值为 1 的元素）；选 C 对应“`remove(Object)` 会删掉所有匹配的 20，并且第二次也按值删除”的误解；选 D 则相当于两次都没有删掉任何元素（例如误以为 `remove(Object)` 用 `==` 比较）。"
+      },
+      {
+        "id": "l17-place-3",
+        "type": "single-choice",
+        "title": "HashSet 如何判重",
+        "xp": 0,
+        "prompt": "关于 `HashSet` 的去重，哪项说法正确？",
+        "options": [
+          {
+            "id": "A",
+            "label": "添加时先根据 `hashCode` 定位桶，再在桶内用 `equals` 比较；只重写 `equals` 不重写 `hashCode` 可能保留重复元素。"
+          },
+          {
+            "id": "B",
+            "label": "添加时会把新元素和集合里所有已有元素依次调用 `equals` 比较。"
+          },
+          {
+            "id": "C",
+            "label": "只要重写 `equals` 就够了，`hashCode` 与去重无关。"
+          },
+          {
+            "id": "D",
+            "label": "`HashSet` 的迭代顺序就是插入顺序。"
+          }
+        ],
+        "correct": [
+          "A"
+        ],
+        "answer": "A。",
+        "hint": "HashSet 的添加过程分几步？先做什么，后做什么？",
+        "insight": "HashSet 先算 hashCode 找桶，桶为空直接加入；桶非空时才在桶内逐个调用 equals。因此 equals 与 hashCode 必须一起正确重写。HashSet 不保证迭代顺序，需要插入顺序应使用 LinkedHashSet。",
+        "explanation": "A 正确。B 是原笔记的错误说法：HashSet 先按哈希定位桶，只在桶内比较 equals，并不会和集合里所有元素逐个比较。C 错在 hashCode 决定落桶，不重写可能导致内容相同的对象落入不同桶。D 错在 HashSet 的迭代顺序不确定；LinkedHashSet 才保持插入顺序。"
+      }
+    ]
+  }
+}
